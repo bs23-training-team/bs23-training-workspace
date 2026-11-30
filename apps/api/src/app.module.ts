@@ -16,6 +16,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { LearningModule } from './modules/learning/learning.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OutboxModule } from './modules/outbox/outbox.module.js';
+import { PolicyModule } from './modules/policy/policy.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { SprintModule } from './modules/sprint/sprint.module.js';
 
@@ -37,6 +38,7 @@ import { SprintModule } from './modules/sprint/sprint.module.js';
     LearningModule,
     NotificationsModule,
     OutboxModule,
+    PolicyModule,
     ReportsModule,
     SprintModule,
   ],

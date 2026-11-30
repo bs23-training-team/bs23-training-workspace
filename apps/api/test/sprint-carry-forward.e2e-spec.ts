@@ -1,41 +1,55 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { config as loadEnv } from 'dotenv';
-import { ConfigModule } from '@nestjs/config';
+﻿import { randomBytes } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { PrismaModule } from '../../prisma/prisma.module.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
-import { SprintService } from './sprint.service.js';
-import { SprintRepository } from './sprint.repository.js';
-import { SprintError } from './errors.js';
-import { CLOCK } from './time/clock.port.js';
-import { CALENDAR } from './ports/calendar.port.js';
-import { XP_LEDGER } from './ports/xp-ledger.port.js';
-import { APPROVAL_MAIL } from './ports/approval-mail.port.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SprintService } from '../src/modules/sprint/sprint.service.js';
+import { SprintRepository } from '../src/modules/sprint/sprint.repository.js';
+import { SprintError } from '../src/modules/sprint/errors.js';
+import { CLOCK } from '../src/modules/sprint/time/clock.port.js';
+import { CALENDAR } from '../src/modules/sprint/ports/calendar.port.js';
+import { XP_LEDGER } from '../src/modules/sprint/ports/xp-ledger.port.js';
+import { APPROVAL_MAIL } from '../src/modules/sprint/ports/approval-mail.port.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: path.resolve(__dirname, '../../../.env') });
-loadEnv({ path: path.resolve(process.cwd(), '.env') });
+const testDbUrl = process.env['TEST_DATABASE_URL'];
+const confirmed = process.env['E2E_CONFIRM_TEST_DB'] === 'yes';
 
-const hasDb = Boolean(process.env.DATABASE_URL);
+if (testDbUrl) {
+  const dbName = new URL(testDbUrl).pathname.replace(/^\//, '');
+  if (!/test/i.test(dbName) || !confirmed) {
+    throw new Error(
+      'Refusing to run: TEST_DATABASE_URL must name a database containing "test" and E2E_CONFIRM_TEST_DB must be "yes".',
+    );
+  }
+}
 
-describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', () => {
-  let service: SprintService;
-  let prisma: PrismaService;
-  let dbReady = false;
+const suite = testDbUrl ? describe : describe.skip;
+
+suite('SprintService owner-replied task rules (E2E)', () => {
+  const run = randomBytes(4).toString('hex');
+  const workspaceId = `ws-e2e-${run}`;
+  const actorUserId = `user-e2e-${run}`;
+  const ownerId = `owner-e2e-${run}`;
+  const pmId = `pm-e2e-${run}`;
 
   const actor = {
     role: 'USER' as const,
-    userId: 'user-owner-reply-test',
-    workspaceId: 'ws-owner-reply-test',
+    userId: actorUserId,
+    workspaceId,
   };
-  const ownerId = 'owner-reply-test';
-  const pmId = 'pm-owner-reply-test';
+
+  let service: SprintService;
+  let prisma: PrismaService;
 
   beforeAll(async () => {
+    const config = new ConfigService({ DATABASE_URL: testDbUrl });
+
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule],
       providers: [
+        { provide: ConfigService, useValue: config },
+        {
+          provide: PrismaService,
+          useFactory: () => new PrismaService(config),
+        },
         SprintRepository,
         SprintService,
         { provide: CLOCK, useValue: { now: () => new Date('2026-11-25T05:00:00.000Z') } },
@@ -56,42 +70,24 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(SprintService);
 
-    try {
-      const rows = await prisma.$queryRaw<Array<{ regclass: string | null }>>`
-        SELECT to_regclass('public."SprintTask"')::text AS regclass
-      `;
-      dbReady = Boolean(rows[0]?.regclass);
-    } catch {
-      dbReady = false;
-    }
-  }, 30000);
-
-  beforeEach(async () => {
-    if (!dbReady) return;
-    await prisma.sprintTask.deleteMany({ where: { workspaceId: actor.workspaceId } });
-    await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
-    await prisma.user.deleteMany({ where: { userId: { in: [actor.userId, pmId] } } });
-    await prisma.pm.deleteMany({ where: { pmId } });
-    await prisma.workspace.deleteMany({ where: { id: actor.workspaceId } });
-
     await prisma.workspace.create({
-      data: { id: actor.workspaceId, name: 'Sprint Test WS', slug: 'ws-owner-reply-test' },
+      data: { id: workspaceId, name: `Sprint E2E WS ${run}`, slug: `ws-e2e-${run}` },
     });
     await prisma.pm.create({
       data: {
         pmId,
-        workspaceId: actor.workspaceId,
-        email: 'pm-owner-reply-test@test.local',
+        workspaceId,
+        email: `pm-${run}@test.local`,
         name: 'PM Reviewer',
       },
     });
     await prisma.user.createMany({
       data: [
         {
-          userId: actor.userId,
-          workspaceId: actor.workspaceId,
+          userId: actorUserId,
+          workspaceId,
           pmId,
-          email: 'sprint-user-test@test.local',
+          email: `sprint-user-${run}@test.local`,
           name: 'Sprint User',
           resource: 'TRAINEE',
           position: 'FULLSTACK',
@@ -100,9 +96,9 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
         },
         {
           userId: pmId,
-          workspaceId: actor.workspaceId,
+          workspaceId,
           pmId,
-          email: 'pm-user-test@test.local',
+          email: `pm-user-${run}@test.local`,
           name: 'PM User',
           resource: 'SBU',
           position: 'FULLSTACK',
@@ -114,36 +110,37 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
     await prisma.taskOwner.create({
       data: {
         id: ownerId,
-        workspaceId: actor.workspaceId,
+        workspaceId,
         name: 'Task Owner',
         kind: 'SBU',
-        email: 'owner-reply-test@test.local',
+        email: `owner-${run}@test.local`,
       },
     });
   }, 30000);
 
+  afterEach(async () => {
+    await prisma.sprintTask.deleteMany({ where: { workspaceId } });
+  }, 30000);
+
   afterAll(async () => {
     if (!prisma) return;
-    if (dbReady) {
-      await prisma.sprintTask.deleteMany({ where: { workspaceId: actor.workspaceId } });
-      await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
-      await prisma.user.deleteMany({ where: { userId: { in: [actor.userId, pmId] } } });
-      await prisma.pm.deleteMany({ where: { pmId } });
-      await prisma.workspace.deleteMany({ where: { id: actor.workspaceId } });
-    }
+    await prisma.sprintTask.deleteMany({ where: { workspaceId } });
+    await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
+    await prisma.user.deleteMany({ where: { userId: { in: [actorUserId, pmId] } } });
+    await prisma.pm.deleteMany({ where: { pmId } });
+    await prisma.workspace.deleteMany({ where: { id: workspaceId } });
     await prisma.$disconnect();
   }, 30000);
 
   it(
     'skips open tasks with ownerRepliedAt set during carryForward while carrying other open tasks, and rejects updateTask',
     async () => {
-      if (!dbReady) return;
       const sourceDate = new Date('2026-11-24T00:00:00.000Z');
 
       const answeredOpenTask = await prisma.sprintTask.create({
         data: {
-          workspaceId: actor.workspaceId,
-          userId: actor.userId,
+          workspaceId,
+          userId: actorUserId,
           date: sourceDate,
           title: 'Answered open task',
           description: 'Already replied by owner',
@@ -162,8 +159,8 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
 
       const normalOpenTask = await prisma.sprintTask.create({
         data: {
-          workspaceId: actor.workspaceId,
-          userId: actor.userId,
+          workspaceId,
+          userId: actorUserId,
           date: sourceDate,
           title: 'Normal open task',
           description: 'Should carry forward',

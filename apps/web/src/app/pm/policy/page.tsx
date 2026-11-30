@@ -1,1 +1,1 @@
-export { default } from "@/features/shell/pages/PolicyPage";
+export { default } from "@/features/policy/pages/PmPolicyPage";

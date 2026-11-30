@@ -9,19 +9,21 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { TraineeActor } from './directory.actor.js';
 
 /**
- * The teammates a trainee can pick (for example to send kudos): the active users of the caller's own PM
- * group, without the caller. Only the User ID and the name are returned: no email, no PM id, no feedback.
- * The leaderboard and the kudos limits are by PM group, so the list is too.
+ * The people a user can pick in the kudos picker: the active users of the caller's workspace who have the same type
+ * (`resource`) as the caller, without the caller. Kudos go only between users of the same type (TRAINEE to TRAINEE,
+ * SBU to SBU, ...), so another type would be refused later. Team and PM group do not matter.
+ * Only the User ID and the name are returned: no email, no PM id, no feedback. Archived users are left out.
  */
 @Injectable()
 export class PeersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listPeers(actor: TraineeActor, query: PeerListQuery): Promise<PeerListResponse> {
-    // The caller's own PM group. An archived user has no page, so it is "not found" (same as /directory/me).
+    // The caller must be an active user of the workspace. An archived user has no page, so it is "not found"
+    // (same as /directory/me).
     const me = await this.prisma.user.findFirst({
       where: { userId: actor.userId, workspaceId: actor.workspaceId, archivedAt: null },
-      select: { pmId: true },
+      select: { userId: true, resource: true },
     });
     if (!me) throw new NotFoundException('User not found.');
 
@@ -31,7 +33,7 @@ export class PeersService {
     const rows = await this.prisma.user.findMany({
       where: {
         workspaceId: actor.workspaceId,
-        pmId: me.pmId,
+        resource: me.resource,
         archivedAt: null,
         userId: { not: actor.userId, ...(query.cursor && { gt: query.cursor }) },
       },

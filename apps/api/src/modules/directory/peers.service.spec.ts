@@ -14,7 +14,7 @@ describe('PeersService.listPeers', () => {
   let service: PeersService;
 
   beforeEach(async () => {
-    prisma.user.findFirst.mockReset().mockResolvedValue({ pmId: 'PM001' });
+    prisma.user.findFirst.mockReset().mockResolvedValue({ userId: 'BS23001', resource: 'SBU' });
     prisma.user.findMany.mockReset().mockResolvedValue(rows(2));
     const moduleRef = await Test.createTestingModule({
       providers: [PeersService, { provide: PrismaService, useValue: prisma }],
@@ -33,16 +33,25 @@ describe('PeersService.listPeers', () => {
     expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
-  it('lists active users of the caller own PM group and workspace, without the caller', async () => {
+  it('lists the active users of the caller workspace with the same resource as the caller, without the caller', async () => {
     await service.listPeers(ME, {});
     const arg = prisma.user.findMany.mock.calls[0][0];
     expect(arg.where).toEqual({
       workspaceId: 'ws1',
-      pmId: 'PM001',
+      resource: 'SBU',
       archivedAt: null,
       userId: { not: 'BS23001' },
     });
+    // Team and PM group do not matter: no pmId filter. The type is the caller's own, read from the database.
+    expect(arg.where).not.toHaveProperty('pmId');
     expect(arg.orderBy).toEqual({ userId: 'asc' });
+  });
+
+  it('reads the caller type from the caller row, so another resource is never listed', async () => {
+    prisma.user.findFirst.mockResolvedValue({ userId: 'BS23001', resource: 'TRAINEE' });
+    await service.listPeers(ME, {});
+    expect(prisma.user.findMany.mock.calls[0][0].where.resource).toBe('TRAINEE');
+    expect(prisma.user.findFirst.mock.calls[0][0].select).toEqual({ userId: true, resource: true });
   });
 
   it('returns only userId and name (the query selects nothing else)', async () => {
@@ -75,7 +84,7 @@ describe('PeersService.listPeers', () => {
     expect(result.nextCursor).toBe('BS23003');
   });
 
-  it('gives nextCursor null on the last page and for an empty group', async () => {
+  it('gives nextCursor null on the last page and when nobody has the same type', async () => {
     prisma.user.findMany.mockResolvedValue(rows(2));
     await expect(service.listPeers(ME, { limit: 2 })).resolves.toMatchObject({ nextCursor: null });
     prisma.user.findMany.mockResolvedValue([]);

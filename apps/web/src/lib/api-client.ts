@@ -10,6 +10,8 @@
 // them, so that change stays in one place.
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+/** The API origin, for a call that cannot use `request` (an upload with progress needs XMLHttpRequest). */
+export const API_BASE_URL = BASE_URL;
 const TOKEN_KEY = "bs23-api-tokens";
 const REFRESH_LOCK = "bs23-api-refresh";
 

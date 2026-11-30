@@ -14,5 +14,6 @@ export * from './identity/index.js';
 export * from './learning/index.js';
 export * from './notifications/index.js';
 export * from './outbox/index.js';
+export * from './policy/index.js';
 export * from './reports/index.js';
 export * from './sprint/index.js';

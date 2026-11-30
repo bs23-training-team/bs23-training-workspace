@@ -420,8 +420,7 @@ export class SprintService {
     const onTime = isBeforeCutoff(now, cutoff);
 
     const submission = await this.repository.transaction(async (tx) => {
-      try {
-        let created;
+      let created;
       try {
         created = await this.repository.createSubmissionTx(tx, {
           workspaceId,

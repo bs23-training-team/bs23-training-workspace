@@ -9,11 +9,15 @@
 import type {
   CreateQuestRequest,
   CreateQuestResponse,
+  KudosLimits,
   KudosPage,
+  KudosView,
   LeaderboardPreference,
   LeaderboardResponse,
   LeaderboardWindow,
+  PeerItem,
   PeerLeaderboardRow,
+  PeerListResponse,
   PmGrowthSummaryPage,
   PmGrowthSummaryRow,
   PmKudosView,
@@ -22,6 +26,8 @@ import type {
   QuestPage,
   QuestProgressView,
   QuestView,
+  SendKudosRequest,
+  SendKudosResponse,
   SetQuestProgressResponse,
   VerifyQuestResponse,
 } from "@bs23/contracts";
@@ -125,6 +131,32 @@ export async function getLeaderboard(window: LeaderboardWindow): Promise<Board> 
 export const getLeaderboardPreference = () => request<LeaderboardPreference>("/me/leaderboard-preference");
 
 export const setLeaderboardPreference = (hidden: boolean) => change<LeaderboardPreference>("/me/leaderboard-preference", { hidden }, "PUT");
+
+// ---------- Kudos (user) ----------
+
+/** How many kudos the user has sent this week, the weekly limit and the cooldown. The rules themselves are a PM's to read. */
+export const getKudosLimits = () => request<KudosLimits>("/me/kudos-limits");
+
+/** The kudos the user sent or received, newest first (a user's rows carry no `suspicious` flag). At most 5 pages. */
+export const getMyKudos = (): Promise<KudosView[]> =>
+  allPages(
+    (cursor) => request<KudosPage>(withQuery("/kudos", { cursor })),
+    (page) => page.kudos,
+    5,
+  );
+
+/** The people the user can pick for a kudos (E02, GET /directory/peers). The API also checks who may receive. */
+export const getPeers = (): Promise<PeerItem[]> =>
+  allPages(
+    (cursor) => request<PeerListResponse>(withQuery("/directory/peers", { cursor, limit: "100" })),
+    (page) => page.items,
+  );
+
+/** The User ID of the signed-in user, from the API (GET /auth/me). Only used to tell the kudos received from the sent. */
+export const getMyUserId = async () => (await request<{ user: { id: string } }>("/auth/me")).user.id;
+
+/** The sender only gets the kudos id back: whether the exchange is suspicious or the weekly cap cut the XP is not theirs to know. */
+export const postKudos = (body: SendKudosRequest) => change<SendKudosResponse>("/kudos", body);
 
 // ---------- Kudos (PM) ----------
 

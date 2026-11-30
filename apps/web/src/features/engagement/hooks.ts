@@ -5,7 +5,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { LeaderboardWindow } from "@bs23/contracts";
-import { errorText, getLeaderboard, getLeaderboardPreference, getMyQuestProgress, getPmKudos, getPmQuestProgress, getQuests, getQuestUsers } from "./api";
+import {
+  errorText,
+  getKudosLimits,
+  getLeaderboard,
+  getLeaderboardPreference,
+  getMyKudos,
+  getMyQuestProgress,
+  getMyUserId,
+  getPeers,
+  getPmKudos,
+  getPmQuestProgress,
+  getQuests,
+  getQuestUsers,
+} from "./api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -55,6 +68,14 @@ export const usePmQuestProgress = (refreshKey?: number) => useRead(getPmQuestPro
 export const useQuestUsers = (refreshKey?: number) => useRead(getQuestUsers, refreshKey);
 
 export const usePmKudos = (refreshKey?: number) => useRead(getPmKudos, refreshKey);
+
+export const useKudosLimits = (refreshKey?: number) => useRead(getKudosLimits, refreshKey);
+
+export const useMyKudos = (refreshKey?: number) => useRead(getMyKudos, refreshKey);
+
+export const usePeers = (refreshKey?: number) => useRead(getPeers, refreshKey);
+
+export const useMyUserId = () => useRead(getMyUserId);
 
 export function useLeaderboard(window: LeaderboardWindow, refreshKey?: number) {
   const read = useCallback(() => getLeaderboard(window), [window]);

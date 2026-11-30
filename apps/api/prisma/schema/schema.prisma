@@ -1019,6 +1019,7 @@ model CourseModule {
   title       String 
   description String?  @db.Text
   order       Int // 1, 2, 3 ...
+  videos      Json @default("[]")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

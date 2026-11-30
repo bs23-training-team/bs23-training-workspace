@@ -35,14 +35,14 @@ engagement/
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /kudos` | user | `{ toUserId, category, message }`. The sender is the signed-in user; the day is the server's. Answers `{ kudosId }` only: the sender never learns whether the exchange is suspicious or whether the weekly cap cut the XP. |
-| `GET /kudos?cursor=` | user, PM | Own kudos (user) or own users' kudos (PM), with the sender's and receiver's names. Only a PM's rows carry `suspicious`. |
+| `POST /kudos` | user | `{ toUserId, category, message }`. The sender is the signed-in user; the day is the server's. Kudos go only between users of the same type (TRAINEE to TRAINEE, SBU to SBU, ...): another type is refused with 403 `FORBIDDEN_SCOPE` before any limit is counted. Answers `{ kudosId }` only: the sender never learns whether the exchange is suspicious or whether the weekly cap cut the XP. |
+| `GET /kudos?cursor=` | user, PM | Own kudos (user) or the kudos of every active user (PM, plus the PM's own archived users), with the sender's and receiver's names. Only a PM's rows carry `suspicious` (every PM sees it) and `managedByYou` (true when the PM manages the sender or the receiver). |
 | `GET /me/kudos-limits` | user | `{ sentThisWeek, sendLimitPerWeek, cooldownDays }`: what the "Send kudos" card shows (the rules themselves are a PM's to read). |
 | `POST /pm/quests` | PM | Create a quest |
 | `POST /pm/quests/:id/progress` | PM | `{ userId, count }` |
 | `POST /pm/quests/:id/verify` | PM | `{ userId }`. Pays once if the target is met. |
 | `GET /quests?cursor=` | any | Quests of the workspace |
-| `GET /me/quest-progress`, `GET /pm/quest-progress` | user, PM | Own progress / own users' progress |
+| `GET /me/quest-progress`, `GET /pm/quest-progress` | user, PM | Own progress / the progress of every active user, each row marked `managedByYou`. Verifying stays limited to the managing PM (403 `FORBIDDEN_SCOPE` for another PM). |
 | `GET /leaderboard?window=weekly\|monthly\|all&cursor=` | any | The board for the caller's PM group |
 | `GET` / `PUT /me/leaderboard-preference` | user | `{ hidden }` |
 
@@ -54,7 +54,7 @@ engagement/
 - Use growth-core only through its public index (`../growth-core/index.js`): the ledger (IF-01), levels
   (IF-02), rules (IF-03). Do not write `XpEvent`, `Level` or `XpRule` directly (a test enforces this).
 - Every route runs E01's `JwtAuthGuard` (through growth-core's `GamificationHttp`) and then growth-core's `ActorGuard`: no valid
-  token is 401. The caller is read from `req.user` only (`{ sub, sid, workspaceId, role }`, role `PM` or `TRAINEE`), never from a
+  token is 401. The caller is read from `req.user` only (`{ sub, sid, workspaceId, role }`, role `PM` or `USER`), never from a
   header, query or body (architecture.md section 3.3, rule 7). Tests set `req.user` themselves or log in for real.
 - Imports between our own files end in `.js` (ESM).
 

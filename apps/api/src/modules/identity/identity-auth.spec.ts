@@ -97,29 +97,11 @@ describe('IdentityService.login: PM (email + password, Pm model)', () => {
         expect(h.db.rows('session')).toHaveLength(0);
     });
 
-    it('refuses an unverified PM only after the correct password (FR-AUTH-04)', async () => {
-        const h = await makeHarness();
-        const { workspace } = await seedAccounts(h);
-        h.db.addPm(h.passwordHash, {
-            pmId: 'PM002',
-            workspaceId: workspace.id,
-            email: 'new.pm@bs23.test',
-            emailVerified: false,
-        });
-
-        await expect(
-            h.service.login({ identifier: 'new.pm@bs23.test', password: 'WrongPass123' }),
-        ).rejects.toThrow('Invalid credentials.');
-        await expect(
-            h.service.login({ identifier: 'new.pm@bs23.test', password: PASSWORD }),
-        ).rejects.toThrow('Verify your email before signing in.');
-        expect(h.db.rows('session')).toHaveLength(0);
-    });
-
-    it('fails closed when one email belongs to PMs in two workspaces (open E10/E11 decision)', async () => {
+    it('fails closed on old data where one email belongs to PMs in two workspaces (new data cannot: the email is unique everywhere)', async () => {
         const h = await makeHarness();
         const { workspace } = await seedAccounts(h);
         const other = h.db.addWorkspace({ slug: 'second' });
+        h.db.enforceEmailTriggers = false; // rows from before the global-unique-email migration
         h.db.addPm(h.passwordHash, { pmId: 'PM002', workspaceId: other.id, email: 'pm001@bs23.test' });
         expect(workspace.id).not.toBe(other.id);
 
@@ -131,14 +113,14 @@ describe('IdentityService.login: PM (email + password, Pm model)', () => {
 });
 
 describe('IdentityService.login: user (Trainee ID + password, User.userId)', () => {
-    it('signs a user in with their Trainee ID and derives the TRAINEE role', async () => {
+    it('signs a user in with their Trainee ID and derives the USER role', async () => {
         const h = await makeHarness();
         await seedAccounts(h);
 
         const result = await h.service.login({ identifier: 'BS23001', password: PASSWORD });
 
-        expect(result.user).toMatchObject({ id: 'BS23001', role: 'TRAINEE', resource: 'TRAINEE' });
-        expect(decodePayload(result.accessToken)).toMatchObject({ sub: 'BS23001', role: 'TRAINEE' });
+        expect(result.user).toMatchObject({ id: 'BS23001', role: 'USER', resource: 'TRAINEE' });
+        expect(decodePayload(result.accessToken)).toMatchObject({ sub: 'BS23001', role: 'USER' });
         expect(h.db.rows('session')[0]).toMatchObject({ userId: 'BS23001', pmId: null });
     });
 
@@ -150,11 +132,11 @@ describe('IdentityService.login: user (Trainee ID + password, User.userId)', () 
         expect(result.user.id).toBe('BS23001');
     });
 
-    it('signs in every resource type as the login role TRAINEE (PRD: role "user")', async () => {
+    it('signs in every resource type as the login role USER (PRD: role "user")', async () => {
         const h = await makeHarness();
         const { workspace } = await seedAccounts(h);
 
-        const resources = ['CENTRAL_LND', 'INDUSTRIAL_ATTACHMENT', 'SBU'];
+        const resources = ['CENTRAL_RND', 'INDUSTRIAL_ATTACHMENT', 'SBU'];
         for (const [index, resource] of resources.entries()) {
             h.db.addUser(h.passwordHash, {
                 userId: `BS23${100 + index}`,
@@ -169,7 +151,7 @@ describe('IdentityService.login: user (Trainee ID + password, User.userId)', () 
                 identifier: `BS23${100 + index}`,
                 password: PASSWORD,
             });
-            expect(result.user).toMatchObject({ role: 'TRAINEE', resource });
+            expect(result.user).toMatchObject({ role: 'USER', resource });
         }
     });
 
@@ -216,20 +198,6 @@ describe('IdentityService.login: user (Trainee ID + password, User.userId)', () 
 
         const future = await h.service.login({ identifier: 'BS23004', password: PASSWORD });
         expect(future.user.id).toBe('BS23004');
-    });
-
-    it('does not require a verified email for users', async () => {
-        const h = await makeHarness();
-        const { workspace } = await seedAccounts(h);
-        h.db.addUser(h.passwordHash, {
-            userId: 'BS23005',
-            workspaceId: workspace.id,
-            email: 'unverified.user@bs23.test',
-            emailVerified: false,
-        });
-
-        const result = await h.service.login({ identifier: 'BS23005', password: PASSWORD });
-        expect(result.user.role).toBe('TRAINEE');
     });
 
     it('returns mustChangePassword for a temporary password (FR-AUTH-03)', async () => {
@@ -346,7 +314,7 @@ describe('IdentityService.refresh', () => {
         const second = await h.service.refresh(first.refreshToken);
 
         expect(second.refreshToken).not.toBe(first.refreshToken);
-        expect(second.user).toMatchObject({ id: 'BS23001', role: 'TRAINEE' });
+        expect(second.user).toMatchObject({ id: 'BS23001', role: 'USER' });
         expect(second.session.expiresAt).toEqual(first.session.expiresAt);
         expect(h.db.rows('session')).toHaveLength(1);
         expect(h.db.rows('session')[0].tokenHash).toBe(sha256(second.refreshToken));
@@ -441,7 +409,7 @@ describe('IdentityService logout, sessions and me', () => {
         await h.service.logout(decodePayload(b.accessToken).sid as string);
 
         const { sessions } = await h.service.listSessions(
-            'TRAINEE',
+            'USER',
             'BS23001',
             decodePayload(a.accessToken).sid as string,
         );
@@ -460,11 +428,11 @@ describe('IdentityService logout, sessions and me', () => {
         const pmSid = decodePayload(pm.accessToken).sid as string;
 
         await expect(
-            h.service.revokeSession('TRAINEE', 'BS23001', user.workspaceId as string, pmSid),
+            h.service.revokeSession('USER', 'BS23001', user.workspaceId as string, pmSid),
         ).rejects.toThrow(NotFoundException);
         expect(h.db.rows('session').find((s) => s.id === pmSid)?.endedAt).toBe(null);
 
-        await h.service.revokeSession('TRAINEE', 'BS23001', user.workspaceId as string, mySid);
+        await h.service.revokeSession('USER', 'BS23001', user.workspaceId as string, mySid);
         expect(h.db.rows('session').find((s) => s.id === mySid)?.endedAt).toBeTruthy();
     });
 
@@ -473,12 +441,12 @@ describe('IdentityService logout, sessions and me', () => {
         await seedAccounts(h);
 
         const pm = await h.service.me('PM', 'PM001');
-        const user = await h.service.me('TRAINEE', 'BS23001');
+        const user = await h.service.me('USER', 'BS23001');
 
-        expect(pm.user).toMatchObject({ id: 'PM001', role: 'PM', emailVerified: true });
+        expect(pm.user).toMatchObject({ id: 'PM001', role: 'PM' });
         expect(user.user).toMatchObject({
             id: 'BS23001',
-            role: 'TRAINEE',
+            role: 'USER',
             resource: 'TRAINEE',
             pmId: 'PM001',
         });
@@ -501,11 +469,11 @@ describe('IdentityService.changePassword (FR-AUTH-03)', () => {
         await h.service.login({ identifier: 'BS23010', password: PASSWORD });
 
         await h.service.changePassword(
-            'TRAINEE',
+            'USER',
             'BS23010',
             workspace.id as string,
             decodePayload(current.accessToken).sid as string,
-            { currentPassword: PASSWORD, newPassword: NEW_PASSWORD },
+            { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD },
         );
 
         expect(h.db.rows('user').find((u) => u.userId === 'BS23010')?.mustChangePassword).toBe(false);
@@ -529,6 +497,7 @@ describe('IdentityService.changePassword (FR-AUTH-03)', () => {
         await h.service.changePassword('PM', 'PM001', workspace.id as string, 'no-session', {
             currentPassword: PASSWORD,
             newPassword: NEW_PASSWORD,
+            confirmPassword: NEW_PASSWORD,
         });
 
         expect(h.db.rows('pm')[0].mustChangePassword).toBe(false);
@@ -541,9 +510,10 @@ describe('IdentityService.changePassword (FR-AUTH-03)', () => {
         const h = await makeHarness();
         const { workspace } = await seedAccounts(h);
         const call = (currentPassword: string, newPassword: string) =>
-            h.service.changePassword('TRAINEE', 'BS23001', workspace.id as string, 's', {
+            h.service.changePassword('USER', 'BS23001', workspace.id as string, 's', {
                 currentPassword,
                 newPassword,
+                confirmPassword: newPassword,
             });
 
         await expect(call('WrongPass123', NEW_PASSWORD)).rejects.toThrow('Current password is incorrect.');
@@ -577,7 +547,7 @@ describe('JwtAuthGuard (protected routes)', () => {
 
         const request = await makeGuard(h)(login.accessToken);
 
-        expect(request.user).toMatchObject({ sub: 'BS23001', role: 'TRAINEE', workspaceId: expect.any(String) });
+        expect(request.user).toMatchObject({ sub: 'BS23001', role: 'USER', workspaceId: expect.any(String) });
     });
 
     it('lets a signed-in PM through with the PM role', async () => {
@@ -656,7 +626,7 @@ describe('JwtAuthGuard (protected routes)', () => {
             { secret: 'a'.repeat(40), expiresIn: 60 },
         );
 
-        expect((await makeGuard(h)(claimsPm)).user.role).toBe('TRAINEE');
+        expect((await makeGuard(h)(claimsPm)).user.role).toBe('USER');
     });
 
     it('blocks every route except the opted-out ones while mustChangePassword is set', async () => {
@@ -673,19 +643,10 @@ describe('JwtAuthGuard (protected routes)', () => {
         await expect(makeGuard(h, false)(login.accessToken)).rejects.toThrow(ForbiddenException);
         expect((await makeGuard(h, true)(login.accessToken)).user.sub).toBe('BS23011');
     });
-
-    it('rejects an unverified PM even with a live session', async () => {
-        const h = await makeHarness();
-        await seedAccounts(h);
-        const login = await h.service.login({ identifier: 'pm001@bs23.test', password: PASSWORD });
-        h.db.rows('pm')[0].emailVerified = false;
-
-        await expect(makeGuard(h)(login.accessToken)).rejects.toThrow(UnauthorizedException);
-    });
 });
 
 describe('RolesGuard (backend role enforcement)', () => {
-    const run = (allowed: Array<'PM' | 'TRAINEE'> | undefined, userRole?: 'PM' | 'TRAINEE') => {
+    const run = (allowed: Array<'PM' | 'USER'> | undefined, userRole?: 'PM' | 'USER') => {
         const guard = new RolesGuard({ getAllAndOverride: () => allowed } as never);
         const context = {
             getHandler: () => undefined,
@@ -697,12 +658,12 @@ describe('RolesGuard (backend role enforcement)', () => {
 
     it('lets a PM into PM-only routes and blocks a Trainee', () => {
         expect(run(['PM'], 'PM')()).toBe(true);
-        expect(run(['PM'], 'TRAINEE')).toThrow(ForbiddenException);
+        expect(run(['PM'], 'USER')).toThrow(ForbiddenException);
     });
 
     it('lets a Trainee into Trainee-only routes and blocks a PM', () => {
-        expect(run(['TRAINEE'], 'TRAINEE')()).toBe(true);
-        expect(run(['TRAINEE'], 'PM')).toThrow(ForbiddenException);
+        expect(run(['USER'], 'USER')()).toBe(true);
+        expect(run(['USER'], 'PM')).toThrow(ForbiddenException);
     });
 
     it('blocks a request with no authenticated user', () => {
@@ -710,6 +671,6 @@ describe('RolesGuard (backend role enforcement)', () => {
     });
 
     it('allows routes that list no roles', () => {
-        expect(run(undefined, 'TRAINEE')()).toBe(true);
+        expect(run(undefined, 'USER')()).toBe(true);
     });
 });

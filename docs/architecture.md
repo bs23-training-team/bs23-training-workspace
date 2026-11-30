@@ -104,7 +104,7 @@ rejected because it would duplicate modules, the Prisma client and config.
 | Owner | API module (`apps/api/src/modules/`) | Web feature (`apps/web/src/features/`) | Section in `schema.prisma` |
 |---|---|---|---|
 | E01 | `identity`, `notifications`, `outbox`, `dashboard` | `shell`, `auth`, `dashboard`, `notifications` | `E01: identity` |
-| E02 | `directory` (trainees, teams, L&D feedback) | `directory` | `E02: directory` |
+| E02 | `directory` (trainees, teams, RND feedback) | `directory` | `E02: directory` |
 | E03 | `assessment` (expertise, attempts, evaluation, AI adapter) | `assessment` | `E03: assessment` |
 | E04 | `catalog` (courses, assignments, requests) | `catalog` | `E04: catalog` |
 | E05 | `learning` (roadmap, topic state, progress) | `learning` | `E05: learning` |
@@ -167,10 +167,10 @@ web view ──HTTP──▶ controller ──▶ service ──▶ repository /
    | `sub` | The login ID: `Pm.pmId` for a PM, `User.userId` for a user (for example `PM001`, `BS23001`). Not a UUID. |
    | `sid` | `Session.id` of the current session. |
    | `workspaceId` | The account's workspace, read from the database (not from the token). |
-   | `role` | `'PM'` or `'TRAINEE'` (see §4.2). |
+   | `role` | `'PM'` or `'USER'` (see §4.2). |
 
    Protect a route with `@UseGuards(JwtAuthGuard, RolesGuard)` and `@Roles('PM')` or
-   `@Roles('TRAINEE')`; import `IdentityModule`. Do not define your own copy of this type or read
+   `@Roles('USER')`; import `IdentityModule`. Do not define your own copy of this type or read
    `pmId` / `userId` from `req.user`: use `sub` and `role`. Every query must still filter on
    `req.user.workspaceId`.
 
@@ -210,7 +210,7 @@ controller, service with the check, a spec for each). Copy its shape when starti
 There are two separate login tables and no role enum: which table a person is in decides their role.
 
 - `Pm` for PMs (admins), primary key `pmId`, e.g. `PM002`
-- `User` for the 4 resource types (TRAINEE, CENTRAL_LND, INDUSTRIAL_ATTACHMENT, SBU), primary key
+- `User` for the 4 resource types (TRAINEE, CENTRAL_RND, INDUSTRIAL_ATTACHMENT, SBU), primary key
   `userId`, e.g. `BS23001`
 
 These IDs are foreign keys in more than 30 tables. The usual alternative (a hidden uuid key plus a
@@ -241,7 +241,7 @@ stop ID reuse (rule 2); only code review can.
 - No `TECHNICAL` badge kind. `BadgeAward.attemptId`, `projectUrl` and `projectReviewed` stay in the
   table, unused, for a later version. There is no CHECK for them: the old `// DB:` marker for it was removed
   from `schema.prisma` because no migration ever created it.
-- Two different things are both called `TRAINEE`: `User.resource = TRAINEE` is one of the 4 resource types, while the login role `TRAINEE` (in `req.user.role`) means any `User` account, whatever its resource type. A PM has the login role `PM`. There is no role column: the role is the table the account was found in.
+- The login role is `USER` (renamed from `TRAINEE` on 2026-11-25, to match the PRD and the team's wording "PM and user"): it is in `req.user.role` and means any `User` account, whatever its resource type. `TRAINEE` is now only one of the 4 resource types (`User.resource`). A PM has the login role `PM`. There is no role column: the role is the table the account was found in.
 - Every relation uses `onDelete: Restrict`. History is kept with `archivedAt` / status columns
   instead of deleting rows.
 - Rules Prisma cannot express are hand-written SQL at the end of the migration that introduces them
@@ -261,6 +261,22 @@ stop ID reuse (rule 2); only code review can.
     `NotificationPreference`, `DsSheetCell`, `DsSheetCellVersion`) has both a `pmId` and a `userId`
     column, both optional, and a `// DB:` CHECK that exactly one of them is set.
   - `generator` and `datasource` live only in `base.prisma`.
+
+### 4.3 Who sees and who changes users (decision of 2026-11-24, confirmed by the team lead)
+
+- **`Pm` and `User` stay two tables in v1.** There is no shared `Account` table. A person who is both
+  does not exist in v1; the email rule in 4.1 (one email in only one of the two tables) stays.
+- **Reading: every PM sees every user of the workspace** (lists, search, export, profile, XP,
+  streaks, badges, kudos, review queue). Archived users are included where the page is about
+  history (Archive, search). A user sees only their own data (and what the product shows to peers).
+- **Writing: only the managing PM** (`User.pmId`) changes a user: Edit user, feedback, XP decisions
+  and adjustments, streak freezes, badge awards and revokes, moving a user back from the Archive. Feedback is private to the managing PM (read and write).
+  Another PM gets `403` with code `FORBIDDEN_SCOPE`. Lists tell the UI which rows the caller manages
+  (for example `managedByYou`), so the UI can hide the buttons.
+- **Where the read rule lives:** directory (E02) in its own services; growth-core (E10) in
+  `visibility/pm-visible-users.ts` (`pmVisibleUsers`). If the rule changes, change those places only,
+  never a controller.
+- **Always:** every query still filters on `req.user.workspaceId` (rule 7 in 3.3).
 
 ---
 
@@ -310,6 +326,9 @@ The upgrade test (from the previous release's database) is added once the first 
 
 Locally both point to the same Docker database on port 5433.
 
+The shared Neon development database and how migrations reach it (only through the `Migrate Neon dev`
+workflow, after a merge and an approval by E11) are described in [neon-dev-database.md](neon-dev-database.md).
+
 ### 5.4 Seeds
 
 - `apps/api/prisma/seed/seed.ts` (`pnpm db:seed`) creates the demo workspace `bs23`, PMs `PM001` and
@@ -331,6 +350,7 @@ Locally both point to the same Docker database on port 5433.
 |---|---|---|---|---|
 | **local** | Postgres 18 in Docker Compose (host port **5433**) | Redis 8 in Docker Compose (6379) | developer machine | daily development |
 | **ci/test** | Postgres 18 service container, fresh per run | added with the first Redis feature | GitHub Actions | automated checks on real PostgreSQL |
+| **shared dev** | Neon `development` branch | none | `Migrate Neon dev` workflow after a merge to `develop`, approved by E11 | team integration (see [neon-dev-database.md](neon-dev-database.md)) |
 | **staging** | Neon (separate project or branch) | hosted Redis (TBD) | auto-deploy on merge to `develop` (planned) | integration, smoke tests, restore drills |
 | **production** | Neon (separate, protected) | hosted Redis (TBD) | `develop` → `main` with manual approval (planned) | real users |
 
@@ -359,14 +379,16 @@ Secrets:
 Checklist (every item must be done or consciously decided; some items need E01's auth on `develop`):
 
 1. **Seed:** a strong `SEED_PASSWORD` (the seed enforces this on non-local databases).
-2. **Dev tokens:** `IDENTITY_EXPOSE_DEV_TOKENS` is unset or `false`. It returns reset and verification
-   tokens in API responses, and it is ignored only when `NODE_ENV=production`.
+2. **Dev tokens:** `IDENTITY_EXPOSE_DEV_TOKENS` is unset or `false`. It returns the password-reset
+   token in API responses, and it is ignored only when `NODE_ENV=production`.
 3. **JWT secrets:** `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` are two different random values of at
    least 32 characters, kept in the host's secret store, never in the repository.
 4. **Mail:** `MAIL_PROVIDER=console` is refused in production; a real provider (and sender address)
    must be chosen before any email can be delivered.
 5. **Tokens in the browser:** the web app keeps tokens in `httpOnly`, `Secure`, `SameSite` cookies,
-   never in `localStorage` (the decision and the Next.js proxy are still open).
+   never in `localStorage`. Still to do before staging, including the Next.js proxy: for local
+   development only, the shared client (`apps/web/src/lib/api-client.ts`) uses `localStorage`
+   (E01 decision, 2026-11-26).
 6. **Rate limits:** set `trust proxy` for the chosen host and use a shared store (for example Redis)
    when more than one API instance runs; the counters are in memory today.
 7. **Mock data:** the reports web feature uses mock data only when an explicit flag is set, never by
@@ -491,3 +513,7 @@ Recommended extras (not in the SRS): secret scanning, dependency audit, SonarQub
 | 2026-11-23 | Shape of `req.user` documented (`sub`, `sid`, `workspaceId`, `role`); login role `TRAINEE` vs resource type `TRAINEE` clarified. |
 | 2026-11-24 | `schema.prisma` keeps only section titles and `// DB:` markers; its header rules moved to 4.2. |
 | 2026-11-24 | Web connection started: step 0 renamed each web module's `api.ts` to `mock-api.ts` (PR #41); API now allows the web origin with CORS (`WEB_ORIGIN`, PR #49); guide `docs/web-api-integration.md` added. The unused `// DB:` marker for TECHNICAL badges removed from `schema.prisma`. |
+| 2026-11-24 | Decisions recorded in 4.3: every PM reads every user, only the managing PM changes a user; `Pm` and `User` stay two tables in v1. |
+| 2026-11-25 | The login role of a user is `USER` (was `TRAINEE`): `req.user.role` is `'PM'` or `'USER'`. `TRAINEE` stays only as a resource type. |
+| 2026-11-25 | Shared Neon development database: `Migrate Neon dev` workflow applies merged migrations after E11 approves the `neon-dev` environment; guide `docs/neon-dev-database.md`. |
+| 2026-11-26 | Web tokens: for local development the shared client keeps them in `localStorage`; `httpOnly` cookies are still required before staging (6.1). |

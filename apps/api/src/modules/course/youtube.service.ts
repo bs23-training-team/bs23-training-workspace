@@ -19,9 +19,7 @@ export class YoutubeService {
   private readonly cache = new Map<string, { data: VideoPick; exp: number }>();
   private readonly ttl = 6 * 60 * 60 * 1000;
 
-  constructor(private readonly config: ConfigService) {
-    this.key = this.config.getOrThrow<string>('YOUTUBE_API_KEY');
-  }
+  constructor(private readonly config: ConfigService) {}
 
   private urlOf(id: string) {
     return `https://www.youtube.com/watch?v=${id}`;

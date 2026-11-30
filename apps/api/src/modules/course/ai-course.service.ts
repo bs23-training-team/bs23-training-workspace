@@ -7,7 +7,7 @@ import { YoutubeService } from './youtube.service.js';
 
 @Injectable()
 export class AiCourseService {
-  private openai: OpenAI;
+  private client?: OpenAI;
   
   private readonly model: string;
   private readonly dev: boolean;
@@ -19,13 +19,17 @@ export class AiCourseService {
     private readonly youtube: YoutubeService,
   ) {
 
-    this.openai = new OpenAI({
+    this.model = this.config.get<string>('AI_MODEL') ?? 'openai/gpt-4o-mini';
+this.dev = this.config.get('AI_DEV_SMALL') === 'true';
+  }
+
+    // Prothom use e toiri hoy, tai key chara-o app start hoy
+  private get openai(): OpenAI {
+    this.client ??= new OpenAI({
       baseURL: 'https://openrouter.ai/api/v1',
       apiKey: this.config.getOrThrow<string>('OPENROUTER_API_KEY'),
     });
-
-    this.model = this.config.get<string>('AI_MODEL') ?? 'openai/gpt-4o-mini';
-this.dev = this.config.get('AI_DEV_SMALL') === 'true';
+    return this.client;
   }
 
   // Chhoto JSON response (outline) er jonno

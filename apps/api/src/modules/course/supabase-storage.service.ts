@@ -4,15 +4,20 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 @Injectable()
 export class SupabaseStorageService {
-  private supabase: SupabaseClient;
+  private client?: SupabaseClient;
   private bucketName: string;
 
   constructor(private readonly config: ConfigService) {
-    this.supabase = createClient(
+    this.bucketName = this.config.get<string>('SUPABASE_BUCKET_NAME') || 'course-lessons';
+  }
+
+  // Prothom use e client toiri hoy, tai env chara-o app start hoy
+  private get supabase(): SupabaseClient {
+    this.client ??= createClient(
       this.config.getOrThrow<string>('SUPABASE_URL'),
       this.config.getOrThrow<string>('SUPABASE_SERVICE_ROLE_KEY'),
     );
-    this.bucketName = this.config.get<string>('SUPABASE_BUCKET_NAME') || 'course-lessons';
+    return this.client;
   }
 
   // Upload korle Supabase er file path return kore

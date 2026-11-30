@@ -4,7 +4,8 @@
 // A panel reloads when its `refreshKey` changes (the page bumps it after an XP decision) or when it calls `reload()`.
 
 import { useCallback, useEffect, useState } from "react";
-import { errorText, getMyQuestProgress, getPmKudos, getPmQuestProgress, getQuests, getQuestUsers } from "./api";
+import type { LeaderboardWindow } from "@bs23/contracts";
+import { errorText, getLeaderboard, getLeaderboardPreference, getMyQuestProgress, getPmKudos, getPmQuestProgress, getQuests, getQuestUsers } from "./api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -54,3 +55,10 @@ export const usePmQuestProgress = (refreshKey?: number) => useRead(getPmQuestPro
 export const useQuestUsers = (refreshKey?: number) => useRead(getQuestUsers, refreshKey);
 
 export const usePmKudos = (refreshKey?: number) => useRead(getPmKudos, refreshKey);
+
+export function useLeaderboard(window: LeaderboardWindow, refreshKey?: number) {
+  const read = useCallback(() => getLeaderboard(window), [window]);
+  return useRead(read, refreshKey);
+}
+
+export const useLeaderboardPreference = (refreshKey?: number) => useRead(getLeaderboardPreference, refreshKey);

@@ -24,6 +24,7 @@ them switch to the panels.
 | --- | --- | --- |
 | `QuestsPanel` | `variant: "user" \| "pm"`, `refreshKey?`, `onXpChanged?` | user: own weekly quests and progress. pm: the "Create weekly quest" form and the progress of every active user. A PM records and verifies only for their own users (`managedByYou`); other users are read-only. `onXpChanged` is called after a verify that paid XP. |
 | `SuspiciousKudosAlert` | `refreshKey?` | PM only. The reciprocal kudos exchanges of the week; shows nothing when there are none. |
+| `LeaderboardPanel` | `variant: "user" \| "pm"`, `refreshKey?` | Weekly, monthly and all-time boards in the order the API ranks them (the UI never sorts or ranks). user: peers by name, "Hidden user" for people who opted out, "You" for the viewer, plus the setting "Hide my name from the leaderboard". pm: every name, with a note for users who hide from their peers. |
 
 `refreshKey`: change the number to make a panel read again. The "pm" variant of `QuestsPanel` renders two cards (create,
 progress) so that they sit in the page's own grid.

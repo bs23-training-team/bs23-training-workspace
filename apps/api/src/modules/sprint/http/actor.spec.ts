@@ -51,7 +51,7 @@ describe('actorFromRequestUser (E01 req.user -> the signed-in person)', () => {
 
   it('is nobody without a role, or with a role E01 never sets', () => {
     expect(actorFromRequestUser({ sub: 'PM001', workspaceId: 'w1' })).toBeNull();
-    expect(actorFromRequestUser({ role: 'USER', sub: 'BS23001', workspaceId: 'w1' })).toBeNull();
+    expect(actorFromRequestUser({ role: 'TRAINEE', sub: 'BS23001', workspaceId: 'w1' })).toBeNull();
     expect(actorFromRequestUser({ role: 'ADMIN', sub: 'PM001', workspaceId: 'w1' })).toBeNull();
     expect(actorFromRequestUser({ role: 'pm', sub: 'PM001', workspaceId: 'w1' })).toBeNull();
   });

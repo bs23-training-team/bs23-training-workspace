@@ -57,6 +57,7 @@ const TRAINEE_NAV = [
   { href: "/trainee/daily-sprint", label: "Daily Sprint", icon: ClipboardList },
   { href: "/trainee/roadmap", label: "Learning Roadmap", icon: Map },
   { href: "/trainee/gamification", label: "Gamification", icon: Trophy },
+  { href: "/trainee/policy", label: "Policy", icon: ScrollText },
   { href: "/trainee/profile", label: "Profile & settings", icon: UserCircle },
 ];
 

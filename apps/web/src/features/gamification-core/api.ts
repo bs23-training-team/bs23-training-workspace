@@ -4,7 +4,7 @@
 // apps/api/src/modules/growth-core/README.md. A screen that is not connected yet still uses ./mock-api.
 //
 // - A read throws the shared client's ApiError (see ./hooks for the loading and error states).
-// - A change returns a `Result`, like ./mock-api, so a screen shows the API's own message. The API checks every rule.
+// - A change returns a `Result`, so a screen shows the API's own message. The API checks every rule.
 
 import type {
   AdjustXpRequest,

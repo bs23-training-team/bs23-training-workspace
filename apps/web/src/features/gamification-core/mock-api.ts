@@ -2,9 +2,7 @@
 
 import { type Badge, type BadgeRuleType, type DB, type XpEvent } from "@/lib/mock/types";
 import { todayISO, addDays, isWeekend, uid } from "@/lib/utils";
-import { Result, fail, notify, ok } from "@/lib/mock/core";
-import { getDB, mutate } from "@/lib/mock/store";
-import { inScope } from "@/lib/mock/selectors";
+import { notify } from "@/lib/mock/core";
 
 
 export function xpTotal(db: DB, traineeUserId: string, since?: string) {
@@ -50,51 +48,7 @@ export function addXp(d: DB, e: Omit<XpEvent, "id">) {
   d.xpEvents.push({ id: uid("xp"), ...e });
 }
 
-export function reviewXp(pmId: string, id: string, status: "AWARDED" | "HELD" | "REJECTED" | "REVERSED", reason: string): Result {
-  if (!reason.trim()) return fail("A reason is required.");
-  const db = getDB();
-  const ev = db.xpEvents.find((e) => e.id === id);
-  if (!ev) return fail("This XP event no longer exists.");
-  if (!inScope(db, pmId, ev.traineeUserId)) return fail("This user is not in your scope.");
-  if (ev.status === status) return fail(`This XP is already ${status.toLowerCase()}.`);
-  if (status === "REVERSED" && ev.status !== "AWARDED") return fail("Only awarded XP can be reversed.");
-  if (status !== "REVERSED" && (ev.status === "REJECTED" || ev.status === "REVERSED")) return fail("This XP was already decided.");
-  const before = xpTotal(db, db.xpEvents.find((e) => e.id === id)!.traineeUserId);
-  mutate((d) => {
-    const e = d.xpEvents.find((x) => x.id === id)!;
-    e.status = status;
-    e.reason = reason.trim();
-    notify(d, e.traineeUserId, "XP decisions", `XP ${status.toLowerCase()}`, `${e.source} (${e.amount} XP): ${reason.trim()}`, "/trainee/gamification");
-    const lvBefore = levelFor(d, before).level.name;
-    const lvAfter = levelFor(d, xpTotal(d, e.traineeUserId)).level.name;
-    if (lvAfter !== lvBefore && status === "AWARDED") notify(d, e.traineeUserId, "Level up", "Level up!", `You reached ${lvAfter}.`, "/trainee/gamification");
-  });
-  return ok();
-}
-
-export function adjustXp(pmId: string, traineeUserId: string, amount: number, reason: string): Result {
-  if (!reason.trim()) return fail("A reason is required.");
-  if (!inScope(getDB(), pmId, traineeUserId)) return fail("This user is not in your scope.");
-  if (!amount) return fail("Enter a non-zero amount.");
-  const total = xpTotal(getDB(), traineeUserId);
-  if (total + amount < 0) return fail("Adjustment cannot reduce total XP below zero");
-  mutate((d) => {
-    const key = `manual:${uid("m")}`;
-    d.xpEvents.push({ id: uid("xp"), traineeUserId, source: "Manual adjustment", amount, status: "AWARDED", key, evidence: "PM adjustment", reason: reason.trim(), date: todayISO() });
-  });
-  return ok();
-}
-
-export function grantStreakFreeze(pmId: string, traineeUserId: string, date: string, source: "LEAVE" | "HOLIDAY", reason: string): Result {
-  if (!date || !reason.trim()) return fail("Date and reason are required.");
-  if (!inScope(getDB(), pmId, traineeUserId)) return fail("This user is not in your scope.");
-  mutate((d) => {
-    d.streakFreezes.push({ traineeUserId, date, source, reason: reason.trim() });
-  });
-  return ok();
-}
-
-export const BADGE_RULE_LABEL: Record<BadgeRuleType, string> = {
+const BADGE_RULE_LABEL: Record<BadgeRuleType, string> = {
   ON_TIME_SPRINT_STREAK: "On-time sprint streak (days)",
   SPRINT_STREAK: "Sprint streak (days)",
   KUDOS_DISTINCT_SENDERS: "Kudos from different people",
@@ -130,74 +84,4 @@ export function runBadgeRules(d: DB, traineeUserId: string) {
     d.badgeAwards.push({ badgeId: b.id, traineeUserId, evidence: `${BADGE_RULE_LABEL[b.rule.type]}: ${value} (needs ${b.rule.threshold})`, source: "AUTOMATIC", awardedAt: todayISO() });
     notify(d, traineeUserId, "Badge", "New badge", `You earned ${b.name}.`, "/trainee/gamification");
   }
-}
-
-/** A PM awards a MANUAL badge once. Automatic and retired badges cannot be awarded by hand. */
-export function awardBadge(pmId: string, badgeId: string, traineeUserId: string, evidence: string): Result {
-  const db = getDB();
-  if (!inScope(db, pmId, traineeUserId)) return fail("This user is not in your scope.");
-  const badge = db.badges.find((b) => b.id === badgeId);
-  if (!badge) return fail("Badge not found.");
-  if (badge.rule) return fail("This badge is awarded automatically when the rule is met.");
-  if (badge.retiredAt) return fail("This badge is retired and cannot be awarded.");
-  const held = awardOf(db, badgeId, traineeUserId);
-  if (held) return fail(held.revokedAt ? "This badge was revoked for this user and is not awarded again." : "This badge is already earned.");
-  if (!evidence.trim()) return fail("Add the evidence for this badge.");
-  mutate((d) => {
-    d.badgeAwards.push({ badgeId, traineeUserId, evidence: evidence.trim(), source: "MANUAL", awardedBy: pmId, awardedAt: todayISO() });
-    notify(d, traineeUserId, "Badge", "New badge", `You earned ${badge.name}.`, "/trainee/gamification");
-  });
-  return ok();
-}
-
-/** A PM revokes an award with a reason. The award stays on record and the badge is not given again. */
-export function revokeBadge(pmId: string, badgeId: string, traineeUserId: string, reason: string): Result {
-  const db = getDB();
-  if (!inScope(db, pmId, traineeUserId)) return fail("This user is not in your scope.");
-  const award = awardOf(db, badgeId, traineeUserId);
-  if (!award) return fail("This user has not earned this badge.");
-  if (award.revokedAt) return fail("This award is already revoked.");
-  if (!reason.trim()) return fail("Give a reason for revoking this badge.");
-  const badge = db.badges.find((b) => b.id === badgeId);
-  mutate((d) => {
-    const a = awardOf(d, badgeId, traineeUserId)!;
-    a.revokedAt = todayISO();
-    a.revokedBy = pmId;
-    a.revokeReason = reason.trim();
-    notify(d, traineeUserId, "Badge", "Badge revoked", `${badge?.name ?? "A badge"} was revoked: ${reason.trim()}`, "/trainee/gamification");
-  });
-  return ok();
-}
-
-export interface BadgeInput {
-  name: string;
-  icon: string;
-  criteria: string;
-  rule?: { type: BadgeRuleType; threshold: number };
-}
-
-/** Create a badge. With a rule it is awarded automatically; without one a PM awards it. */
-export function createBadge(pmId: string, input: BadgeInput): Result {
-  const db = getDB();
-  if (!db.users.some((u) => u.id === pmId && u.role === "PM")) return fail("Only a PM can create a badge.");
-  if (!input.name.trim() || !input.criteria.trim()) return fail("Enter a name and the criteria.");
-  if (db.badges.some((b) => b.name.toLowerCase() === input.name.trim().toLowerCase())) return fail("A badge with this name already exists.");
-  if (input.rule && (!Number.isInteger(input.rule.threshold) || input.rule.threshold < 1 || input.rule.threshold > 365)) return fail("The threshold must be a whole number from 1 to 365.");
-  mutate((d) => {
-    d.badges.push({ id: uid("b"), name: input.name.trim(), icon: input.icon.trim() || "🏅", criteria: input.criteria.trim(), ...(input.rule ? { rule: { type: input.rule.type, threshold: input.rule.threshold } } : {}) });
-  });
-  return ok();
-}
-
-/** Retire a badge: it is no longer awarded. Awards already given stay. */
-export function retireBadge(pmId: string, badgeId: string): Result {
-  const db = getDB();
-  if (!db.users.some((u) => u.id === pmId && u.role === "PM")) return fail("Only a PM can retire a badge.");
-  const badge = db.badges.find((b) => b.id === badgeId);
-  if (!badge) return fail("Badge not found.");
-  if (badge.retiredAt) return fail("This badge is already retired.");
-  mutate((d) => {
-    d.badges.find((b) => b.id === badgeId)!.retiredAt = todayISO();
-  });
-  return ok();
 }

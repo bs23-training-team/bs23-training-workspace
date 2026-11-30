@@ -1,0 +1,866 @@
+{
+  "description": "Golden cases for the one day-status calculation (guide section 4). The backend tests read this file. The web must show what the API returns; it must not copy these rules (docs/web-alignment.md). Calendar: 2026-11-16 is a Monday, 21 and 22 are Saturday and Sunday. Training period fields may be null (no limit). 'lastSuccessfulSyncAt' null means no successful sync. Expected days list every date of the clipped range; extra fields are checked only when listed. Weekend is Saturday and Sunday here (the web mock rule uses Friday and Saturday: see docs/web-alignment.md). The user field 'attendanceMode' may be 'ONLINE' (WFH rule) and defaults to 'PHYSICAL'. Day results always carry 'lateMinutes' (stored value or null).",
+  "cases": [
+    {
+      "name": "mixed week: every status once",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-24",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": "2027-01-31"
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [
+          {
+            "date": "2026-11-16",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:00:00",
+            "exitTime": "18:00:00",
+            "hours": 8
+          },
+          {
+            "date": "2026-11-17",
+            "source": "PM_ENTERED",
+            "isOfficeTrip": false,
+            "entryTime": "09:00:00",
+            "exitTime": "17:30:00",
+            "hours": 7.5
+          },
+          {
+            "date": "2026-11-18",
+            "source": "ERP",
+            "isOfficeTrip": true,
+            "entryTime": null,
+            "exitTime": null,
+            "hours": null
+          },
+          {
+            "date": "2026-11-19",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": null,
+            "exitTime": null,
+            "hours": null
+          }
+        ],
+        "holidays": [],
+        "leaveRequests": [
+          {
+            "startDate": "2026-11-20",
+            "endDate": "2026-11-20",
+            "status": "APPROVED"
+          }
+        ]
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "PRESENT",
+            "workStatus": "COMPLETE",
+            "workHours": 8
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "MANUAL",
+            "source": "PM_ENTERED"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "WORKING",
+            "status": "OFFICE_TRIP",
+            "isOfficeTrip": true
+          },
+          {
+            "date": "2026-11-19",
+            "kind": "WORKING",
+            "status": "ENTRY_UNKNOWN"
+          },
+          {
+            "date": "2026-11-20",
+            "kind": "WORKING",
+            "status": "LEAVE"
+          },
+          {
+            "date": "2026-11-21",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-22",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-23",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-24",
+            "kind": "WORKING",
+            "status": "IN_PROGRESS"
+          }
+        ],
+        "summary": {
+          "totalDays": 9,
+          "weekendAndHolidayDays": 2,
+          "workingDays": 7,
+          "present": 1,
+          "wfh": 0,
+          "manual": 1,
+          "leave": 1,
+          "absent": 1,
+          "officeTrip": 1,
+          "entryUnknown": 1,
+          "notSynced": 0,
+          "inProgress": 1
+        }
+      }
+    },
+    {
+      "name": "holiday, pending and declined leave do not protect, approved leave does",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-20",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [],
+        "holidays": [
+          {
+            "date": "2026-11-17",
+            "name": "Sample holiday: Founders Day"
+          }
+        ],
+        "leaveRequests": [
+          {
+            "startDate": "2026-11-16",
+            "endDate": "2026-11-16",
+            "status": "PENDING"
+          },
+          {
+            "startDate": "2026-11-18",
+            "endDate": "2026-11-18",
+            "status": "DECLINED"
+          },
+          {
+            "startDate": "2026-11-19",
+            "endDate": "2026-11-20",
+            "status": "APPROVED"
+          }
+        ]
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "HOLIDAY",
+            "status": "HOLIDAY",
+            "holidayName": "Sample holiday: Founders Day"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-19",
+            "kind": "WORKING",
+            "status": "LEAVE"
+          },
+          {
+            "date": "2026-11-20",
+            "kind": "WORKING",
+            "status": "LEAVE"
+          }
+        ],
+        "summary": {
+          "totalDays": 5,
+          "weekendAndHolidayDays": 1,
+          "workingDays": 4,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 2,
+          "absent": 2,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "no successful sync: no Absent; leave and rows still count",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-19",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": null,
+        "attendance": [
+          {
+            "date": "2026-11-18",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:00:00",
+            "exitTime": "18:00:00",
+            "hours": 8
+          }
+        ],
+        "holidays": [],
+        "leaveRequests": [
+          {
+            "startDate": "2026-11-17",
+            "endDate": "2026-11-17",
+            "status": "APPROVED"
+          }
+        ]
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "LEAVE"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "WORKING",
+            "status": "PRESENT"
+          },
+          {
+            "date": "2026-11-19",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          }
+        ],
+        "summary": {
+          "totalDays": 4,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 4,
+          "present": 1,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 1,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 2,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "user without ERP mapping: NOT_SYNCED, never Absent",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-17",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": false,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          }
+        ],
+        "summary": {
+          "totalDays": 2,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 2,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 2,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "sync coverage window: last run on 10 Nov covers up to 9 Nov",
+      "input": {
+        "from": "2026-11-09",
+        "to": "2026-11-12",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-10-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-10T02:00:00Z",
+        "attendance": [],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-09",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-10",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          },
+          {
+            "date": "2026-11-11",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          },
+          {
+            "date": "2026-11-12",
+            "kind": "WORKING",
+            "status": "NOT_SYNCED"
+          }
+        ],
+        "summary": {
+          "totalDays": 4,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 4,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 1,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 3,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "training period: before onboarding and after departure are out of period",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-20",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-17",
+          "departureDate": "2026-11-19"
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "OUT_OF_PERIOD",
+            "status": "OUT_OF_PERIOD"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-19",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-20",
+            "kind": "OUT_OF_PERIOD",
+            "status": "OUT_OF_PERIOD"
+          }
+        ],
+        "summary": {
+          "totalDays": 5,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 3,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 3,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "missing exit time: Present, hours null even when stored hours is 0.0",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-16",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [
+          {
+            "date": "2026-11-16",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:02:00",
+            "exitTime": null,
+            "hours": 0
+          }
+        ],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "PRESENT",
+            "entryTime": "09:02:00",
+            "exitTime": null,
+            "workHours": null,
+            "workStatus": "CHECKOUT_UNKNOWN"
+          }
+        ],
+        "summary": {
+          "totalDays": 1,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 1,
+          "present": 1,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "approved leave on a day that has a row: the row wins",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-16",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [
+          {
+            "date": "2026-11-16",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:00:00",
+            "exitTime": "18:00:00",
+            "hours": 8
+          }
+        ],
+        "holidays": [],
+        "leaveRequests": [
+          {
+            "startDate": "2026-11-16",
+            "endDate": "2026-11-16",
+            "status": "APPROVED"
+          }
+        ]
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "PRESENT"
+          }
+        ],
+        "summary": {
+          "totalDays": 1,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 1,
+          "present": 1,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "future days are clipped at today",
+      "input": {
+        "from": "2026-11-23",
+        "to": "2026-11-30",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-23",
+            "kind": "WORKING",
+            "status": "ABSENT"
+          },
+          {
+            "date": "2026-11-24",
+            "kind": "WORKING",
+            "status": "IN_PROGRESS"
+          }
+        ],
+        "summary": {
+          "totalDays": 2,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 2,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 1,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 1
+        }
+      }
+    },
+    {
+      "name": "rows on weekend and holiday days are ignored; no Absent on them",
+      "input": {
+        "from": "2026-11-20",
+        "to": "2026-11-22",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [
+          {
+            "date": "2026-11-21",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "10:00:00",
+            "exitTime": "12:00:00",
+            "hours": 2
+          }
+        ],
+        "holidays": [
+          {
+            "date": "2026-11-20",
+            "name": "Sample holiday: Community Day"
+          }
+        ],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-20",
+            "kind": "HOLIDAY",
+            "status": "HOLIDAY"
+          },
+          {
+            "date": "2026-11-21",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-22",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          }
+        ],
+        "summary": {
+          "totalDays": 3,
+          "weekendAndHolidayDays": 3,
+          "workingDays": 0,
+          "present": 0,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "online user: no record is WFH (no sync needed), a record is Present, approved leave is Leave, weekend and holiday stay off",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-24",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null,
+          "attendanceMode": "ONLINE"
+        },
+        "hasErpMapping": false,
+        "lastSuccessfulSyncAt": null,
+        "attendance": [
+          {
+            "date": "2026-11-17",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:00:00",
+            "exitTime": "18:00:00",
+            "hours": 9
+          }
+        ],
+        "holidays": [
+          {
+            "date": "2026-11-18",
+            "name": "Sample holiday: Founders Day"
+          }
+        ],
+        "leaveRequests": [
+          {
+            "startDate": "2026-11-19",
+            "endDate": "2026-11-19",
+            "status": "APPROVED"
+          }
+        ]
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "WFH"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "PRESENT"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "HOLIDAY",
+            "status": "HOLIDAY"
+          },
+          {
+            "date": "2026-11-19",
+            "kind": "WORKING",
+            "status": "LEAVE"
+          },
+          {
+            "date": "2026-11-20",
+            "kind": "WORKING",
+            "status": "WFH"
+          },
+          {
+            "date": "2026-11-21",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-22",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-23",
+            "kind": "WORKING",
+            "status": "WFH"
+          },
+          {
+            "date": "2026-11-24",
+            "kind": "WORKING",
+            "status": "WFH"
+          }
+        ],
+        "summary": {
+          "totalDays": 9,
+          "weekendAndHolidayDays": 3,
+          "workingDays": 6,
+          "present": 1,
+          "wfh": 4,
+          "manual": 0,
+          "leave": 1,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "online user outside the training period is not counted",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-18",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-18",
+          "departureDate": null,
+          "attendanceMode": "ONLINE"
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "OUT_OF_PERIOD",
+            "status": "OUT_OF_PERIOD"
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "OUT_OF_PERIOD",
+            "status": "OUT_OF_PERIOD"
+          },
+          {
+            "date": "2026-11-18",
+            "kind": "WORKING",
+            "status": "WFH"
+          }
+        ],
+        "summary": {
+          "totalDays": 3,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 1,
+          "present": 0,
+          "wfh": 1,
+          "manual": 0,
+          "leave": 0,
+          "absent": 0,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    },
+    {
+      "name": "lateMinutes: the stored value is returned, null without a record; a late day is still Present",
+      "input": {
+        "from": "2026-11-16",
+        "to": "2026-11-17",
+        "today": "2026-11-24",
+        "user": {
+          "onboardDate": "2026-11-01",
+          "departureDate": null
+        },
+        "hasErpMapping": true,
+        "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
+        "attendance": [
+          {
+            "date": "2026-11-16",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "09:25:00",
+            "exitTime": "18:00:00",
+            "hours": 8.6,
+            "lateMinutes": 25
+          }
+        ],
+        "holidays": [],
+        "leaveRequests": []
+      },
+      "expected": {
+        "days": [
+          {
+            "date": "2026-11-16",
+            "kind": "WORKING",
+            "status": "PRESENT",
+            "lateMinutes": 25
+          },
+          {
+            "date": "2026-11-17",
+            "kind": "WORKING",
+            "status": "ABSENT",
+            "lateMinutes": null
+          }
+        ],
+        "summary": {
+          "totalDays": 2,
+          "weekendAndHolidayDays": 0,
+          "workingDays": 2,
+          "present": 1,
+          "wfh": 0,
+          "manual": 0,
+          "leave": 0,
+          "absent": 1,
+          "officeTrip": 0,
+          "entryUnknown": 0,
+          "notSynced": 0,
+          "inProgress": 0
+        }
+      }
+    }
+  ]
+}

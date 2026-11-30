@@ -51,6 +51,7 @@ export class SprintRepository {
     verification: true,
     carriedFromId: true,
     ownerRequestedAt: true,
+    ownerRepliedAt: true,
     createdAt: true,
     updatedAt: true,
     owner: { select: { name: true } },
@@ -253,6 +254,7 @@ export class SprintRepository {
         deletedAt: null,
         done: false,
         carriedFromId: null,
+        ownerRepliedAt: null,
         // A carried task is not carried again.
         sprintTasksAsCarriedFrom: { none: {} },
       },
@@ -831,7 +833,7 @@ export class SprintRepository {
    * `DsSheetCellVersion` is the history the conflict dialog shows: who changed what, and what
    * it was before (ASSUMPTIONS OQ-10, US-68).
    */
-  createSheetCellVersion(data: {
+  createSheetCellVersion(tx: Db, data: {
     workspaceId: string;
     cellId: string;
     version: number;
@@ -840,7 +842,7 @@ export class SprintRepository {
     editedByUserId: string | null;
     editedAt: Date;
   }) {
-    return this.db.dsSheetCellVersion.create({
+    return tx.dsSheetCellVersion.create({
       data: {
         workspaceId: data.workspaceId,
         cellId: data.cellId,

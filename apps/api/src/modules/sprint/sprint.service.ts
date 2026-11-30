@@ -274,7 +274,7 @@ export class SprintService {
     }
 
     await this.assertUserCanWrite(workspaceId, userId);
-    if ((task as { ownerRepliedAt?: Date | null }).ownerRepliedAt != null) {
+    if (task.ownerRepliedAt != null) {
       throw new SprintError('VALIDATION_ERROR', 'Cannot edit a task after the owner has replied');
     }
 
@@ -353,7 +353,7 @@ export class SprintService {
 
       const carried: TaskRow[] = [];
       for (const task of candidates) {
-        if ((task as { ownerRepliedAt?: Date | null }).ownerRepliedAt != null) {
+        if (task.ownerRepliedAt != null) {
           continue;
         }
         // The copy is written in a **savepoint**, so that one refused copy does not undo the

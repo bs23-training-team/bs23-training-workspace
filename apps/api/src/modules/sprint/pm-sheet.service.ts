@@ -3,13 +3,7 @@ import { SprintError, isUniqueViolation } from './errors.js';
 import { SprintRepository } from './sprint.repository.js';
 import { CLOCK, type ClockPort } from './time/clock.port.js';
 import { pmIdOf, workspaceIdOf, type SprintActor } from './http/actor.js';
-import {
-  addDays,
-  isMonday,
-  isWeekend,
-  parseDay,
-  weekEnd,
-} from './time/org-time.js';
+import { addDays, isMonday, isWeekend, parseDay, toOrgLocal, weekEnd } from './time/org-time.js';
 import { SHEET_COLUMNS, type SheetColumnValue } from './dto/pm-sprint.dto.js';
 import type {
   SavedCellView,
@@ -380,9 +374,9 @@ export class PmSheetService {
     }
 
     const now = this.clock.now();
-    const prevUpdatedByPmId = (existing as { updatedByPmId?: string | null }).updatedByPmId ?? null;
-    const prevUpdatedByUserId = (existing as { updatedByUserId?: string | null }).updatedByUserId ?? null;
-    const prevUpdatedAt = (existing as { updatedAt?: Date }).updatedAt ?? now;
+    const prevUpdatedByPmId = existing.updatedByPmId ?? null;
+    const prevUpdatedByUserId = existing.updatedByUserId ?? null;
+    const prevUpdatedAt = existing.updatedAt ?? now;
 
     await this.repository.transaction(async (tx) => {
       const changed = await this.repository.saveSheetCellIfVersion(
@@ -455,10 +449,29 @@ export class PmSheetService {
     membership: { createdAt: Date; leftAt: Date | null },
     day: string,
   ): boolean {
-    const joinedDay = dayOf(membership.createdAt);
+    // Membership has no joinedAt column, so createdAt stands in for the join day in org local time (Asia/Dhaka).
+    const joinedDay = toOrgLocal(membership.createdAt).day;
     if (day < joinedDay) {
       return false;
     }
+    if (membership.leftAt) {
+      // Align with report (#83): a user remains active on leftDay and is inactive only after leftDay.
+      const leftDay = toOrgLocal(membership.leftAt).day;
+      if (day > leftDay) {
+        return false;
+      }
+    }
+    return true;
+  }
+    if (membership.leftAt) {
+      // Align with report (#83): a user remains active on leftDay and is inactive only after leftDay.
+      const leftDay = toOrgLocal(membership.leftAt).day;
+      if (day > leftDay) {
+        return false;
+      }
+    }
+    return true;
+  }
     if (membership.leftAt) {
       const leftDay = dayOf(membership.leftAt);
       if (day >= leftDay) {

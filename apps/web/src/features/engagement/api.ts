@@ -10,9 +10,14 @@ import type {
   CreateQuestRequest,
   CreateQuestResponse,
   KudosPage,
+  LeaderboardPreference,
+  LeaderboardResponse,
+  LeaderboardWindow,
+  PeerLeaderboardRow,
   PmGrowthSummaryPage,
   PmGrowthSummaryRow,
   PmKudosView,
+  PmLeaderboardRow,
   PmQuestProgressView,
   QuestPage,
   QuestProgressView,
@@ -48,9 +53,9 @@ async function allPages<P extends { nextCursor: string | null }, T>(
   return all;
 }
 
-async function change<T>(path: string, body: unknown): Promise<Result<T>> {
+async function change<T>(path: string, body: unknown, method: "POST" | "PUT" = "POST"): Promise<Result<T>> {
   try {
-    return ok(await request<T>(path, { method: "POST", body }));
+    return ok(await request<T>(path, { method, body }));
   } catch (e) {
     return fail(errorText(e));
   }
@@ -92,6 +97,34 @@ export async function recordAndVerify(questId: string, userId: string, count: nu
   if (!recorded.ok) return fail(recorded.error);
   return change<VerifyQuestResponse>(`/pm/quests/${id(questId)}/verify`, { userId });
 }
+
+// ---------- Leaderboard ----------
+
+/** The board as the API ranks it. A user's rows carry no user id; a PM's rows do. The UI never sorts or ranks. */
+export type Board =
+  | { window: LeaderboardWindow; viewer: "USER"; rows: PeerLeaderboardRow[] }
+  | { window: LeaderboardWindow; viewer: "PM"; rows: PmLeaderboardRow[] };
+
+/** Every row of one window (weekly, monthly or all-time), in the API's order. */
+export async function getLeaderboard(window: LeaderboardWindow): Promise<Board> {
+  const pages: LeaderboardResponse[] = [];
+  await allPages(
+    async (cursor) => {
+      const page = await request<LeaderboardResponse>(withQuery("/leaderboard", { window, cursor }));
+      pages.push(page);
+      return page;
+    },
+    (page) => page.rows,
+  );
+  const first = pages[0];
+  if (first?.viewer === "PM") return { window, viewer: "PM", rows: pages.flatMap((p) => (p.viewer === "PM" ? p.rows : [])) };
+  return { window, viewer: "USER", rows: pages.flatMap((p) => (p.viewer === "USER" ? p.rows : [])) };
+}
+
+/** Whether the signed-in user hides their name from other people's boards. For a user's screens only. */
+export const getLeaderboardPreference = () => request<LeaderboardPreference>("/me/leaderboard-preference");
+
+export const setLeaderboardPreference = (hidden: boolean) => change<LeaderboardPreference>("/me/leaderboard-preference", { hidden }, "PUT");
 
 // ---------- Kudos (PM) ----------
 

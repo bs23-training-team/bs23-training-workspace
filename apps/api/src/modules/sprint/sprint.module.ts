@@ -6,13 +6,9 @@ import { NOTIFICATIONS } from './ports/notification.port.js';
 import { XP_LEDGER } from './ports/xp-ledger.port.js';
 import { OutboxApprovalMail, OutboxNotification, OutboxXpLedger, PrismaCalendar } from './ports/local-ports.js';
 import { SprintActorGuard } from './http/actor.guard.js';
-import { PmReportsController } from './pm-reports.controller.js';
 import { PmReportsService } from './pm-reports.service.js';
-import { PmSheetController } from './pm-sheet.controller.js';
 import { PmSheetService } from './pm-sheet.service.js';
-import { PmSprintController } from './pm-sprint.controller.js';
 import { PmSprintService } from './pm-sprint.service.js';
-import { SprintController } from './sprint.controller.js';
 import { SprintRepository } from './sprint.repository.js';
 import { SprintService } from './sprint.service.js';
 import { CLOCK, systemClock } from './time/clock.port.js';
@@ -25,23 +21,18 @@ import { CLOCK, systemClock } from './time/clock.port.js';
   // `req.user`. The sprint guard reads `req.user` and nothing else, so the caller can never
   // be spoofed with a header. IdentityModule is re-exported below.
   imports: [IdentityModule],
-  controllers: [SprintController, PmSprintController, PmSheetController, PmReportsController],
   providers: [
     // The guard that turns `req.user` into the caller. E01's JwtAuthGuard runs before it.
     SprintActorGuard,
     // The user-side sprint API (SRS 5.3): the thin controller, the rules, and the queries.
-    SprintController,
     SprintService,
     // The PM-side sprint API (SRS 5.4): the owner reply and the no-reply job.
-    PmSprintController,
     PmSprintService,
     // The PM's team sheet (SRS 5.4, FR-DS-06): the weeks, the grid, the cell edit and the
     // XLSX export.
-    PmSheetController,
     PmSheetService,
     // The PM's sprint report (SRS 5.4, FR-DS-07): the daily, weekly, biweekly and monthly
     // reports, one row per user, every figure labelled with its source.
-    PmReportsController,
     PmReportsService,
     SprintRepository,
     // The clock, so the on-time flag and the no-reply job can be tested at a fixed moment.

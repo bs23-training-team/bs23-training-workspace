@@ -463,23 +463,6 @@ export class PmSheetService {
     }
     return true;
   }
-    if (membership.leftAt) {
-      // Align with report (#83): a user remains active on leftDay and is inactive only after leftDay.
-      const leftDay = toOrgLocal(membership.leftAt).day;
-      if (day > leftDay) {
-        return false;
-      }
-    }
-    return true;
-  }
-    if (membership.leftAt) {
-      const leftDay = dayOf(membership.leftAt);
-      if (day >= leftDay) {
-        return false;
-      }
-    }
-    return true;
-  }
 
   private async assertOwnTeam(
     workspaceId: string,

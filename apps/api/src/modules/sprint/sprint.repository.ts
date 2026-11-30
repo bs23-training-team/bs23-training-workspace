@@ -52,7 +52,6 @@ export class SprintRepository {
     carriedFromId: true,
     ownerRequestedAt: true,
     ownerRepliedAt: true,
-    ownerRepliedAt: true,
     createdAt: true,
     updatedAt: true,
     owner: { select: { name: true } },
@@ -255,7 +254,6 @@ export class SprintRepository {
         deletedAt: null,
         done: false,
         carriedFromId: null,
-        ownerRepliedAt: null,
         ownerRepliedAt: null,
         // A carried task is not carried again.
         sprintTasksAsCarriedFrom: { none: {} },

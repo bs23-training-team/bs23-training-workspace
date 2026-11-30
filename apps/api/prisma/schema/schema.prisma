@@ -82,6 +82,8 @@ model Workspace {
   questProgresses            QuestProgress[]
   leaderboardPreferences     LeaderboardPreference[]
   kudos                      Kudos[]
+  policyVersions             PolicyVersion[]
+  policyFiles                PolicyFile[]
 }
 
 
@@ -144,6 +146,8 @@ model Pm {
   badgesAsCreatedBy                  Badge[]                 @relation("BadgeCreator")
   questsAsCreatedBy                  Quest[]                 @relation("QuestCreator")
   questProgressesAsVerifiedBy        QuestProgress[]         @relation("QuestVerifier")
+  policyVersionsAsUploadedBy         PolicyVersion[]         @relation("PolicyVersionUploader")
+  policyVersionsAsPublishedBy        PolicyVersion[]         @relation("PolicyVersionPublisher")
 
   @@unique([workspaceId, email])
 }
@@ -2126,4 +2130,57 @@ model Kudos {
 
   @@index([fromUserId, sentOn])
   @@index([toUserId, sentOn])
+}
+
+// ============================================================================
+// ===== E11 · policy · Company policy (PDF in, structured sections out) =====
+// ============================================================================
+
+enum PolicyStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model PolicyVersion {
+  id               String       @id @default(uuid())
+  workspaceId      String
+  version          Int
+  title            String
+  status           PolicyStatus @default(DRAFT)
+  content          Json
+  originalFileName String
+  mimeType         String
+  sizeBytes        Int
+  pageCount        Int
+  uploadedById     String
+  publishedById    String?
+  publishedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  uploadedBy  Pm        @relation("PolicyVersionUploader", fields: [uploadedById], references: [pmId], onDelete: Restrict)
+  publishedBy Pm?       @relation("PolicyVersionPublisher", fields: [publishedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  file PolicyFile?
+  // DB: partial unique index, only one ACTIVE version per workspace
+  // DB: CHECK a version that is ACTIVE or ARCHIVED has publishedAt and publishedById
+
+  @@unique([workspaceId, version])
+  @@index([workspaceId, status])
+}
+
+model PolicyFile {
+  id          String   @id @default(uuid())
+  workspaceId String
+  versionId   String   @unique
+  sha256      String
+  data        Bytes
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  version   PolicyVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
 }

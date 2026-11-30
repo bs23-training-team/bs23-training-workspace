@@ -60,10 +60,13 @@ describe('status table (guide 4.2), first match wins', () => {
   it('4 row without entry time is ENTRY_UNKNOWN', () => {
     expect(first({ attendance: [row({ entryTime: null, exitTime: null, hours: null })] }).status).toBe('ENTRY_UNKNOWN');
   });
-  it('5 no row today is IN_PROGRESS (not Absent), even with approved leave', () => {
+  it('5 no row today is IN_PROGRESS (not Absent); approved leave today is LEAVE for an office user too', () => {
     expect(first({ from: '2026-11-24', to: '2026-11-24' }).status).toBe('IN_PROGRESS');
     expect(
       first({ from: '2026-11-24', to: '2026-11-24', leaveRequests: [{ startDate: '2026-11-24', endDate: '2026-11-24', status: 'APPROVED' }] }).status,
+    ).toBe('LEAVE');
+    expect(
+      first({ from: '2026-11-24', to: '2026-11-24', leaveRequests: [{ startDate: '2026-11-24', endDate: '2026-11-24', status: 'PENDING' }] }).status,
     ).toBe('IN_PROGRESS');
   });
   it('5b a row today still counts', () => {
@@ -136,12 +139,12 @@ describe('absent guards', () => {
       expect(first({ leaveRequests: [{ startDate: '2026-11-16', endDate: '2026-11-16', status }] }).status).toBe('ABSENT');
     }
   });
-  it('no Absent on Saturday or Sunday', () => {
-    const r = run({ from: '2026-11-21', to: '2026-11-22' });
+  it('no Absent on Friday or Saturday', () => {
+    const r = run({ from: '2026-11-20', to: '2026-11-21' });
     expect(r.days.map((d) => d.status)).toEqual(['WEEKEND', 'WEEKEND']);
   });
-  it('Friday is a working day (weekend is Saturday and Sunday)', () => {
-    expect(first({ from: '2026-11-20', to: '2026-11-20' }).kind).toBe('WORKING');
+  it('Sunday is a working day (weekend is Friday and Saturday)', () => {
+    expect(first({ from: '2026-11-22', to: '2026-11-22' }).kind).toBe('WORKING');
   });
   it('no Absent on a holiday', () => {
     const d = first({ holidays: [{ date: '2026-11-16', name: 'Sample holiday: X' }] });

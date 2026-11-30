@@ -1,5 +1,5 @@
 {
-  "description": "Golden cases for the one day-status calculation (guide section 4). The backend tests read this file. The web must show what the API returns; it must not copy these rules (docs/web-alignment.md). Calendar: 2026-11-16 is a Monday, 21 and 22 are Saturday and Sunday. Training period fields may be null (no limit). 'lastSuccessfulSyncAt' null means no successful sync. Expected days list every date of the clipped range; extra fields are checked only when listed. Weekend is Saturday and Sunday here (the web mock rule uses Friday and Saturday: see docs/web-alignment.md). The user field 'attendanceMode' may be 'ONLINE' (WFH rule) and defaults to 'PHYSICAL'. Day results always carry 'lateMinutes' (stored value or null).",
+  "description": "Golden cases for the one day-status calculation (guide section 4). The backend tests read this file. The web must show what the API returns; it must not copy these rules (docs/web-alignment.md). Calendar: 2026-11-16 is a Monday, 20 and 21 are Friday and Saturday (the weekend). Training period fields may be null (no limit). 'lastSuccessfulSyncAt' null means no successful sync. Expected days list every date of the clipped range; extra fields are checked only when listed. Weekend is Friday and Saturday (PRD FR-ATT-08), as in the web and the other modules. The user field 'attendanceMode' may be 'ONLINE' (WFH rule) and defaults to 'PHYSICAL'. Day results always carry 'lateMinutes' (stored value or null).",
   "cases": [
     {
       "name": "mixed week: every status once",
@@ -50,8 +50,8 @@
         "holidays": [],
         "leaveRequests": [
           {
-            "startDate": "2026-11-20",
-            "endDate": "2026-11-20",
+            "startDate": "2026-11-22",
+            "endDate": "2026-11-22",
             "status": "APPROVED"
           }
         ]
@@ -62,30 +62,42 @@
             "date": "2026-11-16",
             "kind": "WORKING",
             "status": "PRESENT",
+            "workHours": 8,
             "workStatus": "COMPLETE",
-            "workHours": 8
+            "isOfficeTrip": false,
+            "source": "ERP"
           },
           {
             "date": "2026-11-17",
             "kind": "WORKING",
             "status": "MANUAL",
+            "workHours": 7.5,
+            "workStatus": "COMPLETE",
+            "isOfficeTrip": false,
             "source": "PM_ENTERED"
           },
           {
             "date": "2026-11-18",
             "kind": "WORKING",
             "status": "OFFICE_TRIP",
-            "isOfficeTrip": true
+            "workHours": null,
+            "workStatus": null,
+            "isOfficeTrip": true,
+            "source": "ERP"
           },
           {
             "date": "2026-11-19",
             "kind": "WORKING",
-            "status": "ENTRY_UNKNOWN"
+            "status": "ENTRY_UNKNOWN",
+            "workHours": null,
+            "workStatus": null,
+            "isOfficeTrip": false,
+            "source": "ERP"
           },
           {
             "date": "2026-11-20",
-            "kind": "WORKING",
-            "status": "LEAVE"
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
           },
           {
             "date": "2026-11-21",
@@ -94,8 +106,8 @@
           },
           {
             "date": "2026-11-22",
-            "kind": "WEEKEND",
-            "status": "WEEKEND"
+            "kind": "WORKING",
+            "status": "LEAVE"
           },
           {
             "date": "2026-11-23",
@@ -128,7 +140,7 @@
       "name": "holiday, pending and declined leave do not protect, approved leave does",
       "input": {
         "from": "2026-11-16",
-        "to": "2026-11-20",
+        "to": "2026-11-22",
         "today": "2026-11-24",
         "user": {
           "onboardDate": "2026-11-01",
@@ -156,7 +168,7 @@
           },
           {
             "startDate": "2026-11-19",
-            "endDate": "2026-11-20",
+            "endDate": "2026-11-22",
             "status": "APPROVED"
           }
         ]
@@ -186,13 +198,23 @@
           },
           {
             "date": "2026-11-20",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-21",
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
+          },
+          {
+            "date": "2026-11-22",
             "kind": "WORKING",
             "status": "LEAVE"
           }
         ],
         "summary": {
-          "totalDays": 5,
-          "weekendAndHolidayDays": 1,
+          "totalDays": 7,
+          "weekendAndHolidayDays": 3,
           "workingDays": 4,
           "present": 0,
           "wfh": 0,
@@ -380,11 +402,11 @@
       "name": "training period: before onboarding and after departure are out of period",
       "input": {
         "from": "2026-11-16",
-        "to": "2026-11-20",
+        "to": "2026-11-19",
         "today": "2026-11-24",
         "user": {
           "onboardDate": "2026-11-17",
-          "departureDate": "2026-11-19"
+          "departureDate": "2026-11-18"
         },
         "hasErpMapping": true,
         "lastSuccessfulSyncAt": "2026-11-24T02:00:00Z",
@@ -411,24 +433,19 @@
           },
           {
             "date": "2026-11-19",
-            "kind": "WORKING",
-            "status": "ABSENT"
-          },
-          {
-            "date": "2026-11-20",
             "kind": "OUT_OF_PERIOD",
             "status": "OUT_OF_PERIOD"
           }
         ],
         "summary": {
-          "totalDays": 5,
+          "totalDays": 4,
           "weekendAndHolidayDays": 0,
-          "workingDays": 3,
+          "workingDays": 2,
           "present": 0,
           "wfh": 0,
           "manual": 0,
           "leave": 0,
-          "absent": 3,
+          "absent": 2,
           "officeTrip": 0,
           "entryUnknown": 0,
           "notSynced": 0,
@@ -609,11 +626,19 @@
             "entryTime": "10:00:00",
             "exitTime": "12:00:00",
             "hours": 2
+          },
+          {
+            "date": "2026-11-22",
+            "source": "ERP",
+            "isOfficeTrip": false,
+            "entryTime": "10:00:00",
+            "exitTime": "12:00:00",
+            "hours": 2
           }
         ],
         "holidays": [
           {
-            "date": "2026-11-20",
+            "date": "2026-11-22",
             "name": "Sample holiday: Community Day"
           }
         ],
@@ -623,8 +648,8 @@
         "days": [
           {
             "date": "2026-11-20",
-            "kind": "HOLIDAY",
-            "status": "HOLIDAY"
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
           },
           {
             "date": "2026-11-21",
@@ -633,8 +658,8 @@
           },
           {
             "date": "2026-11-22",
-            "kind": "WEEKEND",
-            "status": "WEEKEND"
+            "kind": "HOLIDAY",
+            "status": "HOLIDAY"
           }
         ],
         "summary": {
@@ -714,8 +739,8 @@
           },
           {
             "date": "2026-11-20",
-            "kind": "WORKING",
-            "status": "WFH"
+            "kind": "WEEKEND",
+            "status": "WEEKEND"
           },
           {
             "date": "2026-11-21",
@@ -724,8 +749,8 @@
           },
           {
             "date": "2026-11-22",
-            "kind": "WEEKEND",
-            "status": "WEEKEND"
+            "kind": "WORKING",
+            "status": "WFH"
           },
           {
             "date": "2026-11-23",

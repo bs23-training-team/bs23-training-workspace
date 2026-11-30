@@ -99,7 +99,7 @@ export interface DayStatusResult {
 /**
  * Dates the latest successful sync covers (guide 4.3): from the first day of the previous month
  * (counted from finishedAt) up to the day before the Dhaka date of finishedAt.
- * SyncRun stores no date window yet, so this is the agreed stand-in.
+ * SyncRun stores no date window yet, so this is a stand-in (EP07 guide 4.3, accepted by the module owner; see the module README).
  */
 export function syncCoverage(
   finishedAt: string | Date | null,
@@ -138,10 +138,11 @@ export function computeDayStatuses(input: DayStatusInput): DayStatusResult {
     if (row) return { date, kind: 'WORKING', status: statusOfRow(row), ...workValues(row) };
 
     const onLeave = approved.some((l) => l.startDate <= date && date <= l.endDate);
-    // Today without a row: an office user is still in progress (the day has not ended).
-    // An online user is already WFH, as in the web day rule (leave still wins).
-    if (date === input.today && !online) return { date, kind: 'WORKING', status: 'IN_PROGRESS' };
+    // Approved leave wins for every user, today included, as in the web day rule.
     if (onLeave) return { date, kind: 'WORKING', status: 'LEAVE' };
+    // Today without a row: an office user is still in progress (the day has not ended).
+    // An online user is already WFH.
+    if (date === input.today && !online) return { date, kind: 'WORKING', status: 'IN_PROGRESS' };
     // Row 7 (WFH): no record, no approved leave, user in ONLINE mode. Needs no ERP sync.
     if (online) return { date, kind: 'WORKING', status: 'WFH' };
     const covered = coverage !== null && date >= coverage.from && date <= coverage.to;

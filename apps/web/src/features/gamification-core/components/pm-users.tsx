@@ -4,15 +4,12 @@
 // Nothing here decides a rule: the API checks every change and the dialog shows its message. A PM reads every active
 // user and gets buttons only for their own users (`managedByYou`).
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { FreezeSource, PmBadgeView, PmGrowthSummaryRow } from "@bs23/contracts";
 import { adjustXp, awardBadge, grantStreakFreeze } from "../api";
 import { usePmBadges, usePmGrowthSummary } from "../hooks";
-import { Answer, otherPm } from "./shared";
-import { Dialog } from "@/components/ui/dialog";
-import { useToast } from "@/components/ui/toast";
-import { Alert, Button, Card, EmptyState, ErrorState, Field, Input, Select, Table, Td, Textarea } from "@/components/ui/ui";
-import type { Result } from "@/lib/mock/core";
+import { Answer, ChangeDialog, otherPm } from "./shared";
+import { Button, Card, EmptyState, ErrorState, Field, Input, Select, Table, Td, Textarea } from "@/components/ui/ui";
 import { todayISO } from "@/lib/utils";
 
 type Change = "adjust" | "freeze" | "badge";
@@ -23,58 +20,6 @@ type DialogProps = {
   /** Called after every answer of the API, so the lists show what the API has now. */
   onAnswer: () => void;
 };
-
-/** One change to one user: sends it, shows the API's message when it is refused, closes when it is saved. */
-function ChangeDialog({
-  title,
-  confirmLabel,
-  savedText,
-  send,
-  onClose,
-  onAnswer,
-  children,
-}: Omit<DialogProps, "user"> & { title: string; confirmLabel: string; savedText: string; send: () => Promise<Result<unknown>>; children: ReactNode }) {
-  const toast = useToast();
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const close = () => {
-    if (!saving) onClose();
-  };
-
-  async function confirm() {
-    setSaving(true);
-    const result = await send();
-    setSaving(false);
-    onAnswer();
-    if (!result.ok) return setError(result.error);
-    toast(savedText);
-    onClose();
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={close}
-      title={title}
-      footer={
-        <>
-          <Button variant="secondary" disabled={saving} onClick={close}>
-            Cancel
-          </Button>
-          <Button loading={saving} onClick={confirm}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      {error && <Alert tone="red">{error}</Alert>}
-      <fieldset disabled={saving} className="space-y-4">
-        {children}
-      </fieldset>
-    </Dialog>
-  );
-}
 
 function AdjustDialog({ user, onClose, onAnswer, onXpChanged }: DialogProps & { onXpChanged?: () => void }) {
   const [amount, setAmount] = useState("0");

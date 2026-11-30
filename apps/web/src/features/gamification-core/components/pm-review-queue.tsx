@@ -1,0 +1,197 @@
+"use client";
+
+// The PM's review queue: pending and held XP, and the newest awards, read and decided through the API. Nothing here
+// decides a rule: the API checks who may decide, which move is allowed and that there is a reason, and the screen
+// shows its message. A PM reads every user's XP and gets buttons only for their own users (`managedByYou`).
+
+import { useEffect, useState, type ReactNode } from "react";
+import type { XpDecision, XpEventView, XpSource } from "@bs23/contracts";
+import { decideXp } from "../api";
+import { useAwardedXp, type Loaded } from "../hooks";
+import { Dialog } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, StatusBadge, Table, Td, Textarea } from "@/components/ui/ui";
+import { formatDate } from "@/lib/utils";
+
+const SOURCE_LABEL: Record<XpSource, string> = {
+  ON_TIME_SPRINT: "On-time sprint",
+  VERIFIED_MODULE: "Verified module",
+  FINAL_ASSESSMENT: "Final assessment",
+  KUDOS: "Kudos",
+  QUEST: "Quest",
+  MANUAL_ADJUSTMENT: "Manual adjustment",
+};
+
+const ACTION: Record<XpDecision, string> = { AWARDED: "Award", HELD: "Hold", REJECTED: "Reject", REVERSED: "Reverse" };
+
+const RECENT_AWARDS = 10;
+
+type Decision = { event: XpEventView; status: XpDecision; reason: string };
+
+export type PmReviewQueueProps = {
+  /** The page owns this read (`useWaitingXp`), because it also shows how many events are waiting. */
+  waiting: Loaded<XpEventView[]>;
+  /** Called after a decision is saved, so the page can reload whatever else shows XP. */
+  onXpChanged?: () => void;
+};
+
+/** Loading, the API's error message, then the data. The last data stays on screen when a reload fails. */
+function Answer<T>({ read, children }: { read: Loaded<T>; children: (data: T) => ReactNode }) {
+  if (read.data === undefined) return read.error ? <ErrorState message={read.error} onRetry={read.reload} /> : <Loading />;
+  return (
+    <>
+      {read.error && <ErrorState message={read.error} onRetry={read.reload} />}
+      {children(read.data)}
+    </>
+  );
+}
+
+const otherPm = <span className="text-xs text-muted">Managed by another PM</span>;
+
+export function PmReviewQueue({ waiting, onXpChanged }: PmReviewQueueProps) {
+  const awarded = useAwardedXp();
+  const toast = useToast();
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  // Next.js keeps a visited page with its state and shows it again, perhaps to another account: close the dialog.
+  useEffect(() => () => setDecision(null), []);
+
+  function start(event: XpEventView, status: XpDecision) {
+    setError("");
+    setDecision({ event, status, reason: status === "AWARDED" ? "Verified" : "" });
+  }
+
+  const close = () => {
+    if (!saving) setDecision(null);
+  };
+
+  async function confirm({ event, status, reason }: Decision) {
+    setSaving(true);
+    const result = await decideXp(event.id, { status, reason });
+    setSaving(false);
+    // Read again after a refusal too: the event may have been decided meanwhile.
+    waiting.reload();
+    awarded.reload();
+    if (!result.ok) return setError(result.error);
+    setDecision(null);
+    toast("Decision saved.");
+    onXpChanged?.();
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card title="Pending and held XP" description="Pending XP is excluded from level and rank. Every decision needs a reason.">
+        <Answer read={waiting}>
+          {(events) =>
+            events.length === 0 ? (
+              <EmptyState title="You're all caught up." />
+            ) : (
+              <Table head={["User", "Source", "Evidence", "XP", "Date", "Status", ""]}>
+                {/* Flagged events first; otherwise in the API's order (newest first). */}
+                {[...events]
+                  .sort((a, b) => Number(!!b.flag) - Number(!!a.flag))
+                  .map((e) => (
+                    <tr key={e.id}>
+                      <Td className="font-medium">{e.userName}</Td>
+                      <Td>
+                        {SOURCE_LABEL[e.source]}
+                        {e.flag && (
+                          <Badge tone="red" className="ml-2">
+                            {e.flag}
+                          </Badge>
+                        )}
+                      </Td>
+                      <Td className="max-w-xs whitespace-normal text-xs">{e.evidence}</Td>
+                      <Td>{e.amount}</Td>
+                      <Td>{formatDate(e.occurredOn)}</Td>
+                      <Td>
+                        <StatusBadge status={e.status === "HELD" ? "Held" : "Pending"} />
+                      </Td>
+                      <Td>
+                        {e.managedByYou ? (
+                          <div className="flex gap-1">
+                            <Button size="sm" variant="success" onClick={() => start(e, "AWARDED")}>
+                              Award
+                            </Button>
+                            {e.status !== "HELD" && (
+                              <Button size="sm" variant="secondary" onClick={() => start(e, "HELD")}>
+                                Hold
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" onClick={() => start(e, "REJECTED")}>
+                              Reject
+                            </Button>
+                          </div>
+                        ) : (
+                          otherPm
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+              </Table>
+            )
+          }
+        </Answer>
+      </Card>
+
+      <Card title="Recently awarded" description="Reverse an award with a reason if it was given in error.">
+        <Answer read={awarded}>
+          {({ events }) =>
+            events.length === 0 ? (
+              <EmptyState title="No awarded XP yet." />
+            ) : (
+              <Table head={["User", "Source", "XP", "Date", ""]}>
+                {events.slice(0, RECENT_AWARDS).map((e) => (
+                  <tr key={e.id}>
+                    <Td>{e.userName}</Td>
+                    <Td>{SOURCE_LABEL[e.source]}</Td>
+                    <Td>{e.amount}</Td>
+                    <Td>{formatDate(e.occurredOn)}</Td>
+                    <Td>
+                      {e.managedByYou ? (
+                        <Button size="sm" variant="ghost" onClick={() => start(e, "REVERSED")}>
+                          Reverse
+                        </Button>
+                      ) : (
+                        otherPm
+                      )}
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            )
+          }
+        </Answer>
+      </Card>
+
+      <Dialog
+        open={!!decision}
+        onClose={close}
+        title={decision ? `${ACTION[decision.status]} XP` : ""}
+        footer={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={close}>
+              Cancel
+            </Button>
+            <Button loading={saving} onClick={() => decision && confirm(decision)}>
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        {decision && (
+          <>
+            <p className="text-sm">
+              {decision.event.userName} · {SOURCE_LABEL[decision.event.source]} · {decision.event.amount} XP
+            </p>
+            <p className="text-xs text-muted">Evidence: {decision.event.evidence}</p>
+            <Field label="Reason" htmlFor="rr" required error={error}>
+              <Textarea id="rr" disabled={saving} value={decision.reason} onChange={(e) => setDecision({ ...decision, reason: e.target.value })} />
+            </Field>
+          </>
+        )}
+      </Dialog>
+    </div>
+  );
+}

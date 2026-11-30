@@ -5,7 +5,6 @@ import {
     nextPmId,
     orgToday,
     ownerData,
-    pmSignInBlock,
     resolveSessionOwner,
     slugify,
     toSessionUser,
@@ -20,7 +19,6 @@ const pm = {
     name: 'Pat PM',
     email: 'pat@bs23.test',
     mustChangePassword: false,
-    emailVerified: true,
 };
 
 const user = {
@@ -29,7 +27,6 @@ const user = {
     name: 'Tina Trainee',
     email: 'tina@bs23.test',
     mustChangePassword: true,
-    emailVerified: true,
     resource: 'SBU',
     pmId: 'PM002',
     archivedAt: null as Date | null,
@@ -48,10 +45,10 @@ describe('roles come from the table, not a role column', () => {
         });
     });
 
-    it('every User row is a TRAINEE keyed by userId, whatever its resource', () => {
-        for (const resource of ['TRAINEE', 'CENTRAL_LND', 'INDUSTRIAL_ATTACHMENT', 'SBU']) {
+    it('every User row is a USER keyed by userId, whatever its resource', () => {
+        for (const resource of ['TRAINEE', 'CENTRAL_RND', 'INDUSTRIAL_ATTACHMENT', 'SBU']) {
             const account = accountFromUser({ ...user, resource });
-            expect(account.role).toBe('TRAINEE');
+            expect(account.role).toBe('USER');
             expect(account.id).toBe('BS23001');
             expect(account.resource).toBe(resource);
         }
@@ -68,11 +65,6 @@ describe('roles come from the table, not a role column', () => {
 });
 
 describe('sign-in blocks', () => {
-    it('an unverified PM is blocked, a verified PM is not (FR-AUTH-04)', () => {
-        expect(pmSignInBlock({ emailVerified: false })).toBe('EMAIL_NOT_VERIFIED');
-        expect(pmSignInBlock({ emailVerified: true })).toBe(null);
-    });
-
     it('an active user is not blocked', () => {
         expect(userSignInBlock(user, NOW)).toBe(null);
     });
@@ -102,29 +94,21 @@ describe('sign-in blocks', () => {
         expect(isUserInactive({ archivedAt: null, departureDate: departure }, beforeDhakaMidnight)).toBe(false);
         expect(isUserInactive({ archivedAt: null, departureDate: departure }, justPastDhakaMidnight)).toBe(true);
     });
-
-    it('email verification is not required of users (only PMs verify)', () => {
-        const unverified = { ...user, emailVerified: false };
-        expect(userSignInBlock(unverified, NOW)).toBe(null);
-    });
 });
 
 describe('ownerData / resolveSessionOwner', () => {
     it('points a row at exactly one owner column', () => {
         expect(ownerData('PM', 'PM002')).toEqual({ pmId: 'PM002' });
-        expect(ownerData('TRAINEE', 'BS23001')).toEqual({ userId: 'BS23001' });
+        expect(ownerData('USER', 'BS23001')).toEqual({ userId: 'BS23001' });
     });
 
     it('resolves the owner and role of a session from its relation', () => {
         expect(resolveSessionOwner({ pm, user: null }, NOW)?.account.role).toBe('PM');
-        expect(resolveSessionOwner({ pm: null, user }, NOW)?.account.role).toBe('TRAINEE');
+        expect(resolveSessionOwner({ pm: null, user }, NOW)?.account.role).toBe('USER');
         expect(resolveSessionOwner({ pm: null, user: null }, NOW)).toBe(null);
     });
 
     it('reports why the owner may not continue', () => {
-        expect(resolveSessionOwner({ pm: { ...pm, emailVerified: false } }, NOW)?.block).toBe(
-            'EMAIL_NOT_VERIFIED',
-        );
         expect(resolveSessionOwner({ user: { ...user, archivedAt: NOW } }, NOW)?.block).toBe(
             'INACTIVE',
         );

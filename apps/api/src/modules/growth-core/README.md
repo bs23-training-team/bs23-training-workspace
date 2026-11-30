@@ -15,7 +15,7 @@ badges. The only module that writes XP. Other modules ask it through its exporte
 | **Manual adjustment** | A PM changes a user's XP by a non-zero whole number with a reason. `AWARDED` at once, no review row, never takes the total below 0, even when several arrive together. |
 | **Levels and XP rules** | A level set is saved as one set (retire changed levels first, then insert). A "Level up" notice is created only when EARNED XP crosses a threshold. XP rules are editable; five are stored but not enforced. |
 | **Streak and freezes** | Consecutive working days with a sprint; Friday and Saturday, leave, holidays and PM freezes neither count nor break it. The `Streak` row is a cache recomputed on demand (`runStreakRefresh` is the nightly entry point; scheduling it is not wired yet). No XP comes from a streak. |
-| **Badges** | Special (a PM awards, with evidence) and Behavioral (awarded automatically by a rule: sprint streak, on-time streak, kudos from different people). One row per badge and user; revoke needs a reason; a badge a PM revoked is never given back automatically. Badges give no XP. |
+| **Badges** | Special (a PM awards, with evidence) and Behavioral (awarded automatically by a rule: sprint streak, on-time streak, kudos from different people). One row per badge and user; revoke needs a reason; a badge a PM revoked is never awarded to that user again, by hand or automatically. Badges give no XP. |
 
 ## Layout
 
@@ -39,13 +39,13 @@ growth-core/
 | Route | Who |
 | --- | --- |
 | `POST /pm/xp-events/:id/decision`, `POST /pm/xp-adjustments` | PM |
-| `GET /pm/xp-events?status=&userId=&cursor=` (review queue; `status` is one status or several joined by commas, e.g. `PENDING,HELD`; each event carries the user's name) | PM |
+| `GET /pm/xp-events?status=&userId=&cursor=` (review queue over every active user; `status` is one status or several joined by commas, e.g. `PENDING,HELD`; each event carries the user's name and `managedByYou`) | PM |
 | `GET /pm/xp-rules`, `PUT /pm/xp-rules` | PM |
 | `GET /levels` (any), `PUT /pm/levels` | any / PM |
-| `POST /pm/streak-freezes`, `GET /pm/streak-freezes?userId=` | PM |
+| `POST /pm/streak-freezes`, `GET /pm/streak-freezes?userId=` (any active user; each freeze says `managedByYou`) | PM |
 | `POST /pm/badges` (`kind` optional: a rule means Behavioral, no rule means Special), `POST /pm/badges/:id/retire`, `POST /pm/badges/:id/awards`, `POST /pm/badge-awards/:id/revoke` | PM |
-| `GET /badges?cursor=` (a user: own award and progress; a PM: every badge with who holds it, an automatic award shows no awarding PM) | any |
-| `GET /pm/growth-summary?cursor=` (one line per user: XP, level, streak; the users come from `visibility/pm-visible-users.ts`, the directory's rule) | PM |
+| `GET /badges?cursor=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM) | any |
+| `GET /pm/growth-summary?cursor=` (one line per user: XP, level, streak, `managedByYou`; the users come from `visibility/pm-visible-users.ts`, the directory's rule) | PM |
 | `GET /me/growth` (level, `nextLevel` and `xpToNext`), `GET /me/xp-events` (no `flag`: "Suspicious exchange" is a PM's information), `GET /me/streak-freezes` | user |
 
 ## Ports and stand-ins
@@ -59,7 +59,7 @@ Other modules do not exist yet, so these are replaced by stand-ins. Swap the pro
 | Sprint submissions (`SPRINT_SOURCE`) | E06 | returns nothing (every streak is 0) |
 | Leave and holidays (`CALENDAR_SOURCE`) | E07 | returns nothing |
 | Kudos senders (`KUDOS`, IF-04) | E10 engagement | empty (replaced by engagement's reader on the E10 branch) |
-| Who is signed in (`req.user`, set by E01's `JwtAuthGuard`: `{ sub, sid, workspaceId, role }`, role `PM` or `TRAINEE`) | E01 | real: every route runs `JwtAuthGuard` then our `ActorGuard`; no valid token is 401; identity is never read from headers, query or body |
+| Who is signed in (`req.user`, set by E01's `JwtAuthGuard`: `{ sub, sid, workspaceId, role }`, role `PM` or `USER`) | E01 | real: every route runs `JwtAuthGuard` then our `ActorGuard`; no valid token is 401; identity is never read from headers, query or body |
 
 ## Rules for this module
 

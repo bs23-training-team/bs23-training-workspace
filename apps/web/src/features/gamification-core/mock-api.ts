@@ -1,6 +1,6 @@
 "use client";
 
-import { type Badge, type BadgeRuleType, type DB, type XpEvent, type XpRules, type Level } from "@/lib/mock/types";
+import { type Badge, type BadgeRuleType, type DB, type XpEvent } from "@/lib/mock/types";
 import { todayISO, addDays, isWeekend, uid } from "@/lib/utils";
 import { Result, fail, notify, ok } from "@/lib/mock/core";
 import { getDB, mutate } from "@/lib/mock/store";
@@ -81,25 +81,6 @@ export function adjustXp(pmId: string, traineeUserId: string, amount: number, re
   mutate((d) => {
     const key = `manual:${uid("m")}`;
     d.xpEvents.push({ id: uid("xp"), traineeUserId, source: "Manual adjustment", amount, status: "AWARDED", key, evidence: "PM adjustment", reason: reason.trim(), date: todayISO() });
-  });
-  return ok();
-}
-
-export function updateXpRules(pmId: string, rules: XpRules): Result {
-  if (Object.entries(rules).some(([k, v]) => k !== "sprintCutoff" && (typeof v !== "number" || v < 0))) return fail("Rule values must be zero or more.");
-  if (!/^\d{2}:\d{2}$/.test(rules.sprintCutoff)) return fail("Cutoff must be HH:MM.");
-  mutate((d) => {
-    d.xpRules = rules;
-  });
-  return ok();
-}
-
-export function updateLevels(pmId: string, levels: Level[]): Result {
-  if (!levels.length || levels[0].minXp !== 0) return fail("Thresholds must start at 0.");
-  for (let i = 1; i < levels.length; i++) if (levels[i].minXp <= levels[i - 1].minXp) return fail("Thresholds must increase.");
-  if (levels.some((l) => !l.name.trim())) return fail("Every level needs a name.");
-  mutate((d) => {
-    d.levels = levels;
   });
   return ok();
 }

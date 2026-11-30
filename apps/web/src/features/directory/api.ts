@@ -4,7 +4,7 @@
 // the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
 // See docs/web-api-integration.md.
 
-import type { TeamListItem, TeamListResponse } from "@bs23/contracts";
+import type { FeedbackVersionItem, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -78,4 +78,44 @@ export function listMyTeams(): Promise<Result<ApiTeam[]>> {
 /** The signed-in PM becomes the PM of the new team. */
 export function createTeam(name: string): Promise<Result<ApiTeam>> {
   return run(() => request<ApiTeam>("/directory/teams", { method: "POST", body: { name } }));
+}
+
+/** Empty values are left out, so the API applies its own defaults. */
+function queryString(query: UserListQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** One page of the All Users list. The API filters, pages and says which users the signed-in PM manages. */
+export function listUsers(query: UserListQuery): Promise<Result<UserListResponse>> {
+  return run(() => request<UserListResponse>(`/directory/users${queryString(query)}`));
+}
+
+/** Names for the "All skills" filter. */
+export function listSkills(): Promise<Result<string[]>> {
+  return run(async () => (await request<SkillListResponse>("/directory/skills")).items);
+}
+
+/** Personal information and feedback history of one user. The API says `managedByYou` and hides feedback of other PMs' users. */
+export function getUserProfile(userId: string): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}`));
+}
+
+/** Saving always adds a new feedback version. Only the PM who manages the user may do it. */
+export function saveFeedback(userId: string, text: string): Promise<Result<FeedbackVersionItem>> {
+  return run(() => request<FeedbackVersionItem>(`/directory/users/${encodeURIComponent(userId)}/feedback`, { method: "POST", body: { text } }));
+}
+
+/** Edit user (FR-DIR-04). Only the PM who manages the user may do it. An archived user with a new departure date comes back. */
+export function updateUser(userId: string, input: UpdateUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}`, { method: "PUT", body: input }));
+}
+
+/** Every user for "Export all user info". The page builds the XLSX file from these rows. */
+export function exportUsers(): Promise<Result<UserExportResponse["rows"]>> {
+  return run(async () => (await request<UserExportResponse>("/directory/export/users")).rows);
 }

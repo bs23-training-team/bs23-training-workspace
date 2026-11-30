@@ -14,6 +14,20 @@ engagement/
 └── index.ts           # what pages import from this feature
 ```
 
+## Panels (connected to the API)
+
+Pages import these from `@/features/engagement`. Each panel reads through `api.ts` and `hooks.ts`, shows loading,
+the API's error message and the data, and keeps no business rule. The old mock functions stay until the pages that use
+them switch to the panels.
+
+| Panel | Props | What it shows |
+| --- | --- | --- |
+| `QuestsPanel` | `variant: "user" \| "pm"`, `refreshKey?`, `onXpChanged?` | user: own weekly quests and progress. pm: the "Create weekly quest" form and the progress of every active user. A PM records and verifies only for their own users (`managedByYou`); other users are read-only. `onXpChanged` is called after a verify that paid XP. |
+| `SuspiciousKudosAlert` | `refreshKey?` | PM only. The reciprocal kudos exchanges of the week; shows nothing when there are none. |
+
+`refreshKey`: change the number to make a panel read again. The "pm" variant of `QuestsPanel` renders two cards (create,
+progress) so that they sit in the page's own grid.
+
 ## Rules
 
 - Pages in `src/app/...` stay thin: they import from this folder. Route folders are agreed with E01

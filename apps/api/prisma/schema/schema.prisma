@@ -543,17 +543,24 @@ enum IntegrityEventType {
 }
 
 enum ProctorRule {
+  AWAY
+  QUESTION_COPY
+  ANSWER_PASTE
   TAB_HIDDEN
   FULLSCREEN_EXIT
   COPY_PASTE
   RIGHT_CLICK
   PAGE_RELOAD
+  WINDOW_BLUR
+  COPY
+  CUT
+  PASTE
 }
 
 enum QuizEndReason {
   SUBMITTED
   TIME_UP
-  VIOLATIONS 
+  VIOLATIONS
 }
 
 enum AppealStatus {
@@ -563,14 +570,14 @@ enum AppealStatus {
 
 enum RecommendationStatus {
   SUGGESTED
-  APPROVED 
+  APPROVED
 }
 
 enum RetakeStatus {
   PENDING
   APPROVED
   REJECTED
-  USED 
+  USED
 }
 
 enum Sector {
@@ -604,8 +611,8 @@ model Skill {
 model QuestionSet {
   id             String            @id @default(uuid())
   workspaceId    String
-  courseId       String 
-  moduleId       String? 
+  courseId       String
+  moduleId       String?
   type           QuestionSetType
   title          String
   durationMin    Int
@@ -653,7 +660,7 @@ model Question {
   workspaceId   String
   questionSetId String?
   skillId       String?
-  level         QuestionLevel? 
+  level         QuestionLevel? // skill bank questions only
   type          QuestionType
   text          String         @db.Text
   order         Int?
@@ -667,6 +674,8 @@ model Question {
 
   // back-relations (generated)
   questionOptions  QuestionOption[]
+  expertiseAllocation ExpertiseQuestion?
+  proctoringViolations ProctoringViolation[]
   expertiseAnswers ExpertiseAnswer[]
   responses        Response[]
 
@@ -680,7 +689,7 @@ model QuestionOption {
   questionId  String
   order       Int
   text        String
-  isCorrect   Boolean  @default(false) 
+  isCorrect   Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -695,8 +704,10 @@ model QuestionOption {
 }
 
 enum ExpertiseStatus {
-  IN_PROGRESS 
+  IN_PROGRESS // PRD v1: a reload resumes with the remaining time (FR-RTK-06, US-53)
   SUBMITTED
+  PENDING_CONFIGURATION
+  READY_TO_START
 }
 
 
@@ -705,27 +716,26 @@ model ExpertiseVersion {
   workspaceId      String
   userId           String
   version          Int
-  retakeRequestId  String?         @unique 
+  retakeRequestId  String?         @unique // set when this was a retake
   joiningRole      String
-  experience       String 
-  confidence       String 
+  experience       String // Beginner / Intermediate / Advanced
+  confidence       String // Not confident ... Very confident
   improvements     String[]
   goals            String          @db.Text
-  practicalAnswer  String?         @db.Text 
-  intake           Json? 
-  status           ExpertiseStatus @default(IN_PROGRESS) 
-  startedAt        DateTime        @default(now()) 
-  submittedAt      DateTime? 
-  level            String? 
-  score            Int? 
-  total            Int? 
-  analysis         Json? 
-  analysedAt       DateTime? 
+  intake           Json? // the 10-question intake answers (Q1-Q10, Q5-Q7 repeat per skill)
+  questionsGeneratedAt DateTime?
+  status           ExpertiseStatus @default(IN_PROGRESS) // PRD v1
+  startedAt        DateTime? // Set when the user starts the exam.
+  submittedAt      DateTime? // PRD v1
+  level            String? // Beginner / Intermediate / Advanced. PRD v1: empty until submitted
+  score            Int? // PRD v1: empty until submitted
+  total            Int? // PRD v1: empty until submitted
+  analysis         Json? // PRD v1: strengths, gaps, required skills per role from the skill-analysis service (US-54)
+  analysedAt       DateTime? // PRD v1: when the service returned the analysis
+  recommendationsGeneratedAt DateTime?
   // proctored quiz
   durationMin      Int?
-  timeTakenSec     Int?
-  totalMarks       Int? 
-  marksPerQuestion Decimal?        @db.Decimal(8, 2)
+  totalMarks       Int? // set by the PM, shared equally over the questions
   marksObtained    Decimal?        @db.Decimal(8, 2)
   endReason        QuizEndReason?
   createdAt        DateTime        @default(now())
@@ -739,15 +749,41 @@ model ExpertiseVersion {
   proctoringViolations       ProctoringViolation[]
   expertiseTechnologyResults ExpertiseTechnologyResult[]
   expertiseAnswers           ExpertiseAnswer[]
+  allocatedQuestions         ExpertiseQuestion[]
   recommendations            Recommendation[]
 
   @@unique([userId, version])
+}
+
+enum ExpertiseQuestionCategory {
+  THEORY
+  ANALYSIS
+  PROBLEM_SOLVING
+  PSEUDOCODE
+}
+
+model ExpertiseQuestion {
+  expertiseVersionId String
+  questionId         String                    @unique
+  position           Int
+  category           ExpertiseQuestionCategory
+  topic              String
+  marks              Int
+  estimatedMinutes   Int
+  rubric             Json?
+
+  expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  question         Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([expertiseVersionId, position])
 }
 
 model ProctoringViolation {
   id                 String      @id @default(uuid())
   workspaceId        String
   expertiseVersionId String
+  eventId            String?
+  questionId         String?
   rule               ProctorRule
   occurredAt         DateTime
   createdAt          DateTime    @default(now())
@@ -755,8 +791,10 @@ model ProctoringViolation {
 
   workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: Restrict)
 
   @@index([expertiseVersionId])
+  @@unique([expertiseVersionId, eventId])
 }
 
 
@@ -785,17 +823,20 @@ model ExpertiseAnswer {
   id                 String   @id @default(uuid())
   workspaceId        String
   expertiseVersionId String
-  skillId            String
+  skillId            String? // Generated questions may use topics outside the skill catalog.
   questionId         String
   selectedOptionId   String? // empty when skipped
-  correct            Boolean
+  answerText         String?  @db.Text
+  correct            Boolean? // Null until graded.
+  marksAwarded       Decimal? @db.Decimal(8, 2)
+  criterionGrades    Json?
   skipped            Boolean
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
   workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
-  skill            Skill            @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  skill            Skill?           @relation(fields: [skillId], references: [id], onDelete: Restrict)
   question         Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
   selectedOption   QuestionOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
 
@@ -815,7 +856,7 @@ model Attempt {
   finalScore     Int? // percentage 0-100 after PM review (DB: CHECK)
   status         AttemptStatus
   submitReason   SubmitReason
-  mastered       Boolean       @default(false) 
+  mastered       Boolean       @default(false)
   finalisedById  String?
   finalisedAt    DateTime?
   startedAt      DateTime
@@ -860,12 +901,12 @@ model Response {
   workspaceId      String
   attemptId        String
   questionId       String
-  selectedOptionId String? 
+  selectedOptionId String?
   answerText       String?  @db.Text // SHORT
   isCorrect        Boolean?
   aiScore          Decimal? @db.Decimal(6, 2)
-  aiRationale      String?  @db.Text 
-  pmScore          Decimal? @db.Decimal(6, 2) 
+  aiRationale      String?  @db.Text
+  pmScore          Decimal? @db.Decimal(6, 2)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -905,9 +946,11 @@ model Recommendation {
   id                 String               @id @default(uuid())
   workspaceId        String
   userId             String
-  courseId           String // → Course (E04)
+  courseId           String? // → Course (E04), when matched
   expertiseVersionId String?
-  reason             String 
+  proposedTitle      String?
+  proposedSkill      String?
+  reason             String // e.g. "React: Needs revision (High priority)"
   priority           Priority
   status             RecommendationStatus @default(SUGGESTED)
   approvedById       String?
@@ -917,11 +960,13 @@ model Recommendation {
 
   workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   user             User              @relation(fields: [userId], references: [userId], onDelete: Restrict)
-  course           Course            @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  course           Course?           @relation(fields: [courseId], references: [id], onDelete: Restrict)
   expertiseVersion ExpertiseVersion? @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
   approvedBy       Pm?               @relation("RecommendationApprover", fields: [approvedById], references: [pmId], onDelete: Restrict)
 
-  @@unique([userId, courseId])
+  @@unique([expertiseVersionId, courseId])
+  @@unique([expertiseVersionId, proposedTitle])
+  // Unlinked legacy recommendations keep a partial unique index on (userId, courseId).
   @@index([courseId])
 }
 
@@ -932,8 +977,8 @@ model RetakeRequest {
   status      RetakeStatus @default(PENDING)
   decidedById String?
   decidedAt   DateTime?
-  minutes     Int? 
-  totalMarks  Int? 
+  minutes     Int?
+  totalMarks  Int?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 

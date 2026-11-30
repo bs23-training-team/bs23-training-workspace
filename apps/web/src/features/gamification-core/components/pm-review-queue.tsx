@@ -4,13 +4,14 @@
 // decides a rule: the API checks who may decide, which move is allowed and that there is a reason, and the screen
 // shows its message. A PM reads every user's XP and gets buttons only for their own users (`managedByYou`).
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { XpDecision, XpEventView, XpSource } from "@bs23/contracts";
 import { decideXp } from "../api";
 import { useAwardedXp, type Loaded } from "../hooks";
+import { Answer, otherPm } from "./shared";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Loading, StatusBadge, Table, Td, Textarea } from "@/components/ui/ui";
+import { Badge, Button, Card, EmptyState, Field, StatusBadge, Table, Td, Textarea } from "@/components/ui/ui";
 import { formatDate } from "@/lib/utils";
 
 const SOURCE_LABEL: Record<XpSource, string> = {
@@ -34,19 +35,6 @@ export type PmReviewQueueProps = {
   /** Called after a decision is saved, so the page can reload whatever else shows XP. */
   onXpChanged?: () => void;
 };
-
-/** Loading, the API's error message, then the data. The last data stays on screen when a reload fails. */
-function Answer<T>({ read, children }: { read: Loaded<T>; children: (data: T) => ReactNode }) {
-  if (read.data === undefined) return read.error ? <ErrorState message={read.error} onRetry={read.reload} /> : <Loading />;
-  return (
-    <>
-      {read.error && <ErrorState message={read.error} onRetry={read.reload} />}
-      {children(read.data)}
-    </>
-  );
-}
-
-const otherPm = <span className="text-xs text-muted">Managed by another PM</span>;
 
 export function PmReviewQueue({ waiting, onXpChanged }: PmReviewQueueProps) {
   const awarded = useAwardedXp();

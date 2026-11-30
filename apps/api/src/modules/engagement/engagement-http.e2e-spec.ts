@@ -23,6 +23,11 @@ import { EngagementModule } from './engagement.module.js';
 
 ensureTestJwtSecrets(); // growth-core imports E01's IdentityModule, which needs JWT secrets to start
 
+// [userId, managedByYou] pairs, put in the order of the user id so a test does not depend on the order of the rows.
+type FlagRow = [userId: string, managedByYou: boolean];
+const byUserId = (a: FlagRow, b: FlagRow) => a[0].localeCompare(b[0]);
+const flagRows = (...rows: FlagRow[]) => rows.sort(byUserId);
+
 describe('engagement HTTP routes (database, req.user set by the test)', () => {
   const tag = randomUUID().slice(0, 6);
   const [U1, U2, U3, U4, X1, ARCH] = ['U1', 'U2', 'U3', 'U4', 'X1', 'AR'].map((n) => `THE${n}${tag}`) as [string, string, string, string, string, string];
@@ -181,10 +186,10 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
 
       const flagsOf = async (pmId: string) =>
         ((await as(pm(pmId)).get('/kudos')).body as { kudos: { fromUserId: string; managedByYou: boolean }[] }).kudos
-          .map((k) => [k.fromUserId, k.managedByYou] as const)
-          .sort();
-      expect(await flagsOf('PM001')).toEqual([[U1, true], [X1, true]].sort());
-      expect(await flagsOf('PM002')).toEqual([[U1, false], [X1, true]].sort()); // reads PM001's kudos, does not manage them
+          .map((k): FlagRow => [k.fromUserId, k.managedByYou])
+          .sort(byUserId);
+      expect(await flagsOf('PM001')).toEqual(flagRows([U1, true], [X1, true]));
+      expect(await flagsOf('PM002')).toEqual(flagRows([U1, false], [X1, true])); // reads PM001's kudos, does not manage them
       expect((await as(user(U1)).get('/kudos?cursor=abc')).status).toBe(400);
     });
   });
@@ -318,10 +323,10 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
       expect(((await as(user(U2)).get('/me/quest-progress')).body as unknown[])).toHaveLength(0);
       const flagsOf = async (pmId?: string) =>
         ((await as(pm(pmId)).get('/pm/quest-progress')).body as { userId: string; managedByYou: boolean }[])
-          .map((p) => [p.userId, p.managedByYou] as const)
-          .sort();
-      expect(await flagsOf()).toEqual([[U1, true], [X1, false]].sort());
-      expect(await flagsOf('PM002')).toEqual([[U1, false], [X1, true]].sort());
+          .map((p): FlagRow => [p.userId, p.managedByYou])
+          .sort(byUserId);
+      expect(await flagsOf()).toEqual(flagRows([U1, true], [X1, false]));
+      expect(await flagsOf('PM002')).toEqual(flagRows([U1, false], [X1, true]));
       // Reading is wide, verifying is not: PM001 can see X1's progress but cannot verify it.
       const refused = await as(pm()).post(`/pm/quests/${questId}/verify`).send({ userId: X1 });
       expect([refused.status, errorCode(refused)]).toEqual([403, 'FORBIDDEN_SCOPE']);

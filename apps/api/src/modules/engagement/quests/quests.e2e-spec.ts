@@ -11,6 +11,11 @@ import { QuestsService } from './quests.service.js';
 // Own temporary workspace with its own levels (Rookie 0, Builder 50), users and quests; removed
 // afterwards. U1..U3 belong to PM001, X1 to PM002, ARCH is archived. "Today" is Wed 2026-11-18.
 
+// [userId, managedByYou] pairs, put in the order of the user id so a test does not depend on the order of the rows.
+type FlagRow = [userId: string, managedByYou: boolean];
+const byUserId = (a: FlagRow, b: FlagRow) => a[0].localeCompare(b[0]);
+const flagRows = (...rows: FlagRow[]) => rows.sort(byUserId);
+
 describe('QuestsService (database)', () => {
   const tag = randomUUID().slice(0, 6);
   const id = (n: string) => `TQ${n}${tag}`;
@@ -310,9 +315,9 @@ describe('QuestsService (database)', () => {
       await quests.setProgress({ workspaceId, questId, userId: X1, pmId: 'PM002', count: 3 }); // PM002's user
 
       const flags = async (pmId: string) =>
-        (await quests.progressForPm(workspaceId, pmId)).map((p) => [p.userId, p.managedByYou] as const).sort();
-      expect(await flags('PM001')).toEqual([[U1, true], [U2, true], [X1, false]].sort());
-      expect(await flags('PM002')).toEqual([[U1, false], [U2, false], [X1, true]].sort());
+        (await quests.progressForPm(workspaceId, pmId)).map((p): FlagRow => [p.userId, p.managedByYou]).sort(byUserId);
+      expect(await flags('PM001')).toEqual(flagRows([U1, true], [U2, true], [X1, false]));
+      expect(await flags('PM002')).toEqual(flagRows([U1, false], [U2, false], [X1, true]));
     });
 
     it('an archived user is read only by their own PM', async () => {

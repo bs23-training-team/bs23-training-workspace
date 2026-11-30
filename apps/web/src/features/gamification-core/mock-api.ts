@@ -55,7 +55,7 @@ const BADGE_RULE_LABEL: Record<BadgeRuleType, string> = {
 };
 
 /** Where a user stands on a badge's rule, in the rule's own unit. Manual badges have none. */
-export function badgeRuleValue(db: DB, badge: Badge, traineeUserId: string): number | null {
+function badgeRuleValue(db: DB, badge: Badge, traineeUserId: string): number | null {
   switch (badge.rule?.type) {
     case "ON_TIME_SPRINT_STREAK":
       return sprintStreak(db, traineeUserId, true);
@@ -69,7 +69,7 @@ export function badgeRuleValue(db: DB, badge: Badge, traineeUserId: string): num
 }
 
 /** The award a user holds for a badge, revoked or not. A user earns a badge once. */
-export const awardOf = (db: DB, badgeId: string, traineeUserId: string) => db.badgeAwards.find((a) => a.badgeId === badgeId && a.traineeUserId === traineeUserId);
+const awardOf = (db: DB, badgeId: string, traineeUserId: string) => db.badgeAwards.find((a) => a.badgeId === badgeId && a.traineeUserId === traineeUserId);
 
 /**
  * Awards every automatic badge whose rule the user now meets. Runs inside the same mutation as the event

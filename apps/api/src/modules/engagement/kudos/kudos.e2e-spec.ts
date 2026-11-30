@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { UserResource } from '../../../generated/prisma/enums.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 import { XpLedgerService, XpRulesService } from '../../growth-core/index.js';
 import { createTestPrisma } from '../../growth-core/testing/test-db.js';
@@ -13,6 +14,7 @@ import { KudosService, type SendKudosInput } from './kudos.service.js';
 // Calendar (weeks start on Monday): Sun 15, Mon 16 ... Sun 22, Mon 23, Mon 30 (Nov 2026).
 // Rules in the temporary workspace are the defaults: 5 XP, 3 sends a week, 7 days cooldown, cap 15 a week.
 // U1..U10 belong to PM001, X1 and X2 to PM002, ARCH is archived (PM001), ARCH2 is archived (PM002).
+// All of them are TRAINEE; S1 and S2 are SBU (PM001), R1 is CENTRAL_RND (PM001), IA1 is INDUSTRIAL_ATTACHMENT (PM002).
 
 describe('KudosService (database)', () => {
   const tag = randomUUID().slice(0, 6);
@@ -22,6 +24,10 @@ describe('KudosService (database)', () => {
   const X2 = id('X2');
   const ARCH = id('AR');
   const ARCH2 = id('A2');
+  const S1 = id('S1');
+  const S2 = id('S2');
+  const R1 = id('R1');
+  const IA1 = id('I1');
 
   let prisma: PrismaService;
   let notices: FakeEngagementNotifications;
@@ -38,14 +44,14 @@ describe('KudosService (database)', () => {
     kudos.send({ workspaceId, fromUserId: from, toUserId: to, category: 'HELPFUL', message: 'Thanks for the help', ...over });
   const eventOf = (kudosId: string) =>
     prisma.xpEvent.findUniqueOrThrow({ where: { workspaceId_key: { workspaceId, key: `kudos:${kudosId}` } } });
-  const makeUser = (userId: string, pmId: string, archivedAt: Date | null = null) =>
+  const makeUser = (userId: string, pmId: string, archivedAt: Date | null = null, resource: UserResource = 'TRAINEE') =>
     prisma.user.create({
       data: {
         userId,
         workspaceId,
         email: `${userId.toLowerCase()}@kudos-test.invalid`,
         name: `Name ${userId}`,
-        resource: 'TRAINEE',
+        resource,
         pmId,
         position: 'BACKEND',
         attendanceMode: 'ONLINE',
@@ -65,6 +71,10 @@ describe('KudosService (database)', () => {
     await makeUser(X2, 'PM002');
     await makeUser(ARCH, 'PM001', new Date('2026-06-01T00:00:00Z'));
     await makeUser(ARCH2, 'PM002', new Date('2026-06-01T00:00:00Z'));
+    await makeUser(S1, 'PM001', null, 'SBU');
+    await makeUser(S2, 'PM001', null, 'SBU');
+    await makeUser(R1, 'PM001', null, 'CENTRAL_RND');
+    await makeUser(IA1, 'PM002', null, 'INDUSTRIAL_ATTACHMENT');
   });
 
   beforeEach(() => {
@@ -132,6 +142,32 @@ describe('KudosService (database)', () => {
       await expect(send(U[0]!, U[1]!, { category: 'PRAISE' as never })).rejects.toMatchObject({ code: 'VALIDATION' });
       expect(await prisma.kudos.count({ where: { workspaceId } })).toBe(0);
       expect(await prisma.xpEvent.count({ where: { workspaceId } })).toBe(0);
+    });
+
+    it('sends between users of the same type, whatever their PM', async () => {
+      await send(S1, S2); // SBU to SBU
+      await send(X1, U[0]!); // TRAINEE of PM002 to TRAINEE of PM001
+      expect(await prisma.kudos.count({ where: { workspaceId } })).toBe(2);
+    });
+
+    it('refuses kudos between different types (FORBIDDEN_SCOPE), in both directions, and writes nothing', async () => {
+      await expect(send(U[0]!, S1)).rejects.toMatchObject({ code: 'FORBIDDEN_SCOPE' }); // TRAINEE to SBU
+      await expect(send(S1, U[0]!)).rejects.toMatchObject({ code: 'FORBIDDEN_SCOPE' }); // SBU to TRAINEE
+      await expect(send(R1, S1)).rejects.toMatchObject({ code: 'FORBIDDEN_SCOPE' }); // CENTRAL_RND to SBU
+      await expect(send(IA1, U[0]!)).rejects.toMatchObject({ code: 'FORBIDDEN_SCOPE' }); // INDUSTRIAL_ATTACHMENT to TRAINEE
+      expect(await prisma.kudos.count({ where: { workspaceId } })).toBe(0);
+      expect(await prisma.xpEvent.count({ where: { workspaceId } })).toBe(0);
+      expect(notices.userNotices).toHaveLength(0);
+      expect(notices.pmNotices).toHaveLength(0);
+    });
+
+    it('a refused kudos to another type does not use the weekly limit', async () => {
+      await expect(send(U[0]!, S1)).rejects.toMatchObject({ code: 'FORBIDDEN_SCOPE' });
+      // the weekly limit is 3: three allowed kudos still go through
+      await send(U[0]!, U[1]!);
+      await send(U[0]!, U[2]!);
+      await send(U[0]!, U[3]!);
+      expect(await prisma.kudos.count({ where: { workspaceId, fromUserId: U[0]! } })).toBe(3);
     });
 
     it('refuses an archived sender or receiver (USER_ARCHIVED) and an unknown user (NOT_FOUND)', async () => {

@@ -43,7 +43,7 @@ export interface SendKudosResult {
 const CATEGORIES: KudosCategory[] = ['HELPFUL', 'GREAT_EXPLANATION', 'TEAMWORK'];
 
 /**
- * Sending kudos. One transaction does everything: locks both users (in sorted order, so two
+ * Sending kudos, only between users of the same type (FR-ENG-54). One transaction does everything: locks both users (in sorted order, so two
  * opposite kudos cannot deadlock), checks the weekly send limit and the per-person cooldown,
  * finds a mutual exchange, applies the receiver's weekly cap, saves the kudos, asks growth-core
  * (IF-01) to create the receiver's XP event and hold the earlier one, and creates the notices.
@@ -77,7 +77,7 @@ export class KudosService {
     return this.prisma.$transaction(async (tx) => {
       const people = await tx.user.findMany({
         where: { workspaceId: input.workspaceId, userId: { in: [input.fromUserId, input.toUserId] } },
-        select: { userId: true, name: true, pmId: true, archivedAt: true },
+        select: { userId: true, name: true, pmId: true, resource: true, archivedAt: true },
       });
       const sender = people.find((p) => p.userId === input.fromUserId);
       const receiver = people.find((p) => p.userId === input.toUserId);
@@ -86,6 +86,12 @@ export class KudosService {
       }
       if (sender.archivedAt || receiver.archivedAt) {
         throw new GrowthError('USER_ARCHIVED', 'Kudos cannot involve an archived user');
+      }
+      // Kudos go only between users of the same type (FR-ENG-54): TRAINEE to TRAINEE, SBU to SBU, and so on. The
+      // peers list of the picker (E02) follows the same rule, but the server decides, so a direct call is refused too.
+      // Checked before any lock, so a refused kudos costs nothing and counts toward no limit.
+      if (sender.resource !== receiver.resource) {
+        throw new GrowthError('FORBIDDEN_SCOPE', 'You can send kudos only to someone of your own type');
       }
 
       // Fixed order: two opposite kudos at once wait for each other instead of deadlocking,

@@ -23,9 +23,14 @@ import { EngagementModule } from './engagement.module.js';
 
 ensureTestJwtSecrets(); // growth-core imports E01's IdentityModule, which needs JWT secrets to start
 
+// [userId, managedByYou] pairs, put in the order of the user id so a test does not depend on the order of the rows.
+type FlagRow = [userId: string, managedByYou: boolean];
+const byUserId = (a: FlagRow, b: FlagRow) => a[0].localeCompare(b[0]);
+const flagRows = (...rows: FlagRow[]) => rows.sort(byUserId);
+
 describe('engagement HTTP routes (database, req.user set by the test)', () => {
   const tag = randomUUID().slice(0, 6);
-  const [U1, U2, U3, U4, X1, ARCH] = ['U1', 'U2', 'U3', 'U4', 'X1', 'AR'].map((n) => `THE${n}${tag}`) as [string, string, string, string, string, string];
+  const [U1, U2, U3, U4, X1, ARCH, S1] = ['U1', 'U2', 'U3', 'U4', 'X1', 'AR', 'S1'].map((n) => `THE${n}${tag}`) as [string, string, string, string, string, string, string];
   let app: INestApplication;
   let prisma: PrismaService;
   let workspaceId: string;
@@ -50,14 +55,14 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
   const errorCode = (res: request.Response) => (res.body as { error?: { code?: string } }).error?.code;
   const sendKudos = (from: string, to: string, over: object = {}) =>
     as(user(from)).post('/kudos').send({ toUserId: to, category: 'HELPFUL', message: 'Thanks for the help', ...over });
-  const makeUser = (userId: string, pmId: string, archivedAt: Date | null = null) =>
+  const makeUser = (userId: string, pmId: string, archivedAt: Date | null = null, resource: 'TRAINEE' | 'SBU' = 'TRAINEE') =>
     prisma.user.create({
       data: {
         userId,
         workspaceId,
         email: `${userId.toLowerCase()}@eng-http-test.invalid`,
         name: `Name ${userId}`,
-        resource: 'TRAINEE',
+        resource,
         pmId,
         position: 'BACKEND',
         attendanceMode: 'ONLINE',
@@ -89,6 +94,7 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
     for (const u of [U1, U2, U3, U4]) await makeUser(u, 'PM001');
     await makeUser(X1, 'PM002');
     await makeUser(ARCH, 'PM001', new Date('2026-06-01T00:00:00Z'));
+    await makeUser(S1, 'PM001', null, 'SBU'); // a different type from U1..U4
   });
 
   afterEach(clean);
@@ -137,6 +143,14 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
   });
 
   describe('kudos', () => {
+    it('kudos go only between users of the same type: 403 FORBIDDEN_SCOPE to another type, nothing saved', async () => {
+      const res = await sendKudos(U1, S1); // TRAINEE to SBU
+      expect([res.status, errorCode(res)]).toEqual([403, 'FORBIDDEN_SCOPE']);
+      expect((await sendKudos(S1, U1)).status).toBe(403); // SBU to TRAINEE
+      expect(await prisma.kudos.count({ where: { workspaceId } })).toBe(0);
+      expect((await sendKudos(U1, U2)).status).toBe(201); // same type is fine
+    });
+
     it('a user sends kudos: 201, the sender comes from the sign-in and the day from the server, whatever the body says', async () => {
       const res = await sendKudos(U1, U2, { fromUserId: U3, sentOn: '1999-01-01' });
       expect(res.status).toBe(201);
@@ -171,17 +185,20 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
       expect([limit.status, errorCode(limit)]).toEqual([422, 'SEND_LIMIT']);
     });
 
-    it('a user sees only their own kudos; a PM sees the kudos of their own users only', async () => {
-      await sendKudos(U1, U2);
+    it('a user sees only their own kudos; a PM reads the kudos of every user and managedByYou marks their own', async () => {
+      await sendKudos(U1, U2); // PM001 people only
       await sendKudos(X1, U3); // involves PM002's user and a PM001 user
       const own = (await as(user(U4)).get('/kudos')).body as { kudos: unknown[] };
       expect(own.kudos).toHaveLength(0);
       const u1 = (await as(user(U1)).get('/kudos')).body as { kudos: { fromUserId: string }[] };
       expect(u1.kudos.map((k) => k.fromUserId)).toEqual([U1]);
-      const pm1 = (await as(pm('PM001')).get('/kudos')).body as { kudos: unknown[] };
-      expect(pm1.kudos).toHaveLength(2);
-      const pm2 = (await as(pm('PM002')).get('/kudos')).body as { kudos: { fromUserId: string }[] };
-      expect(pm2.kudos.map((k) => k.fromUserId)).toEqual([X1]);
+
+      const flagsOf = async (pmId: string) =>
+        ((await as(pm(pmId)).get('/kudos')).body as { kudos: { fromUserId: string; managedByYou: boolean }[] }).kudos
+          .map((k): FlagRow => [k.fromUserId, k.managedByYou])
+          .sort(byUserId);
+      expect(await flagsOf('PM001')).toEqual(flagRows([U1, true], [X1, true]));
+      expect(await flagsOf('PM002')).toEqual(flagRows([U1, false], [X1, true])); // reads PM001's kudos, does not manage them
       expect((await as(user(U1)).get('/kudos?cursor=abc')).status).toBe(400);
     });
   });
@@ -304,7 +321,7 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
       expect([negative.status, errorCode(negative)]).toEqual([422, 'COUNT']); // SRS: COUNT, 422
     });
 
-    it('everyone lists quests; a user sees only their own progress; a PM only their own users\'', async () => {
+    it('everyone lists quests; a user sees only their own progress; a PM reads every user\'s and managedByYou marks their own', async () => {
       const questId = ((await quest()).body as { questId: string }).questId;
       await as(pm()).post(`/pm/quests/${questId}/progress`).send({ userId: U1, count: 1 });
       await as(pm('PM002')).post(`/pm/quests/${questId}/progress`).send({ userId: X1, count: 4 });
@@ -313,8 +330,15 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
       expect(((await as(pm('PM002')).get('/quests')).body as { quests: unknown[] }).quests).toHaveLength(1);
       expect(((await as(user(U1)).get('/me/quest-progress')).body as { userId: string }[]).map((p) => p.userId)).toEqual([U1]);
       expect(((await as(user(U2)).get('/me/quest-progress')).body as unknown[])).toHaveLength(0);
-      expect(((await as(pm()).get('/pm/quest-progress')).body as { userId: string }[]).map((p) => p.userId)).toEqual([U1]);
-      expect(((await as(pm('PM002')).get('/pm/quest-progress')).body as { userId: string }[]).map((p) => p.userId)).toEqual([X1]);
+      const flagsOf = async (pmId?: string) =>
+        ((await as(pm(pmId)).get('/pm/quest-progress')).body as { userId: string; managedByYou: boolean }[])
+          .map((p): FlagRow => [p.userId, p.managedByYou])
+          .sort(byUserId);
+      expect(await flagsOf()).toEqual(flagRows([U1, true], [X1, false]));
+      expect(await flagsOf('PM002')).toEqual(flagRows([U1, false], [X1, true]));
+      // Reading is wide, verifying is not: PM001 can see X1's progress but cannot verify it.
+      const refused = await as(pm()).post(`/pm/quests/${questId}/verify`).send({ userId: X1 });
+      expect([refused.status, errorCode(refused)]).toEqual([403, 'FORBIDDEN_SCOPE']);
     });
   });
 

@@ -11,6 +11,11 @@ import { QuestsService } from './quests.service.js';
 // Own temporary workspace with its own levels (Rookie 0, Builder 50), users and quests; removed
 // afterwards. U1..U3 belong to PM001, X1 to PM002, ARCH is archived. "Today" is Wed 2026-11-18.
 
+// [userId, managedByYou] pairs, put in the order of the user id so a test does not depend on the order of the rows.
+type FlagRow = [userId: string, managedByYou: boolean];
+const byUserId = (a: FlagRow, b: FlagRow) => a[0].localeCompare(b[0]);
+const flagRows = (...rows: FlagRow[]) => rows.sort(byUserId);
+
 describe('QuestsService (database)', () => {
   const tag = randomUUID().slice(0, 6);
   const id = (n: string) => `TQ${n}${tag}`;
@@ -292,16 +297,37 @@ describe('QuestsService (database)', () => {
       await expect(quests.list(workspaceId, { cursor: 'x' })).rejects.toMatchObject({ code: 'VALIDATION' });
     });
 
-    it('a user sees only their own progress; a PM only the progress of their own users', async () => {
+    it('a user sees only their own progress', async () => {
       const { questId } = await newQuest();
       await progress(questId, U1, 1);
       await progress(questId, U2, 2);
-      // PM002's user: recorded by PM002 (their own scope)
       await quests.setProgress({ workspaceId, questId, userId: X1, pmId: 'PM002', count: 3 });
 
-      expect((await quests.progressForUser(workspaceId, U1)).map((p) => p.userId)).toEqual([U1]);
-      expect((await quests.progressForPm(workspaceId, 'PM001')).map((p) => p.userId).sort()).toEqual([U1, U2].sort());
-      expect((await quests.progressForPm(workspaceId, 'PM002')).map((p) => p.userId)).toEqual([X1]);
+      const mine = await quests.progressForUser(workspaceId, U1);
+      expect(mine.map((p) => p.userId)).toEqual([U1]);
+      expect(Object.keys(mine[0]!).sort()).toEqual(['count', 'questId', 'userId', 'verifiedAt']); // no managedByYou
+    });
+
+    it('a PM reads the progress of every active user, and managedByYou says whose it is to verify', async () => {
+      const { questId } = await newQuest();
+      await progress(questId, U1, 1);
+      await progress(questId, U2, 2);
+      await quests.setProgress({ workspaceId, questId, userId: X1, pmId: 'PM002', count: 3 }); // PM002's user
+
+      const flags = async (pmId: string) =>
+        (await quests.progressForPm(workspaceId, pmId)).map((p): FlagRow => [p.userId, p.managedByYou]).sort(byUserId);
+      expect(await flags('PM001')).toEqual(flagRows([U1, true], [U2, true], [X1, false]));
+      expect(await flags('PM002')).toEqual(flagRows([U1, false], [U2, false], [X1, true]));
+    });
+
+    it('an archived user is read only by their own PM', async () => {
+      const { questId } = await newQuest();
+      await progress(questId, U1, 1);
+      // Written directly: recording progress for an archived user is refused, but it can exist from before the archive.
+      await prisma.questProgress.create({ data: { workspaceId, questId, userId: ARCH, count: 2 } });
+
+      expect((await quests.progressForPm(workspaceId, 'PM001')).map((p) => p.userId)).toContain(ARCH); // ARCH is PM001's
+      expect((await quests.progressForPm(workspaceId, 'PM002')).map((p) => p.userId)).not.toContain(ARCH);
     });
 
     it('a PM can narrow progress to one quest, and a verified row shows when it was verified', async () => {

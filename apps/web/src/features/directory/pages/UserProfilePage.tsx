@@ -1,77 +1,125 @@
 "use client";
 
-import { retryEmail } from "../mock-api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
-import { Pencil, ShieldAlert } from "lucide-react";
-import { useMe } from "@/features/shell";
+import { useEffect, useState } from "react";
+import type { UserProfileResponse } from "@bs23/contracts";
 import { assignmentsOf, courseById, courseProgress, BackLink } from "@/features/learning";
+import { useMe } from "@/features/shell";
 import { attemptPercent, evaluationsOf, finaliseAttempt, SkillReport } from "@/features/assessment";
-import { inScope, nameOf, traineeOf } from "@/lib/mock/selectors";
 import { levelFor, streakOf, xpTotal } from "@/features/gamification-core";
-import { saveFeedback } from "../mock-api";
 import { verifyTaskOwner } from "@/features/sprint";
 import { OfficeAttendanceTable, MeetingAttendanceTable } from "@/features/attendance";
-import { TraineeFormDialog } from "../components/trainee-form";
+import { retryEmail } from "../mock-api";
+import { getUserProfile, saveFeedback } from "../api";
+import { EditUserDialog } from "../components/edit-user-dialog";
 import { Alert, Avatar, Badge, Button, Card, Checkbox, EmptyState, Field, Input, KeyValue, ProgressBar, Select, StatCard, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { addDays, formatDate, formatDateTime, formatDay, isWeekend, MODE_LABEL, POSITION_LABEL, RESOURCE_LABEL, tenureLabel, todayISO } from "@/lib/utils";
-
-const SUBMIT_REASON = { SUBMITTED: "Submitted by the user", TIME_UP: "Time up — auto-submitted", TAB_HIDDEN: "Tab hidden — auto-submitted", OFFLINE: "Offline — pending" } as const;
+import { Pencil, ShieldAlert } from "lucide-react";
 
 type Part = "personal" | "skills" | "learning" | "sprint" | "attendance" | "feedback";
 
+const SUBMIT_REASON = { SUBMITTED: "Submitted by the user", TIME_UP: "Time up — auto-submitted", TAB_HIDDEN: "Tab hidden — auto-submitted", OFFLINE: "Offline — pending" } as const;
+
+// This page shows what the directory API owns: personal information and the RND feedback history. Skills analysis,
+// courses, sprint work, attendance and recognition belong to other modules: they come back here as sections when those
+// modules have an API for them.
 export default function TraineeProfilePM() {
   const { id } = useParams<{ id: string }>();
-  const { db, user } = useMe();
   const toast = useToast();
+  const { db, user } = useMe();
   const [part, setPart] = useState<Part>("personal");
   const [evId, setEvId] = useState("");
-  const [edit, setEdit] = useState(0);
-  const [fbText, setFbText] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(0);
   const [fin, setFin] = useState<{ id: string; score: number; mastered: boolean } | null>(null);
   const [finError, setFinError] = useState("");
+  const [fbText, setFbText] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  // The last answer of the API; `key` says which read it belongs to.
+  const [answer, setAnswer] = useState<{ key: string; profile: UserProfileResponse | null; error: string }>({ key: "", profile: null, error: "" });
+  const readKey = `${id}|${reloadKey}`;
+  const loading = answer.key !== readKey;
+  const p = answer.profile && answer.profile.userId.toLowerCase() === id.toLowerCase() ? answer.profile : null;
 
-  if (!inScope(db, user.id, id)) return <EmptyState title="This user is not in your scope" description="Links to users managed by another PM are ignored." action={<Link href="/pm/users" className="text-sm font-medium text-brand-600">Back to All Users</Link>} />;
+  useEffect(() => {
+    let outdated = false; // a newer read, or leaving the page, wins over this answer
+    void getUserProfile(id).then((r) => {
+      if (outdated) return;
+      setAnswer((last) => ({ key: readKey, profile: r.ok ? r.data! : last.profile, error: r.ok ? "" : r.error }));
+    });
+    return () => {
+      outdated = true;
+    };
+  }, [id, readKey]);
 
-  const t = traineeOf(db, id)!;
-  const u = db.users.find((x) => x.id === id)!;
-  // Archived users are shown as of the end of their trainee period, so the recent-work windows hold their last records.
-  const today = t.archivedAt ? t.periodEnd : todayISO();
+  const back = <Link href="/pm/users" className="text-sm font-medium text-brand-600">Back to All Users</Link>;
+
+  if (!p && loading) return <p className="py-8 text-center text-sm text-muted">Loading profile…</p>;
+  if (!p || (!loading && answer.error)) {
+    return (
+      <EmptyState
+        title="Could not open this profile."
+        description={answer.error || "The user was not found."}
+        action={
+          <span className="flex items-center gap-4">
+            <Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>
+            {back}
+          </span>
+        }
+      />
+    );
+  }
+
+  const archivedDay = p.archivedAt ? p.archivedAt.slice(0, 10) : null;
+  const latest = p.feedback[0]?.text ?? "";
+  const fbValue = fbText ?? latest;
+
+  // Demo sections: the mock store has no record of a real user, so these stay empty until their modules have an API.
+  const today = archivedDay ?? todayISO();
   const evs = evaluationsOf(db, id);
   const ev = evs.find((e) => e.id === evId) ?? evs[0];
   const as = assignmentsOf(db, id);
   const attempts = db.attempts.filter((a) => a.traineeUserId === id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   const tasks = db.sprintTasks.filter((x) => x.traineeUserId === id && x.date >= addDays(today, -14)).sort((a, b) => b.date.localeCompare(a.date));
-  const feedback = db.feedback.filter((f) => f.traineeUserId === id).sort((a, b) => b.version - a.version);
   const badges = db.badgeAwards.filter((b) => b.traineeUserId === id && !b.revokedAt);
   const xp = xpTotal(db, id);
-  const fbValue = fbText ?? feedback[0]?.text ?? "";
   const twoFrom = addDays(today, -13);
-  const twoDays = Array.from({ length: 14 }, (_, i) => addDays(twoFrom, i)).filter((d) => !isWeekend(d) && d >= t.onboardDate);
+  const twoDays = Array.from({ length: 14 }, (_, i) => addDays(twoFrom, i)).filter((d) => !isWeekend(d) && d >= p.onboardDate);
   const twoDone = db.sprintTasks.filter((x) => x.traineeUserId === id && x.done && x.date >= twoFrom && x.date <= today).length;
   const twoSubs = db.sprintSubmissions.filter((x) => x.traineeUserId === id && x.date >= twoFrom && x.date <= today);
 
+  const onSave = async () => {
+    setSaving(true);
+    const r = await saveFeedback(p.userId, fbValue);
+    setSaving(false);
+    if (!r.ok) return toast(r.error, "error");
+    setFbText(null);
+    setReloadKey((k) => k + 1);
+    toast("Feedback saved as a new version.");
+  };
+
   return (
     <div>
-      <BackLink href={t.archivedAt ? "/pm/archive" : "/pm/users"} label={t.archivedAt ? "Archive" : "All Users"} />
+      <BackLink href={p.archivedAt ? "/pm/archive" : "/pm/users"} label={p.archivedAt ? "Archive" : "All Users"} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar name={u.name} src={u.photoUrl} size={56} />
+          <Avatar name={p.name} size={56} />
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-semibold">
-              {u.name}
-              {t.archivedAt && <Badge tone="gray">Inactive · archived</Badge>}
+              {p.name}
+              {p.archivedAt && <Badge tone="gray">Inactive · archived</Badge>}
+              {!p.managedByYou && <Badge tone="gray">Managed by another PM</Badge>}
             </h1>
             <p className="text-sm text-muted">
-              {t.traineeId} · {POSITION_LABEL[t.position]} · {RESOURCE_LABEL[t.resource]} · {t.archivedAt ? `Period ended ${formatDate(t.periodEnd)}` : tenureLabel(t.onboardDate)}
+              {p.userId} · {POSITION_LABEL[p.position]} · {RESOURCE_LABEL[p.resource]} · {archivedDay ? `Archived ${formatDate(archivedDay)}` : tenureLabel(p.onboardDate)}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          <Link className="rounded-lg bg-brand-600 px-3 py-2 font-medium text-white hover:bg-brand-700" href={`/pm/reports?trainee=${id}`}>
+          <Link className="rounded-lg bg-brand-600 px-3 py-2 font-medium text-white hover:bg-brand-700" href={`/pm/reports?trainee=${p.userId}`}>
             Report
           </Link>
         </div>
@@ -87,30 +135,32 @@ export default function TraineeProfilePM() {
           { id: "learning", label: "Learning & course results" },
           { id: "sprint", label: "Sprint & recent work" },
           { id: "attendance", label: "Attendance" },
-          { id: "feedback", label: "Feedback & recognition" },
+          { id: "feedback", label: "Feedback" },
         ]}
       />
 
       {part === "personal" && (
-        <Card title="Personal information" action={<Button size="sm" variant="secondary" onClick={() => setEdit(edit + 1)}><Pencil className="h-4 w-4" /> Edit</Button>}>
+        <Card title="Personal information" action={p.managedByYou ? <Button size="sm" variant="secondary" onClick={() => setEditOpen(editOpen + 1)}><Pencil className="h-4 w-4" /> Edit</Button> : undefined}>
           <KeyValue
             items={[
-              ["Full name", u.name],
-              ["User ID", t.traineeId],
-              ["Email", u.email],
-              ["Position", POSITION_LABEL[t.position]],
-              ["Resources", RESOURCE_LABEL[t.resource]],
-              ["Attendance mode", MODE_LABEL[t.attendanceMode]],
-              ["Onboarding date", t.archivedAt ? formatDate(t.onboardDate) : `${formatDate(t.onboardDate)} (${tenureLabel(t.onboardDate)})`],
-              ["Departure date", t.periodEnd ? formatDate(t.periodEnd) : "Not set (reactivated)"],
-              ["Team", t.teamIds.map((x) => db.teams.find((tm) => tm.id === x)?.name).join(", ")],
-              ["Account status", t.archivedAt ? `Inactive — archived ${formatDate(t.archivedAt)}` : u.mustChangePassword ? "Temporary password — not changed yet" : "Active"],
-              ["Bio / learning goals", u.bio || "—"],
+              ["Full name", p.name],
+              ["User ID", p.userId],
+              ["Email", p.email],
+              ["Position", POSITION_LABEL[p.position]],
+              ["Resources", RESOURCE_LABEL[p.resource]],
+              ["Attendance mode", MODE_LABEL[p.attendanceMode]],
+              ["Onboarding date", archivedDay ? formatDate(p.onboardDate) : `${formatDate(p.onboardDate)} (${tenureLabel(p.onboardDate)})`],
+              ["Departure date", p.departureDate ? formatDate(p.departureDate) : "Not set"],
+              ["Team", p.teams.length ? p.teams.map((t) => t.name).join(", ") : "—"],
+              ["Skills", p.skills.length ? p.skills.join(", ") : "None yet"],
+              ["Skill assessment", p.skillAssessmentMinutes && p.skillAssessmentMarks ? `${p.skillAssessmentMinutes} minutes, ${p.skillAssessmentMarks} marks` : "—"],
+              ["Account status", archivedDay ? `Inactive — archived ${formatDate(archivedDay)}` : p.mustChangePassword ? "Temporary password — not changed yet" : "Active"],
+              ["Bio / learning goals", p.bio || "—"],
             ]}
           />
         </Card>
       )}
-
+      {(part === "skills" || part === "learning" || part === "sprint" || part === "attendance") && (<div className="mb-4"><Alert tone="amber">Demo data: this section is not connected to the API yet, so a user created in the directory shows no records here.</Alert></div>)}
       {part === "skills" &&
         (ev ? (
           <div>
@@ -284,45 +334,46 @@ export default function TraineeProfilePM() {
         </div>
       )}
 
+
       {part === "feedback" && (
-        <div className="space-y-6">
+        <Card title="RND feedback" description="Kept separate from AI findings and report comments. Every save creates a new version.">
+          {p.managedByYou ? (
+            <>
+              <Textarea aria-label="RND feedback" rows={5} value={fbValue} onChange={(e) => setFbText(e.target.value)} />
+              <div className="mt-3 flex justify-end">
+                <Button disabled={saving || fbText == null || fbText === latest || !fbText.trim()} onClick={onSave}>
+                  Save feedback
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Alert tone="blue">This user is managed by another PM. Feedback is private to the managing PM.</Alert>
+          )}
+          {p.feedback.length > 0 && (
+            <div className="mt-5">
+              <p className="mb-2 text-sm font-medium">Version history</p>
+              <ul className="space-y-2">
+                {p.feedback.map((f) => (
+                  <li key={f.version} className="rounded-lg bg-slate-50 p-3 text-sm">
+                    <p className="text-xs text-muted">
+                      v{f.version} · {f.authorName} · {formatDateTime(f.createdAt)}
+                    </p>
+                    <p className="mt-1">{f.text}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+      {part === "feedback" && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="lg:col-span-2"><Alert tone="amber">Demo data: the two cards below are not connected to the API yet.</Alert></div>
           <Card title="Two-week task summary" description={`Daily sprint, ${formatDate(twoFrom)} – ${formatDate(today)}`}>
             <div className="grid gap-4 sm:grid-cols-2">
               <StatCard label="Completed candidate tasks" value={twoDone} hint={`Across ${twoDays.length} working days`} />
               <StatCard label="Sprint submissions" value={`${twoSubs.length} / ${twoDays.length}`} hint={`${twoSubs.filter((x) => !x.onTime).length} submitted after the cutoff`} />
             </div>
-          </Card>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2" title="RND feedback" description="Kept separate from AI findings and report comments. Every save creates a new version.">
-            <Textarea aria-label="RND feedback" rows={5} value={fbValue} onChange={(e) => setFbText(e.target.value)} />
-            <div className="mt-3 flex justify-end">
-              <Button
-                disabled={fbText == null || fbText === (feedback[0]?.text ?? "")}
-                onClick={() => {
-                  const r = saveFeedback(user.id, id, fbValue);
-                  if (!r.ok) return toast(r.error, "error");
-                  setFbText(null);
-                  toast("Feedback saved as a new version.");
-                }}
-              >
-                Save feedback
-              </Button>
-            </div>
-            {feedback.length > 0 && (
-              <div className="mt-5">
-                <p className="mb-2 text-sm font-medium">Version history</p>
-                <ul className="space-y-2">
-                  {feedback.map((f) => (
-                    <li key={f.id} className="rounded-lg bg-slate-50 p-3 text-sm">
-                      <p className="text-xs text-muted">
-                        v{f.version} · {nameOf(db, f.authorId)} · {formatDateTime(f.createdAt)}
-                      </p>
-                      <p className="mt-1">{f.text}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </Card>
           <Card title="Recognition">
             <p className="text-sm text-muted">Engagement only — not a performance rating.</p>
@@ -346,10 +397,8 @@ export default function TraineeProfilePM() {
             </div>
           </Card>
         </div>
-        </div>
       )}
-
-      {edit > 0 && <TraineeFormDialog key={edit} db={db} pmId={user.id} editUserId={id} open onClose={() => setEdit(0)} onSaved={(m) => toast(m)} />}
+      {editOpen > 0 && <EditUserDialog key={editOpen} profile={p} onClose={() => setEditOpen(0)} onSaved={(m) => { toast(m); setReloadKey((k) => k + 1); }} />}
 
       <Dialog
         open={!!fin}

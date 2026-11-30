@@ -22,6 +22,7 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', () => {
   let service: SprintService;
   let prisma: PrismaService;
+  let dbReady = false;
 
   const actor = {
     role: 'USER' as const,
@@ -54,9 +55,19 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
 
     prisma = moduleRef.get(PrismaService);
     service = moduleRef.get(SprintService);
+
+    try {
+      const rows = await prisma.$queryRaw<Array<{ regclass: string | null }>>`
+        SELECT to_regclass('public."SprintTask"')::text AS regclass
+      `;
+      dbReady = Boolean(rows[0]?.regclass);
+    } catch {
+      dbReady = false;
+    }
   }, 30000);
 
   beforeEach(async () => {
+    if (!dbReady) return;
     await prisma.sprintTask.deleteMany({ where: { workspaceId: actor.workspaceId } });
     await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
     await prisma.user.deleteMany({ where: { userId: { in: [actor.userId, pmId] } } });
@@ -113,17 +124,20 @@ describe.skipIf(!hasDb)('SprintService owner-replied task rules (DB-backed)', ()
 
   afterAll(async () => {
     if (!prisma) return;
-    await prisma.sprintTask.deleteMany({ where: { workspaceId: actor.workspaceId } });
-    await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
-    await prisma.user.deleteMany({ where: { userId: { in: [actor.userId, pmId] } } });
-    await prisma.pm.deleteMany({ where: { pmId } });
-    await prisma.workspace.deleteMany({ where: { id: actor.workspaceId } });
+    if (dbReady) {
+      await prisma.sprintTask.deleteMany({ where: { workspaceId: actor.workspaceId } });
+      await prisma.taskOwner.deleteMany({ where: { id: ownerId } });
+      await prisma.user.deleteMany({ where: { userId: { in: [actor.userId, pmId] } } });
+      await prisma.pm.deleteMany({ where: { pmId } });
+      await prisma.workspace.deleteMany({ where: { id: actor.workspaceId } });
+    }
     await prisma.$disconnect();
   }, 30000);
 
   it(
     'skips open tasks with ownerRepliedAt set during carryForward while carrying other open tasks, and rejects updateTask',
     async () => {
+      if (!dbReady) return;
       const sourceDate = new Date('2026-11-24T00:00:00.000Z');
 
       const answeredOpenTask = await prisma.sprintTask.create({

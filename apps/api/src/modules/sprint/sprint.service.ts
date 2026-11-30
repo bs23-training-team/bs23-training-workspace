@@ -273,6 +273,11 @@ export class SprintService {
       throw new SprintError('NOT_FOUND', 'No such task');
     }
 
+    await this.assertUserCanWrite(workspaceId, userId);
+    if ((task as { ownerRepliedAt?: Date | null }).ownerRepliedAt != null) {
+      throw new SprintError('VALIDATION_ERROR', 'Cannot edit a task after the owner has replied');
+    }
+
     const updated = await this.repository.updateTask(taskId, {
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
@@ -348,6 +353,9 @@ export class SprintService {
 
       const carried: TaskRow[] = [];
       for (const task of candidates) {
+        if ((task as { ownerRepliedAt?: Date | null }).ownerRepliedAt != null) {
+          continue;
+        }
         // The copy is written in a **savepoint**, so that one refused copy does not undo the
         // copies that already succeeded. The unique index on `carriedFromId` is what refuses
         // the second copy of the same source task: two requests at the same moment (a double
@@ -413,28 +421,30 @@ export class SprintService {
 
     const submission = await this.repository.transaction(async (tx) => {
       try {
-        const created = await this.repository.createSubmissionTx(tx, {
+        let created;
+      try {
+        created = await this.repository.createSubmissionTx(tx, {
           workspaceId,
           userId,
           date: parseDay(day),
           submittedAt: now,
           onTime,
         });
-
-        if (onTime) {
-          await this.xpLedger.awardOnTimeSprint(tx, {
-            workspaceId,
-            userId,
-            day,
-            amount: xpAmount,
-            submissionId: created.id,
-          });
-        }
-
-        return created;
       } catch (error) {
         throw this.asSubmissionConflict(error);
       }
+
+      if (onTime) {
+        await this.xpLedger.awardOnTimeSprint(tx, {
+          workspaceId,
+          userId,
+          day,
+          amount: xpAmount,
+          submissionId: created.id,
+        });
+      }
+
+      return created;
     });
 
     return {

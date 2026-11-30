@@ -831,7 +831,7 @@ export class SprintRepository {
    * `DsSheetCellVersion` is the history the conflict dialog shows: who changed what, and what
    * it was before (ASSUMPTIONS OQ-10, US-68).
    */
-  createSheetCellVersion(data: {
+  createSheetCellVersion(tx: Db, data: {
     workspaceId: string;
     cellId: string;
     version: number;
@@ -840,7 +840,7 @@ export class SprintRepository {
     editedByUserId: string | null;
     editedAt: Date;
   }) {
-    return this.db.dsSheetCellVersion.create({
+    return tx.dsSheetCellVersion.create({
       data: {
         workspaceId: data.workspaceId,
         cellId: data.cellId,

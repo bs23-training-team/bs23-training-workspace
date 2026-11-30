@@ -213,6 +213,13 @@ export class PmSheetService {
 
     const rows: SheetRowView[] = memberships.map((membership) => {
       const memberDays: SheetDayView[] = days.map((day) => {
+        if (!this.isMemberActiveOnDay(membership, day)) {
+          return {
+            date: day,
+            weekend: isWeekend(day),
+            cells: [],
+          };
+        }
         const dayCells = cellsByUserAndDay.get(cellKey(membership.userId, day)) ?? new Map();
         const dayTasks = tasksByUserAndDay.get(taskKey(membership.userId, day)) ?? [];
         const previousDayTasks =
@@ -301,6 +308,12 @@ export class PmSheetService {
     const monday = dayOf(week.weekStart);
     const sunday = weekEnd(monday);
     const day = dayOf(date);
+    if (!this.isMemberActiveOnDay(membership, day)) {
+      throw new SprintError(
+        'FORBIDDEN_SCOPE',
+        'That user is not an active member of the team on that day',
+      );
+    }
     if (day < monday || day > sunday) {
       throw new SprintError(
         'VALIDATION_ERROR',
@@ -367,9 +380,11 @@ export class PmSheetService {
     }
 
     const now = this.clock.now();
+    const prevUpdatedByPmId = (existing as { updatedByPmId?: string | null }).updatedByPmId ?? null;
+    const prevUpdatedByUserId = (existing as { updatedByUserId?: string | null }).updatedByUserId ?? null;
+    const prevUpdatedAt = (existing as { updatedAt?: Date }).updatedAt ?? now;
 
-    const saved = await this.repository.transaction(async (tx) => {
-      // The conditional write: only while the version is still the one the editor saw.
+    await this.repository.transaction(async (tx) => {
       const changed = await this.repository.saveSheetCellIfVersion(
         tx,
         existing.id,
@@ -378,8 +393,6 @@ export class PmSheetService {
       );
 
       if (changed.count === 0) {
-        // Somebody else changed the cell between the read and the write. Their value wins
-        // until the conflict dialog is answered.
         throw new SprintError('CELL_CONFLICT', 'That cell was changed by somebody else', {
           expectedVersion: input.expectedVersion,
           currentVersion: null,
@@ -387,23 +400,16 @@ export class PmSheetService {
         });
       }
 
-      // The old value goes into the history, in the same transaction as the new one.
-      await this.repository.createSheetCellVersion({
+      await this.repository.createSheetCellVersion(tx, {
         workspaceId,
         cellId: existing.id,
         version: existing.version,
         value: existing.value,
-        editedByPmId: pmId,
-        editedByUserId: null,
-        editedAt: now,
+        editedByPmId: prevUpdatedByPmId,
+        editedByUserId: prevUpdatedByUserId,
+        editedAt: prevUpdatedAt,
       });
-
-      return true;
     });
-
-    if (!saved) {
-      throw new SprintError('CELL_CONFLICT', 'That cell was changed by somebody else');
-    }
 
     const updated = await this.repository.findSheetCell(
       workspaceId,
@@ -444,6 +450,24 @@ export class PmSheetService {
    * A team of another workspace and a team of another PM answer the same way, so the caller
    * cannot tell them apart.
    */
+  
+  private isMemberActiveOnDay(
+    membership: { createdAt: Date; leftAt: Date | null },
+    day: string,
+  ): boolean {
+    const joinedDay = dayOf(membership.createdAt);
+    if (day < joinedDay) {
+      return false;
+    }
+    if (membership.leftAt) {
+      const leftDay = dayOf(membership.leftAt);
+      if (day >= leftDay) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private async assertOwnTeam(
     workspaceId: string,
     pmId: string,

@@ -50,15 +50,15 @@ growth-core/
 
 ## Ports and stand-ins
 
-Other modules do not exist yet, so these are replaced by stand-ins. Swap the provider in
+Where another module cannot be used yet, a port has a stand-in. Swap the provider in
 `growth-core.module.ts`; nothing else changes.
 
-| Port | Real owner | Stand-in today |
+| Port | Real owner | Today |
 | --- | --- | --- |
 | Notifications (`NOTIFICATIONS`) | E01 | no-op |
 | Sprint submissions (`SPRINT_SOURCE`) | E06 | real: reads `SprintSubmission` (read only). The saved streak changes when `GrowthTriggersService.afterSprint` (not called yet), a PM freeze or the nightly run recalculates it |
-| Leave and holidays (`CALENDAR_SOURCE`) | E07 | returns nothing |
-| Kudos senders (`KUDOS`, IF-04) | E10 engagement | empty (replaced by engagement's reader on the E10 branch) |
+| Leave and holidays (`CALENDAR_SOURCE`) | E07 | real: reads approved `LeaveRequest` days and `PublicHoliday` (read only). The saved streak changes when `GrowthTriggersService.afterStreakChange` (not called by attendance yet), a PM freeze or the nightly run recalculates it |
+| Kudos senders (`KUDOS`, IF-04) | E10 engagement | real: engagement's reader |
 | Who is signed in (`req.user`, set by E01's `JwtAuthGuard`: `{ sub, sid, workspaceId, role }`, role `PM` or `USER`) | E01 | real: every route runs `JwtAuthGuard` then our `ActorGuard`; no valid token is 401; identity is never read from headers, query or body |
 
 ## Rules for this module

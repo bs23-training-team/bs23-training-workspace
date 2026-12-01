@@ -15,7 +15,7 @@ import { CALENDAR_SOURCE } from './ports/calendar-source.port.js';
 import { KUDOS } from './ports/kudos.port.js';
 import { NOTIFICATIONS } from './ports/notification.port.js';
 import { SPRINT_SOURCE } from './ports/sprint-source.port.js';
-import { EmptyCalendarSource } from './streak/empty-sources.js';
+import { PrismaCalendarSource } from './streak/prisma-calendar-source.js';
 import { PrismaSprintSource } from './streak/prisma-sprint-source.js';
 import { StreakService } from './streak/streak.service.js';
 import { GrowthTriggersService } from './triggers/growth-triggers.service.js';
@@ -51,10 +51,9 @@ import { XpRulesService } from './xp/xp-rules.service.js';
     StreakService,
     // Re-checks streaks and automatic badges after sprints, kudos decisions, freezes and nightly.
     GrowthTriggersService,
-    // Sprint days are read (read only) from E06's SprintSubmission table.
+    // Read only: sprint days from E06's table; approved leave and public holidays from E07's tables.
     { provide: SPRINT_SOURCE, useClass: PrismaSprintSource },
-    // Stand-in until leave and holidays are read from E07's tables.
-    { provide: CALENDAR_SOURCE, useClass: EmptyCalendarSource },
+    { provide: CALENDAR_SOURCE, useClass: PrismaCalendarSource },
     BadgesService,
     // Read side for the screens: the badge catalogue with awards and progress, and the PM's per-user summary.
     BadgesQueryService,

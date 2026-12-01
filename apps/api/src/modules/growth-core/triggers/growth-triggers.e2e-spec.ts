@@ -134,6 +134,15 @@ describe('GrowthTriggersService (database)', () => {
       expect(await awardRow(badge.badgeId)).toMatchObject({ source: 'AUTOMATIC', revokedAt: null });
     });
 
+    it('saves the new streak, as after an approved leave (FR-GRW-38)', async () => {
+      sprints.set(U1, run([15, 16, 18]));
+      await triggers.afterStreakChange(workspaceId, U1);
+      const before = await streakRow();
+      calendar.setFrozenDays(U1, [d(17)]);
+      await triggers.afterStreakChange(workspaceId, U1);
+      expect((await streakRow())?.longest).toBe((before?.longest ?? 0) + 1);
+    });
+
     it('awards nothing while the rule is not met', async () => {
       const badge = await streakBadge(3);
       sprints.set(U1, run([15, 16]));

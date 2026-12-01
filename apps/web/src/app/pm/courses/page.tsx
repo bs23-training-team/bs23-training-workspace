@@ -165,7 +165,7 @@ function CoursesList() {
 
           {courses.map((course) => (
             <li key={course.id}>
-              <CourseCard course={course} basePath="/pm/courses" />
+              <CourseCard course={course} basePath="/pm/courses" assignable />
             </li>
           ))}
         </ul>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getAssignedCourseIds } from "@/features/course-roadmap/dev-assignments";
+import { fetchMyAssignedCourseIds } from "@/features/course-roadmap";
 
 /**
  * Is this course assigned to this person?
  *
- * Until the assignment backend lands the answer comes from the temporary dev layer (localStorage).
+ * The answer comes from the assignment backend (GET /courses/assigned/ids).
  * This is a UI check only, NOT access control: `GET /courses/:id` returns any course of the workspace,
  * including the ones that were never approved, so a trainee who knows the id can open the course
  * regardless of this answer.
@@ -20,11 +20,11 @@ export function useAssignedCourse(courseId: string, userId: string) {
 
     const load = async () => {
       try {
-        const ids = await getAssignedCourseIds(userId);
+        const ids = await fetchMyAssignedCourseIds();
         if (cancelled) return;
         setAssigned(ids.includes(courseId));
       } catch {
-        // The storage cannot be read: treat the course as not assigned.
+        // The list cannot be read: treat the course as not assigned.
         if (cancelled) return;
         setAssigned(false);
       } finally {

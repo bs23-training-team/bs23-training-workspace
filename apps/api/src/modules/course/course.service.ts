@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { YoutubeService } from './youtube.service.js';
@@ -155,6 +159,101 @@ export class CourseService {
     return await this.prisma.course.findUnique({
       where: { workspaceId_title: { workspaceId, title } },
     });
+  }
+
+  /**
+   * The trainees a course is assigned to: the User id and the name of each one.
+   * Only the courses of the caller's workspace are read.
+   */
+  async listAssignees(workspaceId: string, courseId: string) {
+    await this.requireCourse(workspaceId, courseId);
+
+    const assignments = await this.prisma.courseAssignment.findMany({
+      where: { workspaceId, courseId },
+      orderBy: { assignedAt: 'asc' },
+      select: {
+        userId: true,
+        assignedAt: true,
+        dueDate: true,
+        user: { select: { name: true } },
+      },
+    });
+
+    return assignments.map((a) => ({
+      userId: a.userId,
+      name: a.user.name,
+      assignedAt: a.assignedAt,
+      dueDate: a.dueDate ? a.dueDate.toISOString().slice(0, 10) : null,
+    }));
+  }
+
+  /**
+   * Assigns a course to a trainee. Assigning the same pair twice is not an error: the existing
+   * assignment is kept. The trainee must be an active user of the same workspace.
+   */
+  async assignCourse(
+    workspaceId: string,
+    courseId: string,
+    userId: string,
+    assignedById: string,
+    dueDate?: string,
+  ) {
+    await this.requireCourse(workspaceId, courseId);
+
+    const user = await this.prisma.user.findFirst({
+      where: { userId, workspaceId },
+      select: { userId: true, archivedAt: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.archivedAt) throw new BadRequestException('This user is archived.');
+
+    const existing = await this.prisma.courseAssignment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: { id: true },
+    });
+    if (existing) return existing;
+
+    const assignment = await this.prisma.courseAssignment.create({
+      data: {
+        workspaceId,
+        courseId,
+        userId,
+        assignedById,
+        source: 'DIRECT',
+        ...(dueDate ? { dueDate: new Date(`${dueDate}T00:00:00.000Z`) } : {}),
+      },
+      select: { id: true, userId: true, courseId: true, dueDate: true, assignedAt: true },
+    });
+    return assignment;
+  }
+
+  /** Removes the assignment of a course to a trainee. Removing one that is not there is not an error. */
+  async unassignCourse(workspaceId: string, courseId: string, userId: string) {
+    await this.requireCourse(workspaceId, courseId);
+
+    await this.prisma.courseAssignment.deleteMany({
+      where: { workspaceId, courseId, userId },
+    });
+  }
+
+  /** The ids of the courses assigned to a trainee. Only their own assignments are read. */
+  async findAssignedCourseIds(workspaceId: string, userId: string) {
+    const assignments = await this.prisma.courseAssignment.findMany({
+      where: { workspaceId, userId },
+      orderBy: { assignedAt: 'asc' },
+      select: { courseId: true },
+    });
+    return assignments.map((a) => a.courseId);
+  }
+
+  /** The course must exist in the caller's workspace, or the answer is a 404. */
+  private async requireCourse(workspaceId: string, courseId: string) {
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, workspaceId },
+      select: { id: true },
+    });
+    if (!course) throw new NotFoundException('Course not found');
+    return course;
   }
 
   private toUrls(videos: unknown): string[] {

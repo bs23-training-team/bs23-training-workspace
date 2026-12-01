@@ -209,9 +209,9 @@ controller, service with the check, a spec for each). Copy its shape when starti
 
 There are two separate login tables and no role enum: which table a person is in decides their role.
 
-- `Pm` for PMs (admins), primary key `pmId`, e.g. `PM002`
+- `Pm` for PMs (admins), primary key `pmId`, e.g. `BS1474`
 - `User` for the 4 resource types (TRAINEE, CENTRAL_RND, INDUSTRIAL_ATTACHMENT, SBU), primary key
-  `userId`, e.g. `BS23001`
+  `userId`, e.g. `BS2181`
 
 These IDs are foreign keys in more than 30 tables. The usual alternative (a hidden uuid key plus a
 unique code column) would make an ID change cheap, but we chose readable keys and simple joins.
@@ -221,15 +221,17 @@ That is only safe if the application keeps these rules:
    fixed by creating a new record.
 2. **An ID is never reused.** A user who leaves keeps their row (`archivedAt` is set).
 3. **An ID is unique across the whole system**, not only inside one workspace.
-4. **The format is fixed for v1:** PMs `PM` + number, users `BS23` + number. A new format needs a
-   change to this document.
+4. **New dashboard accounts use `BS` followed by exactly four digits.** PM and user accounts
+   share the same ID range. Existing accounts keep their IDs, including legacy IDs such as
+   `PM002` and `BS23001`. Initial PM bootstrap continues to allocate `PM` + number.
+   Any further format change requires updating this document.
 5. **One email belongs to one person.** The same email cannot be in both `Pm` and `User` (triggers
    `trg_pm_email` and `trg_user_email` in the `init` migration).
 
 | Owner | Action |
 |---|---|
-| E01 (identity) | Login looks up `Pm` by `pmId` and `User` by `userId` (or by email in both tables). No ID-change endpoint. |
-| E02 (directory) | Creating a user takes the next free ID and never reuses an archived one. Editing never touches `userId`. |
+| E01 (identity) | PMs sign in by work email and users by `userId`. Account creation validates the ID and returns `409` for duplicates across both tables, including archived accounts. |
+| E02 (directory) | The creating PM enters an available `BS` + four-digit ID in Add PM or Add User. User edits keep the original `userId`. |
 | E11 (reviewer) | Rejects any PR that updates `pmId` / `userId` or adds an ID-change path. |
 
 Cost: if an ID ever had to change, it would be a migration touching 30+ tables. The database cannot

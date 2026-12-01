@@ -56,7 +56,7 @@ Other modules do not exist yet, so these are replaced by stand-ins. Swap the pro
 | Port | Real owner | Stand-in today |
 | --- | --- | --- |
 | Notifications (`NOTIFICATIONS`) | E01 | no-op |
-| Sprint submissions (`SPRINT_SOURCE`) | E06 | returns nothing (every streak is 0) |
+| Sprint submissions (`SPRINT_SOURCE`) | E06 | real: reads `SprintSubmission` (read only). The saved streak changes when `GrowthTriggersService.afterSprint` (not called yet), a PM freeze or the nightly run recalculates it |
 | Leave and holidays (`CALENDAR_SOURCE`) | E07 | returns nothing |
 | Kudos senders (`KUDOS`, IF-04) | E10 engagement | empty (replaced by engagement's reader on the E10 branch) |
 | Who is signed in (`req.user`, set by E01's `JwtAuthGuard`: `{ sub, sid, workspaceId, role }`, role `PM` or `USER`) | E01 | real: every route runs `JwtAuthGuard` then our `ActorGuard`; no valid token is 401; identity is never read from headers, query or body |

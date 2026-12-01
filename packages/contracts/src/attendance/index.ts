@@ -134,7 +134,7 @@ export interface AttendanceMeetingRecord {
   intervals: never[];
   durationMinutes: null;
   lateMinutes: null;
-  /** The PM's note the record was read from. */
+  /** The PM's note the record was read from. A user (not a PM) gets a fixed label of the kind instead, never the PM's own words. */
   text: string;
   recordedBy: 'PM note';
 }

@@ -1,12 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type { ManualAttendanceResult } from '@bs23/contracts';
 import { PrismaService } from '../../../prisma/prisma.service.js';
-import { isValidYmd, todayDhaka } from '../calc/dhaka-date.js';
+import { LATE_AFTER_MINUTES, WEEKEND_DAYS } from '../calc/constants.js';
+import { dayOfWeek, isValidYmd, todayDhaka } from '../calc/dhaka-date.js';
 import type { AttendanceActor } from '../dto/erp-attendance.dto.js';
-import { bodyObject, ymdToDate } from '../request-actor.js';
+import { bodyObject, ymd, ymdToDate } from '../request-actor.js';
 
-/** Office start, 09:00. Same value the web mock used to work out lateness. */
-const OFFICE_START_MINUTES = 9 * 60;
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 export type { ManualAttendanceResult };
@@ -40,30 +39,47 @@ export class ManualAttendanceService {
     const { workspaceId } = actor;
     const user = await this.prisma.user.findFirst({
       where: { userId: traineeUserId, workspaceId, pmId: actor.sub },
-      select: { userId: true },
+      select: { userId: true, onboardDate: true, departureDate: true },
     });
     if (!user) throw new ForbiddenException('You do not have access to this trainee.');
 
+    // A row on a day that is not a working day would be hidden by the day status, so it is refused.
+    if (WEEKEND_DAYS.includes(dayOfWeek(date))) throw new BadRequestException('That day is a weekend.');
     const day = ymdToDate(date);
+    const holiday = await this.prisma.publicHoliday.findFirst({ where: { workspaceId, date: day }, select: { id: true } });
+    if (holiday) throw new BadRequestException('That day is a public holiday.');
+    if ((user.onboardDate && date < ymd(user.onboardDate)) || (user.departureDate && date > ymd(user.departureDate))) {
+      throw new BadRequestException('That day is outside the training period of this user.');
+    }
+
     const existing = await this.prisma.attendance.findFirst({ where: { userId: traineeUserId, date: day }, select: { id: true } });
     if (existing) throw new ConflictException('A record already exists for this date. Use a reconciliation request instead.');
 
-    const lateMinutes = Math.max(0, minutes(entry) - OFFICE_START_MINUTES);
+    const lateMinutes = Math.max(0, minutes(entry) - LATE_AFTER_MINUTES);
     const hours = exit === null ? null : Math.round(((minutes(exit) - minutes(entry)) / 60) * 10) / 10;
-    const row = await this.prisma.attendance.create({
-      data: {
-        workspaceId,
-        userId: traineeUserId,
-        date: day,
-        entryTime: timeToDate(entry),
-        exitTime: exit === null ? null : timeToDate(exit),
-        hours,
-        lateMinutes,
-        source: 'PM_ENTERED',
-        enteredById: actor.sub,
-      },
-      select: { id: true },
-    });
+    let row: { id: string };
+    try {
+      row = await this.prisma.attendance.create({
+        data: {
+          workspaceId,
+          userId: traineeUserId,
+          date: day,
+          entryTime: timeToDate(entry),
+          exitTime: exit === null ? null : timeToDate(exit),
+          hours,
+          lateMinutes,
+          source: 'PM_ENTERED',
+          enteredById: actor.sub,
+        },
+        select: { id: true },
+      });
+    } catch (e) {
+      // The unique index (userId, date) wins a race with the ERP sync or a second request.
+      if ((e as { code?: string }).code === 'P2002') {
+        throw new ConflictException('A record already exists for this date. Use a reconciliation request instead.');
+      }
+      throw e;
+    }
     return { id: row.id, traineeUserId, date, entry, exit, hours, lateMinutes, source: 'PM_ENTERED' };
   }
 }

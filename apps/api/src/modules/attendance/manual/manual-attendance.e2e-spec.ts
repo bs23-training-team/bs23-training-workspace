@@ -33,7 +33,8 @@ const ok = { traineeUserId: 'BS1', date: '2026-11-17', entry: '09:30', exit: '17
 
 beforeAll(async () => {
   fake = createFakePrisma();
-  fake.db.users.push({ userId: 'BS1', name: 'One', workspaceId: 'w1', pmId: 'PM001', archivedAt: null });
+  fake.db.users.push({ userId: 'BS1', name: 'One', workspaceId: 'w1', pmId: 'PM001', archivedAt: null, onboardDate: new Date('2026-11-02T00:00:00Z'), departureDate: new Date('2026-12-31T00:00:00Z') });
+  fake.db.holidays.push({ id: 'h1', workspaceId: 'w1', date: new Date('2026-11-25T00:00:00Z'), name: 'Sample holiday' });
   fake.db.users.push({ userId: 'BS3', name: 'Three', workspaceId: 'w1', pmId: 'PM002', archivedAt: null });
   const moduleRef = await Test.createTestingModule({
     controllers: [ManualAttendanceController],
@@ -57,7 +58,7 @@ describe('POST /attendance/manual', () => {
 
   it('a PM saves a PM_ENTERED row with hours and late minutes', async () => {
     const res = await post('PM001', ok).expect(201);
-    expect(res.body).toMatchObject({ traineeUserId: 'BS1', date: '2026-11-17', hours: 8, lateMinutes: 30, source: 'PM_ENTERED' });
+    expect(res.body).toMatchObject({ traineeUserId: 'BS1', date: '2026-11-17', hours: 8, lateMinutes: 0, source: 'PM_ENTERED' });
     expect(fake.db.attendance).toHaveLength(1);
     expect(fake.db.attendance[0]).toMatchObject({ source: 'PM_ENTERED', enteredById: 'PM001', userId: 'BS1' });
   });
@@ -65,6 +66,23 @@ describe('POST /attendance/manual', () => {
   it('409 when the date already has a record', async () => {
     await post('PM001', ok).expect(409);
     expect(fake.db.attendance).toHaveLength(1);
+  });
+
+  it('counts late minutes after 09:30, the same as the dummy ERP', async () => {
+    const res = await post('PM001', { ...ok, date: '2026-11-19', entry: '09:45' }).expect(201);
+    expect(res.body.lateMinutes).toBe(15);
+  });
+
+  it('409 when the unique index wins a race (P2002)', async () => {
+    const original = fake.prisma.attendance.create;
+    fake.prisma.attendance.create = (async () => {
+      throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+    }) as never;
+    try {
+      await post('PM001', { ...ok, date: '2026-11-23' }).expect(409);
+    } finally {
+      fake.prisma.attendance.create = original;
+    }
   });
 
   it('403 for a trainee of another PM', async () => {
@@ -81,6 +99,11 @@ describe('POST /attendance/manual', () => {
     ['missing entry', { ...ok, date: '2026-11-19', entry: '' }],
     ['bad date', { ...ok, date: '2026-13-40' }],
     ['exit before entry', { ...ok, date: '2026-11-19', exit: '09:00' }],
+    ['weekend (Friday)', { ...ok, date: '2026-11-20' }],
+    ['weekend (Saturday)', { ...ok, date: '2026-11-21' }],
+    ['public holiday', { ...ok, date: '2026-11-25' }],
+    ['before the onboard date', { ...ok, date: '2026-10-30' }],
+    ['after the departure date', { ...ok, date: '2027-01-05' }],
     ['future date', { ...ok, date: '2999-01-01' }],
     ['bad time', { ...ok, date: '2026-11-19', entry: '9am' }],
   ])('400: %s', async (_n, body) => {

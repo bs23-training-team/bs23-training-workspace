@@ -17,6 +17,7 @@ const ACTORS: Record<string, { sub: string; workspaceId: string; role: 'PM' | 'U
   BS2: { sub: 'BS2', workspaceId: 'w1', role: 'USER' },
   BS3: { sub: 'BS3', workspaceId: 'w1', role: 'USER' },
   BS4: { sub: 'BS4', workspaceId: 'w1', role: 'USER' },
+  BS5: { sub: 'BS5', workspaceId: 'w1', role: 'USER' },
   BSX: { sub: 'BSX', workspaceId: 'w2', role: 'USER' },
   BADROLE: { sub: 'X', workspaceId: 'w1', role: 'ADMIN' as 'PM' },
 };
@@ -50,6 +51,7 @@ beforeAll(async () => {
   user('BS2', 'Trainee Two', 'w1', 'PM001');
   user('BS3', 'Trainee Three', 'w1', 'PM002');
   user('BS4', 'Trainee Four', 'w1', 'PM001'); // no blocker notes
+  user('BS5', 'Trainee Five', 'w1', 'PM002'); // a note with a private remark
   user('BSX', 'Trainee Other Workspace', 'w2', 'PMX');
 
   const cell = (workspaceId: string, userId: string, date: string, column: string, value: string) =>
@@ -61,6 +63,7 @@ beforeAll(async () => {
   cell('w1', 'BS1', '2026-10-01', 'BLOCKERS', 'Did not attend the DS meeting'); // outside the range
   cell('w1', 'BS2', '2026-11-16', 'BLOCKERS', "didn't join the DS meeting on time");
   cell('w1', 'BS3', '2026-11-16', 'BLOCKERS', 'missed the DS meeting');
+  cell('w1', 'BS5', '2026-11-19', 'BLOCKERS', 'Did not attend the DS meeting. Private remark: on a performance plan');
   cell('w2', 'BSX', '2026-11-17', 'BLOCKERS', 'Did not attend the DS meeting');
   // Same user ID in another workspace: must never come back (workspaceId filter).
   cell('w2', 'BS1', '2026-11-21', 'BLOCKERS', 'Did not attend the DS meeting');
@@ -159,6 +162,15 @@ describe('GET /attendance/meetings: access', () => {
   it('a PM sees an own trainee', async () => {
     const res = await get('PM001', `/attendance/meetings?traineeId=BS2&${Q}`).expect(200);
     expect(ids(res.body)).toEqual(['BS2|2026-11-16|NOT_ON_TIME']);
+  });
+
+  it('a trainee reads only a fixed label, never the PM own words; the PM reads the full note', async () => {
+    const mine = await get('BS5', `/attendance/meetings?${Q}`).expect(200);
+    expect(mine.body.items).toHaveLength(1);
+    expect(mine.body.items[0]).toMatchObject({ kind: 'NOT_ATTENDED', text: 'Did not attend the DS meeting' });
+    expect(JSON.stringify(mine.body)).not.toMatch(/private|performance/i);
+    const pm = await get('PM002', `/attendance/meetings?traineeId=BS5&${Q}`).expect(200);
+    expect(pm.body.items[0].text).toBe('Did not attend the DS meeting. Private remark: on a performance plan');
   });
 
   it('403 when the trainee belongs to another PM', async () => {

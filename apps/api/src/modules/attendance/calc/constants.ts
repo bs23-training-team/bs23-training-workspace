@@ -6,5 +6,11 @@
  */
 export const WEEKEND_DAYS: readonly number[] = [5, 6];
 
+/**
+ * A person who arrives after this minute of the day (09:30, Dhaka clock) is late. Used by the dummy ERP client and by
+ * PM-entered attendance, so both count lateness the same way. Replace it when the real ERP rule is known.
+ */
+export const LATE_AFTER_MINUTES = 9 * 60 + 30;
+
 /** Bangladesh has no daylight saving: Asia/Dhaka is always UTC+6. */
 export const DHAKA_OFFSET_HOURS = 6;

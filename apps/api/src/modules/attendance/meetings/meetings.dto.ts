@@ -12,3 +12,10 @@ export interface MeetingsQuery {
 }
 
 export const MEETINGS_NOTE = 'Derived from the Blockers column of the DS sheet. There is no Teams API.';
+
+/** What a trainee reads in `text`: a fixed label, not the PM's full note (the DS sheet is a PM-only area). */
+export const TRAINEE_LABEL: Record<AttendanceMeetingStatus, string> = {
+  NOT_ATTENDED: 'Did not attend the DS meeting',
+  NOT_ON_TIME: 'Did not join the DS meeting on time',
+  FILE_NOT_UPDATED_ON_TIME: 'DS file not updated on time',
+};

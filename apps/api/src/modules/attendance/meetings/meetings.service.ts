@@ -4,7 +4,7 @@ import { daysInclusive, isValidYmd } from '../calc/dhaka-date.js';
 import { MAX_RANGE_DAYS, type AttendanceActor } from '../dto/erp-attendance.dto.js';
 import { ymd, ymdToDate } from '../request-actor.js';
 import { parseBlockerText } from './blocker-parser.js';
-import { MEETINGS_NOTE, type MeetingRecord, type MeetingsQuery, type MeetingsResponse } from './meetings.dto.js';
+import { MEETINGS_NOTE, TRAINEE_LABEL, type MeetingRecord, type MeetingsQuery, type MeetingsResponse } from './meetings.dto.js';
 
 @Injectable()
 export class MeetingsService {
@@ -66,7 +66,8 @@ export class MeetingsService {
           intervals: [],
           durationMinutes: null,
           lateMinutes: null,
-          text: cell.value,
+          // The DS sheet is a PM area: a trainee gets only a fixed label of the kind, never the PM's own words.
+          text: actor.role === 'PM' ? cell.value : TRAINEE_LABEL[kind],
           recordedBy: 'PM note',
         });
       }

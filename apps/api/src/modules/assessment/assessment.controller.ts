@@ -19,6 +19,9 @@ import { RolesGuard } from '../identity/guards/roles.guard.js';
 import type { AuthenticatedRequest } from '../identity/types.js';
 import { intakeFormOptions } from './intake-input.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseSkillResultsService } from './expertise-skill-results.service.js';
+import { ExpertiseSkillAnalysisService } from './expertise-skill-analysis.service.js';
+import { ExpertiseGradingService } from './expertise-grading.service.js';
 import { ExpertiseSubmissionService } from './expertise-submission.service.js';
 import { ExpertiseProctoringService } from './expertise-proctoring.service.js';
 import { ExpertiseAnswersService } from './expertise-answers.service.js';
@@ -31,6 +34,9 @@ import { ExpertiseTimerService } from './expertise-timer.service.js';
 export class AssessmentController {
   constructor(
     private readonly assessment: AssessmentService,
+    private readonly expertiseSkillResults: ExpertiseSkillResultsService,
+    private readonly expertiseSkillAnalysis: ExpertiseSkillAnalysisService,
+    private readonly expertiseGrading: ExpertiseGradingService,
     private readonly expertiseSubmission: ExpertiseSubmissionService,
     private readonly expertiseProctoring: ExpertiseProctoringService,
     private readonly expertiseAnswers: ExpertiseAnswersService,
@@ -200,5 +206,58 @@ export class AssessmentController {
   ) {
     if (!request.user) throw new UnauthorizedException();
     return this.expertiseAnswers.clear(request.user, id, questionId);
+  }
+
+  @Post('intakes/:id/skill-analysis')
+  @HttpCode(200)
+  @Roles('USER', 'PM')
+  generateSkillAnalysis(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseSkillAnalysis.generate(request.user, id);
+  }
+
+  @Get('intakes/:id/skill-analysis')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  readSkillAnalysis(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseSkillAnalysis.read(request.user, id);
+  }
+
+  @Get('intakes/:id/skill-results')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  readSkillResults(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseSkillResults.read(request.user, id);
+  }
+
+  @Post('intakes/:id/grade')
+  @HttpCode(200)
+  gradeAssessment(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseGrading.grade(request.user, id);
+  }
+
+  @Get('intakes/:id/grade')
+  @Header('Cache-Control', 'no-store')
+  readAssessmentGrade(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseGrading.read(request.user, id);
   }
 }

@@ -114,6 +114,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
         await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
         await prisma.questionOption.deleteMany({ where: { workspaceId } });
         await prisma.question.deleteMany({ where: { workspaceId } });
+        await prisma.expertiseTechnologyResult.deleteMany({ where: { workspaceId } });
+        await prisma.skill.deleteMany({ where: { workspaceId } });
         await prisma.expertiseVersion.deleteMany({ where: { workspaceId } });
         await prisma.user.deleteMany({ where: { workspaceId } });
         await prisma.pm.deleteMany({ where: { workspaceId } });
@@ -209,6 +211,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
 
     const ready = await call('post', '/intake', trainee).send(form).expect(200);
     const path = `/intakes/${ready.body.id}`;
+    await prisma.skill.createMany({ data: ['SQL', 'JavaScript'].map(name => ({ workspaceId: workspaceId!, name })) });
     for (const [method, route] of [
       ['get', '/question-set'], ['post', '/question-set'], ['post', '/start'], ['get', '/timer'],
     ] as const) {
@@ -286,6 +289,12 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('put', answerPath, otherTrainee).send({ selectedOptionId: option }).expect(404);
     await call('put', answerPath, trainee).send({ selectedOptionId: option }).expect(200);
     await call('put', writtenPath, trainee).send({ text: 'A written answer.' }).expect(200);
+    const wrong = questions.body.questions.find(
+      (item: { question: { id: string; type: string } }) =>
+        item.question.id !== selected.id && item.question.type === 'MCQ',
+    ).question;
+    await call('put', `${path}/answers/${wrong.id}`, trainee)
+      .send({ selectedOptionId: wrong.questionOptions[1].id }).expect(200);
     const resumed = await call('get', path + '/answers', trainee).expect(200);
     expect(resumed.body.answers).toEqual(expect.arrayContaining([
       { questionId: selected.id, answer: { selectedOptionId: option, text: null } },
@@ -294,6 +303,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('delete', writtenPath, trainee).expect(200);
     const cleared = await call('get', path + '/answers', trainee).expect(200);
     expect(cleared.body.answers).toContainEqual({ questionId: written.id, answer: null });
+    await call('put', writtenPath, trainee).send({ text: 'A written answer.' }).expect(200);
 
     const event = { eventId: 'away-once', rule: 'AWAY' };
     await call('post', path + '/proctoring', trainee).send({
@@ -328,7 +338,72 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     });
     expect(answerRows).toHaveLength(generated.body.questionCount);
     expect(answerRows).toContainEqual({ questionId: selected.id, selectedOptionId: option, skipped: false });
-    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: true });
+    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: false });
+    expect(answerRows.some(({ skipped }) => skipped)).toBe(true);
+
+    await call('get', path + '/grade', trainee).expect(409);
+    await call('get', path + '/skill-analysis', pm).expect(409);
+    await call('post', path + '/grade', pm).expect(403);
+    await call('get', path + '/skill-results', otherPm).expect(404);
+    model.mockReset().mockResolvedValueOnce({ questions: [] });
+    await call('post', path + '/grade', trainee).expect(502);
+    const untouched = await prisma.expertiseVersion.findUniqueOrThrow({
+      where: { id: ready.body.id },
+      select: { marksObtained: true, expertiseAnswers: { select: { marksAwarded: true } } },
+    });
+    expect(untouched.marksObtained).toBeNull();
+    expect(untouched.expertiseAnswers.every(row => row.marksAwarded === null)).toBe(true);
+    model.mockClear().mockImplementation(async (_key, messages) => {
+      const input = JSON.parse(messages[1].content);
+      if (input.questions) return { questions: input.questions.map(
+        ({ position, rubric }: { position: number; rubric: { marks: number }[] }) => ({
+          position, grades: [{ criterionIndex: 0, marks: rubric[0].marks, reason: 'Meets criterion.' }],
+        }),
+      ) };
+      return { observations: input.skills.map(
+        ({ reference, allowedComments }: { reference: number; allowedComments: { id: string }[] }) => ({
+          reference, commentId: allowedComments[0].id,
+        }),
+      ) };
+    });
+    const marks = questions.body.questions
+      .filter((item: { question: { id: string } }) => [selected.id, written.id].includes(item.question.id))
+      .reduce((sum: number, item: { marks: number }) => sum + item.marks, 0);
+    const [grade, concurrentGrade] = await Promise.all([
+      call('post', path + '/grade', trainee).expect(200),
+      call('post', path + '/grade', trainee).expect(200),
+    ]);
+    expect(concurrentGrade.body).toEqual(grade.body);
+    expect((await call('post', path + '/grade', trainee).expect(200)).body).toEqual(grade.body);
+    expect(model).toHaveBeenCalledTimes(1);
+    const byQuestion = new Map(grade.body.questions.map(
+      (row: { questionId: string; marks: number; marksAwarded: number }) => [row.questionId, row] as const,
+    ));
+    expect(byQuestion.get(wrong.id)).toEqual(expect.objectContaining({ marksAwarded: 0 }));
+    const full = byQuestion.get(selected.id) as { marks: number; marksAwarded: number };
+    expect(full.marksAwarded).toBe(full.marks);
+    expect(grade.body).toMatchObject({ marksObtained: marks, totalMarks: configuration.totalMarks });
+    expect((await call('get', path + '/grade', trainee).expect(200)).body).toEqual(grade.body);
+    const skills = await call('get', path + '/skill-results', pm).expect(200);
+    expect(skills.body.skills).toContainEqual(expect.objectContaining({ name: 'SQL', percentage: expect.any(Number) }));
+    const validResponse = model.getMockImplementation()!;
+    for (const foreignSkill of [true, false]) {
+      model.mockImplementationOnce(async (...args) => {
+        const response = await validResponse(...args) as { observations: { commentId: string }[] };
+        const [first, second] = response.observations;
+        first.commentId = foreignSkill ? second.commentId : 'skill-1-STRONG-maintain';
+        return response;
+      });
+      await call('post', path + '/skill-analysis', pm).expect(502);
+      expect(await prisma.expertiseVersion.findUniqueOrThrow({
+        where: { id: ready.body.id }, select: { analysis: true, analysedAt: true },
+      })).toEqual({ analysis: null, analysedAt: null });
+    }
+    const analysis = await call('post', path + '/skill-analysis', pm).expect(200);
+    expect(analysis.body.analysis).toMatchObject({ marksObtained: marks, totalMarks: configuration.totalMarks });
+    expect((await call('get', path + '/skill-analysis', trainee).expect(200)).body).toEqual(analysis.body);
+    expect((await call('post', path + '/skill-analysis', pm).expect(200)).body).toEqual(analysis.body);
+    expect(model).toHaveBeenCalledTimes(4);
   });
 
   async function seedAttempts(
@@ -385,6 +460,28 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(await prisma.expertiseAnswer.count({
       where: { expertiseVersionId: { in: expiredIds }, skipped: true },
     })).toBe(101);
+    const sql = await prisma.skill.findFirstOrThrow({ where: { workspaceId, name: 'SQL' } });
+    const bands = [
+      { marks: 80, skipped: false, status: 'STRONG' },
+      { marks: 60, skipped: false, status: 'DEVELOPING' },
+      { marks: 79.99, skipped: false, status: 'DEVELOPING' },
+      { marks: 0, skipped: true, status: 'NOT_ASSESSED' },
+    ];
+    for (const [index, { marks, skipped, status }] of bands.entries()) {
+      const id = expiredIds[index];
+      const allocation = await prisma.expertiseQuestion.findFirstOrThrow({ where: { expertiseVersionId: id } });
+      await prisma.$transaction([
+        prisma.question.update({ where: { id: allocation.questionId }, data: { skillId: sql.id } }),
+        prisma.expertiseQuestion.updateMany({ where: { expertiseVersionId: id }, data: { marks: 100 } }),
+        prisma.expertiseAnswer.updateMany({ where: { expertiseVersionId: id }, data: { marksAwarded: marks, skipped } }),
+        prisma.expertiseVersion.update({ where: { id }, data: { totalMarks: 100, marksObtained: marks } }),
+      ]);
+      const result = await call('get', `/intakes/${id}/skill-results`, pm).expect(200);
+      expect(result.body.skills).toContainEqual(expect.objectContaining({ name: 'SQL', percentage: marks, status }));
+    }
+    expect(await prisma.expertiseTechnologyResult.count({
+      where: { expertiseVersionId: { in: expiredIds } },
+    })).toBe(0);
   }, 30_000);
 
   it('limits failed exam question generation per trainee', async () => {

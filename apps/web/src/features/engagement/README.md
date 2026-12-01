@@ -17,8 +17,8 @@ engagement/
 ## Panels (connected to the API)
 
 Pages import these from `@/features/engagement`. Each panel reads through `api.ts` and `hooks.ts`, shows loading,
-the API's error message and the data, and keeps no business rule. The old mock functions stay until the pages that use
-them switch to the panels.
+the API's error message and the data, and keeps no business rule. The old engagement mock functions and the old `Leaderboard` are removed: the PM and trainee
+gamification pages use only these panels.
 
 | Panel | Props | What it shows |
 | --- | --- | --- |

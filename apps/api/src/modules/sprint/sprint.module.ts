@@ -6,6 +6,10 @@ import { NOTIFICATIONS } from './ports/notification.port.js';
 import { XP_LEDGER } from './ports/xp-ledger.port.js';
 import { OutboxApprovalMail, OutboxNotification, OutboxXpLedger, PrismaCalendar } from './ports/local-ports.js';
 import { SprintActorGuard } from './http/actor.guard.js';
+import { PmReportsController } from './pm-reports.controller.js';
+import { PmSheetController } from './pm-sheet.controller.js';
+import { PmSprintController } from './pm-sprint.controller.js';
+import { SprintController } from './sprint.controller.js';
 import { PmReportsService } from './pm-reports.service.js';
 import { PmSheetService } from './pm-sheet.service.js';
 import { PmSprintService } from './pm-sprint.service.js';
@@ -21,6 +25,7 @@ import { CLOCK, systemClock } from './time/clock.port.js';
   // `req.user`. The sprint guard reads `req.user` and nothing else, so the caller can never
   // be spoofed with a header. IdentityModule is re-exported below.
   imports: [IdentityModule],
+  controllers: [SprintController, PmSprintController, PmSheetController, PmReportsController],
   providers: [
     // The guard that turns `req.user` into the caller. E01's JwtAuthGuard runs before it.
     SprintActorGuard,

@@ -1,1 +1,179 @@
-export { default } from "@/features/catalog/pages/CoursesPage";
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Badge, Button, EmptyState, ErrorState, PageHeader } from "@/components/ui/ui";
+import { useToast } from "@/components/ui/toast";
+import { CourseCard, errorMessage, fetchCourses, generateCourse, type Course } from "@/features/course-roadmap";
+
+type GenerateState =
+  | { status: "idle" }
+  | { status: "running"; title: string }
+  | { status: "failed"; title: string; message: string };
+
+export default function CoursesPage() {
+  return (
+    <Suspense fallback={<div className="h-52 animate-pulse rounded-xl border border-line bg-white" />}>
+      <CoursesList />
+    </Suspense>
+  );
+}
+
+function CoursesList() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const toast = useToast();
+
+  const requestedTitle = (searchParams.get("generate") ?? "").trim();
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [generate, setGenerate] = useState<GenerateState>({ status: "idle" });
+  // The title from ?generate=... is only a request: the PM still has to confirm it.
+  // `dismissed` is the title the PM already answered, so the question does not come back on its own.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+
+  const loadCourses = useCallback(async () => {
+    setListError(null);
+    try {
+      const loaded = await fetchCourses();
+      setCourses(loaded);
+    } catch (e) {
+      setListError(errorMessage(e, "Could not load the courses."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // The load is started in a microtask, so no state is set synchronously in the effect body.
+    void Promise.resolve().then(() => loadCourses());
+  }, [loadCourses]);
+
+  // The generation takes minutes, so a second click must not start it again.
+  const runningRef = useRef(false);
+
+  const runGenerate = useCallback(
+    async (title: string) => {
+      if (runningRef.current) return;
+      runningRef.current = true;
+      setGenerate({ status: "running", title });
+      try {
+        await generateCourse(title);
+        // The query parameter goes away so a reload does not start the AI again.
+        router.replace("/pm/courses");
+        await loadCourses();
+        setGenerate({ status: "idle" });
+        toast(`"${title}" is ready.`);
+      } catch (e) {
+        setGenerate({ status: "failed", title, message: errorMessage(e, "The course could not be generated.") });
+      } finally {
+        runningRef.current = false;
+      }
+    },
+    [loadCourses, router, toast],
+  );
+
+  // ?generate=<title> asks for the title; it never starts the generation on its own.
+  const pendingTitle = requestedTitle && requestedTitle !== dismissed ? requestedTitle : null;
+
+  const cancelPending = () => {
+    setDismissed(requestedTitle);
+    // The parameter goes away too, so a reload does not ask again.
+    router.replace("/pm/courses");
+  };
+
+  const startPending = () => {
+    const title = pendingTitle;
+    if (!title) return;
+    setDismissed(title);
+    void runGenerate(title);
+  };
+
+  const retryGenerate = () => {
+    if (generate.status === "failed") void runGenerate(generate.title);
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Learning Roadmap"
+        description="Courses for your trainees. Open one to see its roadmap: the modules to work through, in order."
+      />
+
+      {pendingTitle && (
+        <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4" role="note">
+          <p className="text-sm font-semibold text-ink">Generate &apos;{pendingTitle}&apos;?</p>
+          <p className="mt-1 text-sm text-muted">
+            The AI writes the whole course: outline, lessons, references and videos. This takes a few minutes.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={startPending}>
+              Generate
+            </Button>
+            <Button size="sm" variant="secondary" onClick={cancelPending}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <li key={i} className="h-52 animate-pulse rounded-xl border border-line bg-white" />
+          ))}
+          <span className="sr-only">Loading the courses…</span>
+        </ul>
+      ) : listError ? (
+        <ErrorState message={listError} onRetry={() => void loadCourses()} />
+      ) : courses.length === 0 && generate.status !== "running" && generate.status !== "failed" ? (
+        <EmptyState
+          title="No courses yet"
+          description="Courses appear here once they are generated. A skill assessment can suggest one for you to create."
+        />
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {generate.status === "running" && (
+            <li className="flex flex-col rounded-xl border-2 border-dashed border-brand-300 bg-brand-50 p-5" aria-busy>
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" aria-hidden />
+                <Badge tone="blue">Generating</Badge>
+              </div>
+              <p className="mt-3 text-sm font-semibold text-ink">Generating &apos;{generate.title}&apos;...</p>
+              <p className="mt-1 text-sm text-muted">This can take a few minutes. You can keep this page open.</p>
+              <div className="mt-4 space-y-2" aria-hidden>
+                <div className="h-3 w-full animate-pulse rounded bg-brand-100" />
+                <div className="h-3 w-4/5 animate-pulse rounded bg-brand-100" />
+              </div>
+            </li>
+          )}
+
+          {generate.status === "failed" && (
+            <li className="flex flex-col rounded-xl border border-red-200 bg-red-50 p-5" role="alert">
+              <Badge tone="red">Generation failed</Badge>
+              <p className="mt-3 text-sm font-semibold text-ink">Could not generate &apos;{generate.title}&apos;</p>
+              <p className="mt-1 text-sm text-red-800">{generate.message}</p>
+              <div className="mt-4">
+                <Button size="sm" variant="secondary" onClick={retryGenerate}>
+                  Retry
+                </Button>
+              </div>
+            </li>
+          )}
+
+          {courses.map((course) => (
+            <li key={course.id}>
+              <CourseCard course={course} basePath="/pm/courses" />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-6 text-xs text-muted">
+        Want a specific course? Ask for it in a skill assessment.
+      </p>
+    </div>
+  );
+}

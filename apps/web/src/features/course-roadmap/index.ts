@@ -25,7 +25,6 @@ export {
   listAssignablePeople,
   unassignCourse,
 } from "./dev-assignments";
-export { getWorkspaceId, hasWorkspaceId } from "./workspace";
 export { useAsyncData } from "./useAsyncData";
 export { formatViews, normalizeVideo, normalizeVideos, thumbnailFor } from "./videos";
 export type { Course, CourseMode, CourseModule, CourseWithModules, Lesson, LessonSummary, Video } from "./types";

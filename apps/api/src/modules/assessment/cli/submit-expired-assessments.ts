@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { ExpertiseSubmissionJob } from '../expertise-submission.job.js';

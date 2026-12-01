@@ -43,9 +43,10 @@ export class ExpertiseSubmissionJob {
         try {
           if (await this.submissions.submitExpired(id, workspaceId))
             submitted++;
-        } catch {
+        } catch (error) {
+          const reason = error instanceof Error ? error.name : 'UnknownError';
           this.logger.error(
-            `Could not finalize expired assessment ${id}. A later sweep will retry it.`,
+            `Could not finalize expired assessment ${id} (${reason}). A later sweep will retry it.`,
           );
         }
       }

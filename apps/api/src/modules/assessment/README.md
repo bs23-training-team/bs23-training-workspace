@@ -1,5 +1,11 @@
 # API module: `assessment`
 
+After building the API, start the deadline worker with
+`pnpm --filter api assessment:worker` or perform one sweep with
+`pnpm --filter api assessment:worker --once`. Until a worker runs, abandoned
+expired attempts remain in progress. The submit endpoint still finalizes them
+as `TIME_UP` when called.
+
 The `ExpertiseVersion.intake` JSON is the source of truth for About you answers.
 Skill analysis should read it. The scalar fields `experience`, `joiningRole`,
 `confidence`, `goals`, and `improvements` are retained for compatibility and

@@ -14,6 +14,7 @@ import {
 } from './expertise-timer.service.js';
 
 const rules = ['AWAY', 'QUESTION_COPY', 'ANSWER_PASTE'] as const;
+const maxEventsPerAssessment = 200;
 
 function parseEvent(raw: unknown) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
@@ -67,6 +68,10 @@ export class ExpertiseProctoringService {
       ) {
         return this.snapshot(tx, scope);
       }
+      const eventCount = await tx.proctoringViolation.count({
+        where: { expertiseVersionId: id, workspaceId: scope.workspaceId },
+      });
+      if (eventCount >= maxEventsPerAssessment) return this.snapshot(tx, scope);
       if (questionId) {
         const allocation = await tx.expertiseQuestion.findFirst({
           where: {

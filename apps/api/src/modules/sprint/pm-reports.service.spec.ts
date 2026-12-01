@@ -21,7 +21,7 @@ import type { SprintActor } from './http/actor.js';
  */
 
 const PM: SprintActor = { role: 'PM', pmId: 'PM001', workspaceId: 'w1' };
-const USER: SprintActor = { role: 'TRAINEE', userId: 'BS23001', workspaceId: 'w1' };
+const USER: SprintActor = { role: 'USER', userId: 'BS23001', workspaceId: 'w1' };
 
 /** A team of PM001. */
 const team = (overrides: Record<string, unknown> = {}) => ({

@@ -23,7 +23,7 @@ import type { ClockPort } from './time/clock.port.js';
 
 const PM: SprintActor = { role: 'PM', pmId: 'PM001', workspaceId: 'w1' };
 const OTHER_PM: SprintActor = { role: 'PM', pmId: 'PM002', workspaceId: 'w1' };
-const USER: SprintActor = { role: 'TRAINEE', userId: 'BS23001', workspaceId: 'w1' };
+const USER: SprintActor = { role: 'USER', userId: 'BS23001', workspaceId: 'w1' };
 
 /** 2026-11-23 04:00:00Z is 2026-11-23 10:00 in Dhaka. */
 const NOW = new Date('2026-11-23T04:00:00Z');

@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import { WEEKEND_DAYS } from '../calc/constants.js';
+import { LATE_AFTER_MINUTES, WEEKEND_DAYS } from '../calc/constants.js';
 import { addDays, dayOfWeek, firstDayOfPreviousMonth, todayDhaka } from '../calc/dhaka-date.js';
 import type { ErpAttendanceRecord, ErpClient, ErpHoliday, ErpMode } from './erp.client.js';
 
@@ -11,7 +11,6 @@ const EMPLOYEES = ['DUMMY-001', 'DUMMY-002', 'DUMMY-003', 'DUMMY-004', 'DUMMY-90
 // Share of working days by pattern (the rest are on time).
 const NO_RECORD_SHARE = 0.1;
 const LATE_SHARE = 0.15;
-const LATE_AFTER_MINUTES = 9 * 60 + 30; // 09:30
 
 /** Deterministic number in [0, 1) from a text. No unseeded random numbers anywhere. */
 function unit(seed: string): number {

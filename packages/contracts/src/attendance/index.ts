@@ -115,3 +115,56 @@ export interface ReconItem {
   resolvedById: string | null;
   resolvedByName: string | null;
 }
+
+// ---------- GET /attendance/meetings (derived from the DS sheet Blockers column) ----------
+
+export type AttendanceMeetingStatus = 'NOT_ATTENDED' | 'NOT_ON_TIME' | 'FILE_NOT_UPDATED_ON_TIME';
+
+export interface AttendanceMeetingRecord {
+  id: string;
+  traineeUserId: string;
+  traineeName: string;
+  teamsIdentity: null; // needs the real Teams API
+  date: string;
+  meeting: 'DS meeting' | 'DS file';
+  kind: AttendanceMeetingStatus;
+  status: AttendanceMeetingStatus;
+  scheduledStart: null;
+  firstJoin: null;
+  intervals: never[];
+  durationMinutes: null;
+  lateMinutes: null;
+  /** The PM's note the record was read from. A user (not a PM) gets a fixed label of the kind instead, never the PM's own words. */
+  text: string;
+  recordedBy: 'PM note';
+}
+
+export interface AttendanceMeetingsResponse {
+  source: 'DS_SHEET_BLOCKERS';
+  note: string;
+  /** null when a PM asked for all of their users. */
+  trainee: { userId: string; name: string } | null;
+  items: AttendanceMeetingRecord[];
+}
+
+// ---------- POST /attendance/manual (PM only) ----------
+
+export interface ManualAttendanceInput {
+  traineeUserId: string;
+  date: string;
+  /** HH:MM */
+  entry: string;
+  /** HH:MM. Left out when unknown. */
+  exit?: string;
+}
+
+export interface ManualAttendanceResult {
+  id: string;
+  traineeUserId: string;
+  date: string;
+  entry: string;
+  exit: string | null;
+  hours: number | null;
+  lateMinutes: number;
+  source: 'PM_ENTERED';
+}

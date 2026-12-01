@@ -1,0 +1,85 @@
+// The shapes the course API returns (apps/api/src/modules/course).
+// Kept here so no page has to guess and no `any` is needed.
+
+/** A course as `GET /courses` returns it (no modules). */
+export type Course = {
+  id: string;
+  workspaceId: string;
+  title: string;
+  slug: string;
+  track: string | null;
+  description: string;
+  targetSkills: string[];
+  isApproved: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A lesson row as `GET /courses/:id` returns it: the title and the order, but no content. */
+export type LessonSummary = {
+  id: string;
+  title: string;
+  order: number;
+  createdAt: string;
+};
+
+/** A YouTube video. Older rows store a plain URL string, newer ones the whole object. */
+export type RawVideo = {
+  videoId?: string;
+  videoUrl?: string;
+  title?: string;
+  channel?: string;
+  views?: number;
+  likes?: number;
+};
+
+/** `module.videos` is a JSON column: it can hold objects or plain URL strings. */
+export type RawVideos = (RawVideo | string)[] | null | undefined;
+
+/** A module as `GET /courses/:id` returns it. */
+export type CourseModule = {
+  id: string;
+  courseId: string;
+  title: string;
+  description: string | null;
+  order: number;
+  videos: RawVideos;
+  lessons: LessonSummary[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A course with its modules, as `GET /courses/:id` returns it. */
+export type CourseWithModules = Course & {
+  modules: CourseModule[];
+};
+
+/** A lesson with its content, as `GET /courses/lessons/:lessonId` returns it. */
+export type Lesson = {
+  id: string;
+  moduleId: string;
+  title: string;
+  order: number;
+  codeExamples: { lang?: string; code?: string }[];
+  references: { source: string; url: string }[];
+  markdown: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A video after the API shapes have been normalised for the UI. */
+export type Video = {
+  videoId: string;
+  videoUrl: string;
+  title: string;
+  channel: string;
+  views: number;
+};
+
+/**
+ * Which side is looking at the course.
+ *
+ * "pm" is the Program Manager: the PM may generate courses and assign them to people.
+ * "user" is a trainee: the same content, read-only, with no PM controls at all.
+ */
+export type CourseMode = "pm" | "user";

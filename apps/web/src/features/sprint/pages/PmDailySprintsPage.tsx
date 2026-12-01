@@ -51,6 +51,24 @@ interface CellConflict {
   currentVersion: number;
 }
 
+/**
+ * The conflict of a refused write, read out of the error of the API.
+ *
+ * The API answers a refused write with 409 `CELL_CONFLICT` and the details of the cell as it
+ * is now: `currentValue` and `currentVersion`. The version is `null` only in the rare race
+ * where the cell was changed between the check and the write; then the version of the sheet on
+ * screen is the best answer, and a wrong one only means another conflict.
+ */
+function conflictFromError(error: ApiError, key: Key, mine: string, fallbackVersion: number): CellConflict {
+  const version = error.details?.currentVersion;
+  return {
+    key,
+    mine,
+    theirs: String(error.details?.currentValue ?? ""),
+    currentVersion: typeof version === "number" ? version : fallbackVersion,
+  };
+}
+
 export default function DailySprintsPage() {
   const toast = useToast();
   const today = todayISO();
@@ -144,18 +162,9 @@ export default function DailySprintsPage() {
           sawConflict = true;
           // The edit stays dirty: the PM has not decided yet, so the value must not be lost.
           stillDirty[k] = d;
-          setConflict({
-            key: k,
-            mine: d.value,
-            theirs: String(e.details?.currentValue ?? ""),
-            // The version the API has now. It is `null` only in the rare race where the cell
-            // was changed between the check and the write; then the version of the sheet that
-            // is on screen is the best answer, and a wrong one only means another conflict.
-            currentVersion:
-              typeof e.details?.currentVersion === "number"
-                ? e.details.currentVersion
-                : (cellOf(userId, date, column)?.version ?? d.version),
-          });
+          setConflict(
+            conflictFromError(e, k, d.value, cellOf(userId, date, column)?.version ?? d.version),
+          );
         } else {
           stillDirty[k] = d;
           setActionError(sprintErrorMessage(e, "Could not save the cell."));
@@ -197,9 +206,18 @@ export default function DailySprintsPage() {
       setConflict(null);
       await sheet.reload();
     } catch (e) {
-      // The conflict is not resolved yet: the edit stays dirty and the dialog stays open.
-      setActionError(sprintErrorMessage(e, "Could not resolve the conflict."));
+      // Somebody else changed the cell again between the conflict and this answer. The dialog
+      // is updated with the conflict as it is now, so the PM decides with the right versions.
+      if (e instanceof ApiError && e.code === "CELL_CONFLICT") {
+        setConflict(
+          conflictFromError(e, conflict.key, conflict.mine, cellOf(userId, date, column)?.version ?? conflict.currentVersion),
+        );
+      } else {
+        // The conflict is not resolved yet: the edit stays dirty and the dialog stays open.
+        setActionError(sprintErrorMessage(e, "Could not resolve the conflict."));
+      }
     } finally {
+      // The button is usable again in every case: a new conflict, another error, or a success.
       setBusy(false);
     }
   };

@@ -32,6 +32,7 @@ import {
     InMemoryQuizSetRequestPort,
     QUIZ_SET_REQUEST_PORT,
 } from './quiz/quiz-set-request.port.js';
+import { ensureLearningTestJwtSecrets } from './testing/test-env.js';
 
 /**
  * The whole assignment workflow, wired through the NestJS container.
@@ -45,6 +46,11 @@ import {
  * file checks that the two agree.
  */
 describe('LearningModule — the assignment workflow', () => {
+    // The module below imports E01's IdentityModule, which refuses to start without two different
+    // JWT secrets of at least 32 characters each. CI sets those only for the e2e job, so the
+    // unit-test job supplies its own throwaway values before the container is created.
+    ensureLearningTestJwtSecrets();
+
     const PM: AssignmentActor = { accountId: 'PM001', workspaceId: 'ws1', role: 'PM' };
     const TRAINEE: AssignmentActor = {
         accountId: 'BS23001',
@@ -56,9 +62,12 @@ describe('LearningModule — the assignment workflow', () => {
     let assignments: AssignmentService;
     let quiz: QuizService;
     let gateway: InMemoryQuizGateway;
+    // The container that was actually built, if it was. Kept apart from `moduleRef` so the tests
+    // can use it without a null check and the teardown can skip it when the build failed.
+    let built: TestingModule | undefined;
 
     beforeEach(async () => {
-        moduleRef = await Test.createTestingModule({
+        built = await Test.createTestingModule({
             imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, IdentityModule],
             controllers: [AssignmentController, QuizController, ProgressController],
             providers: [
@@ -87,13 +96,17 @@ describe('LearningModule — the assignment workflow', () => {
             .useValue({})
             .compile();
 
+        moduleRef = built;
         assignments = moduleRef.get(AssignmentService);
         quiz = moduleRef.get(QuizService);
         gateway = moduleRef.get<InMemoryQuizGateway>(QUIZ_GATEWAY);
     });
 
     afterEach(async () => {
-        await moduleRef.close();
+        // When the container failed to build, `built` is undefined and the original initialisation
+        // error is the one worth reporting. Closing is skipped rather than allowed to throw over it.
+        await built?.close();
+        built = undefined;
     });
 
     it('resolves every provider by its token', () => {

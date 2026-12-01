@@ -4,13 +4,92 @@ import { Module } from '@nestjs/common';
 //
 // IdentityModule exports JwtAuthGuard and RolesGuard, which protect every route here.
 import { IdentityModule } from '../identity/identity.module.js';
+import { AssignmentController } from './assignment/assignment.controller.js';
+import { AssignmentService } from './assignment/assignment.service.js';
+import { InMemoryAssignmentStore } from './assignment/assignment-store.port.js';
+import {
+    LESSON_CONTENT_PORT,
+    InMemoryLessonContentPort,
+} from './content/lesson-content.port.js';
+import { EVALUATION_PROVIDER, MockEvaluationProvider } from './evaluation/evaluation-provider.port.js';
+import { GENERATION_PROVIDER } from './generation/generation-provider.port.js';
+import { GenerationPromptService } from './generation/generation-prompt.service.js';
+import { GenerationService } from './generation/generation.service.js';
+import { MockGenerationProvider } from './generation/mock-generation.provider.js';
 import { LearningController } from './learning.controller.js';
 import { LearningService } from './learning.service.js';
+import { ProgressController } from './progress/progress.controller.js';
+import { ProgressService } from './progress/progress.service.js';
+import { QUIZ_GATEWAY } from './quiz/quiz-gateway.port.js';
+import { QuizAdminController } from './quiz/quiz-admin.controller.js';
+import { QuizAdminService } from './quiz/quiz-admin.service.js';
+import { QuizController } from './quiz/quiz.controller.js';
+import { InMemoryQuizGateway } from './quiz/in-memory-quiz.gateway.js';
+import { QuizGenerationService } from './quiz/quiz-generation.service.js';
+import { QuizPromptService } from './quiz/quiz-prompt.service.js';
+import { QuizService } from './quiz/quiz.service.js';
+import {
+    QUIZ_SET_REQUEST_PORT,
+    InMemoryQuizSetRequestPort,
+} from './quiz/quiz-set-request.port.js';
 
+/**
+ * The learning module.
+ *
+ * ## The providers that are bound here
+ *
+ * - {@link GENERATION_PROVIDER} — the AI that writes the assignment and the quiz questions. It is
+ *   the mock by default, so the API runs without an API key. When `OPENROUTER_API_KEY` is set, the
+ *   OpenRouter provider takes over.
+ * - {@link EVALUATION_PROVIDER} — the AI that marks an answer against a rubric. It is the mock.
+ * - {@link QUIZ_GATEWAY} — E03's quiz interface for the trainee side. It is the in-memory
+ *   implementation, because E03 exports no service yet.
+ * - {@link QUIZ_SET_REQUEST_PORT} — E03's interface for the PM side: the request to create a
+ *   question set from a generated batch. It is the in-memory implementation, because E03 exports
+ *   no service yet.
+ * - {@link LESSON_CONTENT_PORT} — E04's authorized lesson-content read path. It is the in-memory
+ *   implementation, because E04's `CourseService.getLessonContent` does not exist yet.
+ *
+ * ## The store
+ *
+ * The assignment store is the in-memory implementation. **It is not durable**: the assignments,
+ * the submissions and the evaluations live in the memory of the API process until E11 approves the
+ * models. The port is in `assignment/assignment-store.port.ts`.
+ */
 @Module({
     imports: [IdentityModule],
-    controllers: [LearningController],
-    providers: [LearningService],
-    exports: [LearningService],
+    controllers: [
+        LearningController,
+        AssignmentController,
+        QuizController,
+        QuizAdminController,
+        ProgressController,
+    ],
+    providers: [
+        LearningService,
+        AssignmentService,
+        GenerationService,
+        GenerationPromptService,
+        QuizService,
+        QuizAdminService,
+        QuizGenerationService,
+        QuizPromptService,
+        ProgressService,
+        { provide: 'E05_ASSIGNMENT_STORE', useClass: InMemoryAssignmentStore },
+        { provide: GENERATION_PROVIDER, useClass: MockGenerationProvider },
+        { provide: EVALUATION_PROVIDER, useClass: MockEvaluationProvider },
+        { provide: QUIZ_GATEWAY, useClass: InMemoryQuizGateway },
+        { provide: QUIZ_SET_REQUEST_PORT, useClass: InMemoryQuizSetRequestPort },
+        { provide: LESSON_CONTENT_PORT, useClass: InMemoryLessonContentPort },
+    ],
+    exports: [
+        LearningService,
+        AssignmentService,
+        GenerationService,
+        QuizService,
+        QuizAdminService,
+        QuizGenerationService,
+        ProgressService,
+    ],
 })
 export class LearningModule {}

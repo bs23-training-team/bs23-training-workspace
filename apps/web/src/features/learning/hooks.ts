@@ -5,6 +5,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { errorText, getCourse, getLesson, getRoadmap, getTopic } from "./api";
+import {
+  getAssignmentProgress,
+  getAssignments,
+  getMyAssignment,
+  getMyAssignments,
+  getTopicQuiz,
+  type AssignmentProgress,
+  type PmAssignment,
+  type TopicQuiz,
+  type TraineeAssignment,
+} from "./assignment-api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -56,3 +67,20 @@ export const useTopic = (courseId: string, moduleId: string) => useRead(() => ge
 
 /** One lesson of a course. */
 export const useLesson = (courseId: string, lessonId: string) => useRead(() => getLesson(courseId, lessonId));
+
+// ---------- The assignment and quiz screens ----------
+
+/** Every assignment the learner may answer. */
+export const useMyAssignments = () => useRead(getMyAssignments);
+
+/** One assignment the learner may answer. */
+export const useMyAssignment = (assignmentId: string) => useRead(() => getMyAssignment(assignmentId));
+
+/** The progress of the learner over every assignment. */
+export const useAssignmentProgress = () => useRead<AssignmentProgress>(getAssignmentProgress);
+
+/** Every assignment of the workspace, as the PM reads it. */
+export const usePmAssignments = () => useRead<PmAssignment[]>(getAssignments);
+
+/** The quiz of a topic, with the learner's attempts of it. */
+export const useTopicQuiz = (moduleId: string) => useRead<TopicQuiz>(() => getTopicQuiz(moduleId));

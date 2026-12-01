@@ -2,11 +2,11 @@
 
 import { Fragment, useState } from "react";
 import { History } from "lucide-react";
-import type { DSCell, DSColumn } from "@/lib/mock/types";
+import type { SprintSheetColumn } from "@bs23/contracts";
 import { Button } from "@/components/ui/ui";
 import { cn, formatDate, parseISODate } from "@/lib/utils";
 
-export const DS_DAY_COLS: { col: Exclude<DSColumn, "PLAN">; label: string }[] = [
+export const DS_DAY_COLS: { col: Exclude<SprintSheetColumn, "PLAN">; label: string }[] = [
   { col: "YESTERDAY", label: "What I did Yesterday" },
   { col: "HOURS", label: "Spent Hours" },
   { col: "TODAY", label: "What I will do Today" },
@@ -30,9 +30,11 @@ export interface SheetMember {
   traineeId: string;
 }
 
+/** What the sheet shows about one cell. */
 export interface CellState {
   value: string;
-  cell?: DSCell;
+  /** True when the cell has a stored row, so the history button shows. */
+  stored: boolean;
   dirty: boolean;
   disabled: boolean;
 }
@@ -65,9 +67,9 @@ export function ExcelSheet({
   days: string[];
   weekStart: string;
   today: string;
-  stateOf: (userId: string, date: string, col: DSColumn) => CellState;
-  onEdit: (userId: string, date: string, col: DSColumn, value: string) => void;
-  onHistory: (cell: DSCell) => void;
+  stateOf: (userId: string, date: string, col: SprintSheetColumn) => CellState;
+  onEdit: (userId: string, date: string, col: SprintSheetColumn, value: string) => void;
+  onHistory: (userId: string, date: string, col: SprintSheetColumn) => void;
   weekTabs: { weekStart: string; label: string }[];
   onSelectWeek: (weekStart: string) => void;
   onAddSprint: () => void;
@@ -77,9 +79,9 @@ export function ExcelSheet({
   const [selected, setSelected] = useState<{ address: string; value: string } | null>(null);
   // Column 0 = Name (A), 1 = Sprint Plan Tasks (B), then 4 columns per day.
   const colCount = 2 + days.length * 4;
-  const widthOf = (col: DSColumn) => (col === "HOURS" ? "w-20" : col === "PLAN" ? "w-60" : "w-64");
+  const widthOf = (col: SprintSheetColumn) => (col === "HOURS" ? "w-20" : col === "PLAN" ? "w-60" : "w-64");
 
-  const cellAt = (m: SheetMember, mi: number, date: string, col: DSColumn, colIndex: number) => {
+  const cellAt = (m: SheetMember, mi: number, date: string, col: SprintSheetColumn, colIndex: number) => {
     const st = stateOf(m.userId, date, col);
     const address = `${columnLetters(colIndex)}${mi * 2 + 3}`;
     const label = col === "PLAN" ? "sprint plan" : `${dayBandLabel(date)} ${DS_DAY_COLS.find((c) => c.col === col)?.label}`;
@@ -101,12 +103,12 @@ export function ExcelSheet({
             setSelected({ address, value: e.target.value });
           }}
         />
-        {st.cell && (
+        {st.stored && (
           <button
             className="absolute bottom-0.5 right-0.5 rounded p-0.5 text-slate-400 hover:text-ink"
             aria-label="View cell history"
             title="Original author and edit history"
-            onClick={() => onHistory(st.cell!)}
+            onClick={() => onHistory(m.userId, date, col)}
           >
             <History className="h-3 w-3" />
           </button>

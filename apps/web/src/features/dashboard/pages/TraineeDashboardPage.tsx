@@ -6,7 +6,7 @@ import { Award, BookOpen, CalendarCheck, ClipboardCheck, Info, Play } from "luci
 import { useMe } from "@/features/shell";
 import { traineeOf } from "@/lib/mock/selectors";
 import { traineeDashboard } from "../selectors";
-import { MeetingBanner } from "@/features/sprint";
+import { MeetingBanner, fetchMeeting, useSprintData } from "@/features/sprint";
 import { Badge, EmptyState } from "@/components/ui/ui";
 import { cn, parseISODate, RESOURCE_LABEL, todayISO } from "@/lib/utils";
 
@@ -102,6 +102,9 @@ export default function TraineeDashboard() {
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const rate = a.rate == null ? "No data" : `${a.rate}%`;
   const attPct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
+  // The next DS meeting comes from the sprint API (E06). When the call fails the banner is
+  // simply not shown: the rest of the dashboard does not depend on it.
+  const meeting = useSprintData(() => fetchMeeting(), "Could not load the next meeting.");
 
   return (
     <div>
@@ -114,7 +117,7 @@ export default function TraineeDashboard() {
           {profile && <Badge tone="blue">{RESOURCE_LABEL[profile.resource]}</Badge>}
         </div>
       </div>
-      <MeetingBanner db={db} userId={user.id} />
+      <MeetingBanner meeting={meeting.data?.meeting ?? null} />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Courses & Learning Progress" subtitle="From your learning roadmap" icon={<BookOpen className="h-5 w-5" />} tag={c.total ? `${c.overall}% overall` : undefined}>

@@ -7,7 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AssessmentModule } from './modules/assessment/assessment.module.js';
 import { AttendanceModule } from './modules/attendance/attendance.module.js';
-import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { CourseModule } from './modules/course/course.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { DirectoryModule } from './modules/directory/directory.module.js';
 import { EngagementModule } from './modules/engagement/engagement.module.js';
@@ -29,7 +29,7 @@ import { SprintModule } from './modules/sprint/sprint.module.js';
     // Feature modules (one per owner). Registered once by E11; owners edit only their own module file.
     AssessmentModule,
     AttendanceModule,
-    CatalogModule,
+    CourseModule,
     DashboardModule,
     DirectoryModule,
     EngagementModule,

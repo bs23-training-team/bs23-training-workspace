@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Download, Save } from "lucide-react";
 import type { SprintReportType, SprintSheetColumn, SprintSheetView } from "@bs23/contracts";
 import { useUnsavedWarning } from "@/features/shell";
 import { listMyTeams } from "@/features/directory/api";
+import { ApiError } from "@/lib/api-client";
 import { addSprintWeek as addSprintWeekApi, exportSheetXlsx, fetchReport, fetchSheet, fetchSprintWeeks, saveCell as saveCellApi } from "../api";
 import { sprintErrorMessage, useSprintData } from "../hooks";
 import { DS_DAY_COLS, ExcelSheet, dayBandLabel, weekTabLabel } from "../components/excel-sheet";
@@ -36,13 +37,27 @@ interface DirtyCell {
   version: number;
 }
 
+/**
+ * A cell somebody else changed while the PM was editing it.
+ *
+ * `currentVersion` is the version the API has now. Keeping the PM's version means writing over
+ * that version, so the API must be asked with it — the version the editor saw is stale by
+ * definition when there is a conflict.
+ */
+interface CellConflict {
+  key: Key;
+  mine: string;
+  theirs: string;
+  currentVersion: number;
+}
+
 export default function DailySprintsPage() {
   const toast = useToast();
   const today = todayISO();
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [selectedWeekId, setSelectedWeekId] = useState<string | null>(null);
   const [dirty, setDirty] = useState<Record<Key, DirtyCell>>({});
-  const [conflict, setConflict] = useState<{ key: string; mine: string; theirs: string } | null>(null);
+  const [conflict, setConflict] = useState<CellConflict | null>(null);
   const [historyOf, setHistoryOf] = useState<{ userId: string; date: string; column: SprintSheetColumn } | null>(null);
   const [report, setReport] = useState<ReportKind | null>(null);
   const [reportDay, setReportDay] = useState(today);
@@ -114,15 +129,33 @@ export default function DailySprintsPage() {
     setBusy(true);
     setActionError("");
     const stillDirty: Record<Key, DirtyCell> = {};
+    // A local flag, not the `conflict` state: the state is the value of the last render, so it
+    // is still `null` while this save runs. The flag says what actually happened.
+    let sawConflict = false;
     for (const [k, d] of Object.entries(dirty)) {
       const [userId, date, column] = k.split("|") as [string, string, SprintSheetColumn];
       try {
         await saveCellApi({ weekId, userId, date, column, value: d.value, expectedVersion: d.version });
       } catch (e) {
         // A conflict is not a failure to show: the API refused the write because somebody else
-        // changed the cell. The dialog asks which version wins.
-        if (e instanceof Error && (e as { status?: number }).status === 409) {
-          setConflict({ key: k, mine: d.value, theirs: String((e as { details?: { currentValue?: string } }).details?.currentValue ?? "") });
+        // changed the cell. The dialog asks which version wins. Only `CELL_CONFLICT` is a
+        // conflict; another error of the same status is a real failure.
+        if (e instanceof ApiError && e.code === "CELL_CONFLICT") {
+          sawConflict = true;
+          // The edit stays dirty: the PM has not decided yet, so the value must not be lost.
+          stillDirty[k] = d;
+          setConflict({
+            key: k,
+            mine: d.value,
+            theirs: String(e.details?.currentValue ?? ""),
+            // The version the API has now. It is `null` only in the rare race where the cell
+            // was changed between the check and the write; then the version of the sheet that
+            // is on screen is the best answer, and a wrong one only means another conflict.
+            currentVersion:
+              typeof e.details?.currentVersion === "number"
+                ? e.details.currentVersion
+                : (cellOf(userId, date, column)?.version ?? d.version),
+          });
         } else {
           stillDirty[k] = d;
           setActionError(sprintErrorMessage(e, "Could not save the cell."));
@@ -131,7 +164,9 @@ export default function DailySprintsPage() {
     }
     setDirty(stillDirty);
     setBusy(false);
-    if (Object.keys(stillDirty).length === 0 && !conflict) {
+    // The sheet is only reloaded and only reported as saved when nothing was refused. With a
+    // conflict the sheet on screen is still the one the editor saw, so the edit is kept.
+    if (!sawConflict && Object.keys(stillDirty).length === 0) {
       toast("Sheet saved. Each cell keeps its original author and edit history.");
       await sheet.reload();
     }
@@ -141,18 +176,28 @@ export default function DailySprintsPage() {
     if (!conflict) return;
     const [userId, date, column] = conflict.key.split("|") as [string, string, SprintSheetColumn];
     setBusy(true);
+    setActionError("");
     try {
       if (keepMine) {
-        // Keep the PM's version: write it over the current one, with the version the API has now.
-        const current = cellOf(userId, date, column);
-        await saveCellApi({ weekId, userId, date, column, value: conflict.mine, expectedVersion: current?.version ?? 0 });
+        // Keep the PM's version: write it over the current one, with the version the API has
+        // now. The version the editor saw is stale — that is why there is a conflict.
+        await saveCellApi({
+          weekId,
+          userId,
+          date,
+          column,
+          value: conflict.mine,
+          expectedVersion: conflict.currentVersion,
+        });
       }
+      // The cell is settled: it is no longer an unsaved edit.
       const rest = { ...dirty };
       delete rest[conflict.key];
       setDirty(rest);
       setConflict(null);
       await sheet.reload();
     } catch (e) {
+      // The conflict is not resolved yet: the edit stays dirty and the dialog stays open.
       setActionError(sprintErrorMessage(e, "Could not resolve the conflict."));
     } finally {
       setBusy(false);
@@ -162,6 +207,8 @@ export default function DailySprintsPage() {
   const goto = (id: string) => {
     if (Object.keys(dirty).length && !confirm("You have unsaved edits. Leave this week without saving?")) return;
     setDirty({});
+    // The conflict belongs to the week that is left behind.
+    setConflict(null);
     setSelectedWeekId(id);
   };
 
@@ -249,7 +296,7 @@ export default function DailySprintsPage() {
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Select aria-label="Team" value={teamId} onChange={(e) => { setDirty({}); setSelectedWeekId(null); setSelectedTeamId(e.target.value); }} className="w-48">
+        <Select aria-label="Team" value={teamId} onChange={(e) => { setDirty({}); setConflict(null); setSelectedWeekId(null); setSelectedTeamId(e.target.value); }} className="w-48">
           {(teams.data ?? []).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -353,8 +400,11 @@ export default function DailySprintsPage() {
                 <p className="mt-1 whitespace-pre-wrap text-sm">{conflict.theirs || "(empty)"}</p>
               </div>
             </div>
+            <p className="mt-2 text-xs text-muted">
+              The API holds version {conflict.currentVersion}. Keeping the PM version writes over it.
+            </p>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => void resolve(false)}>
+              <Button variant="secondary" onClick={() => void resolve(false)} disabled={busy}>
                 Keep their version
               </Button>
               <Button onClick={() => void resolve(true)} disabled={busy}>

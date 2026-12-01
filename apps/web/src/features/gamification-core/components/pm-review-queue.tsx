@@ -5,23 +5,14 @@
 // shows its message. A PM reads every user's XP and gets buttons only for their own users (`managedByYou`).
 
 import { useEffect, useState } from "react";
-import type { XpDecision, XpEventView, XpSource } from "@bs23/contracts";
+import type { XpDecision, XpEventView } from "@bs23/contracts";
 import { decideXp } from "../api";
 import { useAwardedXp, type Loaded } from "../hooks";
-import { Answer, otherPm } from "./shared";
+import { Answer, otherPm, SOURCE_LABEL } from "./shared";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { Badge, Button, Card, EmptyState, Field, StatusBadge, Table, Td, Textarea } from "@/components/ui/ui";
 import { formatDate } from "@/lib/utils";
-
-const SOURCE_LABEL: Record<XpSource, string> = {
-  ON_TIME_SPRINT: "On-time sprint",
-  VERIFIED_MODULE: "Verified module",
-  FINAL_ASSESSMENT: "Final assessment",
-  KUDOS: "Kudos",
-  QUEST: "Quest",
-  MANUAL_ADJUSTMENT: "Manual adjustment",
-};
 
 const ACTION: Record<XpDecision, string> = { AWARDED: "Award", HELD: "Hold", REJECTED: "Reject", REVERSED: "Reverse" };
 

@@ -1,7 +1,7 @@
 "use client";
 
 // Real API client for the gamification-core feature (E09). Types come from the contract; the routes are listed in
-// apps/api/src/modules/growth-core/README.md. A screen that is not connected yet still uses ./mock-api.
+// apps/api/src/modules/growth-core/README.md. ./mock-api stays only for other features.
 //
 // - A read throws the shared client's ApiError (see ./hooks for the loading and error states).
 // - A change returns a `Result`, so a screen shows the API's own message. The API checks every rule.

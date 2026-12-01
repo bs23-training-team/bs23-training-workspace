@@ -3,11 +3,21 @@
 // Small pieces the gamification-core screens have in common.
 
 import { useState, type ReactNode } from "react";
+import type { XpSource } from "@bs23/contracts";
 import type { Loaded } from "../hooks";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { Alert, Button, ErrorState, Loading } from "@/components/ui/ui";
 import type { Result } from "@/lib/mock/core";
+
+export const SOURCE_LABEL: Record<XpSource, string> = {
+  ON_TIME_SPRINT: "On-time sprint",
+  VERIFIED_MODULE: "Verified module",
+  FINAL_ASSESSMENT: "Final assessment",
+  KUDOS: "Kudos",
+  QUEST: "Quest",
+  MANUAL_ADJUSTMENT: "Manual adjustment",
+};
 
 /** Loading, the API's error message, then the data. The last data stays on screen when a reload fails. */
 export function Answer<T>({ read, children }: { read: Loaded<T>; children: (data: T) => ReactNode }) {

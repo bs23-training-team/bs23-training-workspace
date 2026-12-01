@@ -7,7 +7,7 @@ import type { UserProfileResponse } from "@bs23/contracts";
 import { assignmentsOf, courseById, courseProgress, BackLink } from "@/features/learning";
 import { useMe } from "@/features/shell";
 import { attemptPercent, evaluationsOf, finaliseAttempt, SkillReport } from "@/features/assessment";
-import { levelFor, streakOf, xpTotal } from "@/features/gamification-core";
+import { UserRecognitionCard } from "@/features/gamification-core";
 import { verifyTaskOwner } from "@/features/sprint";
 import { OfficeAttendanceTable, MeetingAttendanceTable } from "@/features/attendance";
 import { retryEmail } from "../mock-api";
@@ -84,8 +84,6 @@ export default function TraineeProfilePM() {
   const as = assignmentsOf(db, id);
   const attempts = db.attempts.filter((a) => a.traineeUserId === id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   const tasks = db.sprintTasks.filter((x) => x.traineeUserId === id && x.date >= addDays(today, -14)).sort((a, b) => b.date.localeCompare(a.date));
-  const badges = db.badgeAwards.filter((b) => b.traineeUserId === id && !b.revokedAt);
-  const xp = xpTotal(db, id);
   const twoFrom = addDays(today, -13);
   const twoDays = Array.from({ length: 14 }, (_, i) => addDays(twoFrom, i)).filter((d) => !isWeekend(d) && d >= p.onboardDate);
   const twoDone = db.sprintTasks.filter((x) => x.traineeUserId === id && x.done && x.date >= twoFrom && x.date <= today).length;
@@ -368,34 +366,14 @@ export default function TraineeProfilePM() {
       )}
       {part === "feedback" && (
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="lg:col-span-2"><Alert tone="amber">Demo data: the two cards below are not connected to the API yet.</Alert></div>
+          <div className="lg:col-span-2"><Alert tone="amber">Demo data: the two-week task summary below is not connected to the API yet.</Alert></div>
           <Card title="Two-week task summary" description={`Daily sprint, ${formatDate(twoFrom)} – ${formatDate(today)}`}>
             <div className="grid gap-4 sm:grid-cols-2">
               <StatCard label="Completed candidate tasks" value={twoDone} hint={`Across ${twoDays.length} working days`} />
               <StatCard label="Sprint submissions" value={`${twoSubs.length} / ${twoDays.length}`} hint={`${twoSubs.filter((x) => !x.onTime).length} submitted after the cutoff`} />
             </div>
           </Card>
-          <Card title="Recognition">
-            <p className="text-sm text-muted">Engagement only — not a performance rating.</p>
-            <p className="mt-3 text-2xl font-semibold">{xp} XP</p>
-            <p className="text-sm">
-              Level {levelFor(db, xp).level.name} · streak {streakOf(db, id)} days
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {badges.length ? (
-                badges.map((b) => {
-                  const bd = db.badges.find((x) => x.id === b.badgeId)!;
-                  return (
-                    <Badge key={b.badgeId} tone="purple">
-                      {bd.icon} {bd.name}
-                    </Badge>
-                  );
-                })
-              ) : (
-                <span className="text-sm text-muted">No badges yet.</span>
-              )}
-            </div>
-          </Card>
+          <UserRecognitionCard userId={p.userId} />
         </div>
       )}
       {editOpen > 0 && <EditUserDialog key={editOpen} profile={p} onClose={() => setEditOpen(0)} onSaved={(m) => { toast(m); setReloadKey((k) => k + 1); }} />}

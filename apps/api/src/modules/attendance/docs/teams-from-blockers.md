@@ -8,7 +8,7 @@ There is no Teams API. The PM already writes notes about the Daily Sprint (DS) i
 
 Only the `BLOCKERS` column of the DS sheet is read (`DsSheetCell`, written by the PM). The `blocker` field of a sprint task (written by the trainee) is **not** read.
 
-This is a cross-module read: `DsSheetCell` belongs to the sprint module (E06), which exports no read service for it yet. The attendance service reads the table directly with Prisma, read only, with an explicit `select` and `workspaceId` in the query. E06 was told. When E06 exports a read service, switch to it. The sprint owner should know about it. If the sprint module changes that table, this query must change too.
+This is a cross-module read: `DsSheetCell` belongs to the sprint module (E06), which exports no read service for it yet. The attendance service reads the table directly with Prisma, read only, with an explicit `select` and `workspaceId` in the query. See "Note for the E06 owner" at the end of this file. When E06 exports a read service, switch to it. The sprint owner should know about it. If the sprint module changes that table, this query must change too.
 
 ## 2. Route
 
@@ -85,7 +85,7 @@ To add a phrase: add a pattern string to the right kind in `PHRASES`, then add a
 - **No storage.** Records are derived at read time. There is no history: if the PM edits or deletes the note, the record is gone. `MeetingAttendance` is not written (it has no NOT_ATTENDED status).
 - **No Teams details.** The web Teams tab shows richer data (first join, merged intervals, duration, late minutes). We cannot know them, so they are blank.
 - **`FILE_NOT_UPDATED_ON_TIME` is a DS-file event, not a meeting.** It is in the same list so that both are read together. The `meeting` field says "DS file".
-- **The web must show three new statuses.** The web enum and the database enum have only `ATTENDED`, `REPORT_PENDING` and `UNMAPPED`. This route returns `NOT_ATTENDED`, `NOT_ON_TIME` and `FILE_NOT_UPDATED_ON_TIME`. The web table must show a label and a colour for each (for example "Did not attend", "Not on time", "DS file not updated on time") and must not treat an unknown status as "Attended". No web file was changed here.
+- **The web must show three new statuses.** The web enum and the database enum have only `ATTENDED`, `REPORT_PENDING` and `UNMAPPED`. This route returns `NOT_ATTENDED`, `NOT_ON_TIME` and `FILE_NOT_UPDATED_ON_TIME`. The web table (`apps/web/src/features/attendance/components/meeting-records-table.tsx`, used by the PM Teams tab) shows a label and a colour for each ("Did not attend", "Did not join on time", "File not updated on time") and does not treat an unknown status as "Attended".
 - **No notification** and no sync run. It is a plain read.
 
 ## 6. Weekend
@@ -125,11 +125,15 @@ Traps for the future developer:
 
 ## 8. Files
 
-- `meetings/blocker-parser.ts`, `meetings/blocker-parser.spec.ts`: the phrase table and the pure parser (63 tests).
+- `meetings/blocker-parser.ts`, `meetings/blocker-parser.spec.ts`: the phrase table and the pure parser .
 - `meetings/meetings.service.ts`, `meetings/meetings.controller.ts`, `meetings/meetings.dto.ts`: the route.
-- `meetings/meetings.e2e-spec.ts`: 20 tests (shapes, scope, roles, 401, 400, workspace isolation, empty result).
+- `meetings/meetings.e2e-spec.ts`: shapes, scope, roles, 401, 400, workspace isolation, empty result, and that a trainee never gets the PM's own words.
 - `attendance.module.ts` (registers the controller and service) and `sync/fake-prisma.ts` (adds the `dsSheetCell` collection for tests): the only existing files touched.
 
 ## 9. Future option
 
 If the team wants history, store the records with a migration: add `NOT_ATTENDED` and `NOT_ON_TIME` to `MeetingAttendanceStatus` and a note column (or a separate table), and write them from a PM action instead of a text match. That changes `schema.prisma` and needs the team's agreement.
+
+## Note for the E06 owner
+
+The attendance module (E07) reads the sprint module's `DsSheetCell` table, read only: only the column `BLOCKERS`, with an explicit `select` of `userId`, `date`, `column` and `value`, scoped by workspace and by the PM's users (`apps/api/src/modules/attendance/meetings/meetings.service.ts`). It is used by `GET /attendance/meetings`. The sprint module exports no read service for this yet. If you change the names or the meaning of those four fields, or if you export a read service, tell E07: the attendance read would move to it.

@@ -2,7 +2,7 @@
 
 Written for: the developer who connects the real Brain Station 23 ERP API in version 2.
 
-The ERP API was not available in v1. Attendance runs on dummy data. One place is left empty for the real API. You fill only that place (and one web file, see item 10).
+The ERP API was not available in v1. Attendance runs on dummy data. One place is left empty for the real API. You fill only that place. The web needs no change (see item 10).
 
 ## 1. What is finished and what is empty
 
@@ -61,7 +61,7 @@ Names are suggestions. Add them to `.env.example` and to the real environment. N
 
 | Name | Meaning |
 |---|---|
-| `ERP_PROVIDER=http` | Use `HttpErpClient`. Default is `dummy` |
+| `ERP_PROVIDER=http` | Use `HttpErpClient`. Without it the default is `dummy`, except in production where it is `http` (`erp/erp.module.ts`). `ERP_PROVIDER=dummy` in production fails on purpose |
 | `ERP_BASE_URL` | Base URL of the ERP API |
 | (auth value) | Whatever the real API needs. Read it from the environment only |
 
@@ -85,10 +85,17 @@ Dummy rows have `source = ERP`, so they look like real rows.
 
 Best: use a separate development database for dummy data. Then there is nothing to clean.
 
-If you use the same database, delete the dummy data first. Run this on a development database only. Never on production. Check the counts with `SELECT` before you delete.
+If you use the same database, delete the dummy data first. Run this on a development database only. Never on production. Run the `SELECT` counts first. The block ends with `ROLLBACK` on purpose: nothing is deleted until you read the counts and change `ROLLBACK` to `COMMIT`.
 
 ```sql
 BEGIN;
+
+-- 0. Counts first (read them before you change ROLLBACK to COMMIT)
+SELECT count(*) AS dummy_attendance FROM "Attendance"
+WHERE source = 'ERP' AND "userId" IN (
+  SELECT "userId" FROM "IdentityMapping" WHERE kind = 'ERP' AND "externalId" LIKE 'DUMMY-%');
+SELECT count(*) AS dummy_holidays FROM "PublicHoliday" WHERE name LIKE 'Sample holiday:%';
+SELECT count(*) AS dummy_mappings FROM "IdentityMapping" WHERE kind = 'ERP' AND "externalId" LIKE 'DUMMY-%';
 
 -- 1. Dummy attendance rows (ERP source only; PM_ENTERED rows are kept)
 DELETE FROM "Attendance"
@@ -104,7 +111,7 @@ DELETE FROM "PublicHoliday" WHERE name LIKE 'Sample holiday:%';
 -- 3. Dummy identity mappings (do this last)
 DELETE FROM "IdentityMapping" WHERE kind = 'ERP' AND "externalId" LIKE 'DUMMY-%';
 
-COMMIT;
+ROLLBACK; -- change to COMMIT only after you read the counts above
 ```
 
 Also: the `SyncRun` rows from dummy runs stay. The next real `SUCCEEDED` run replaces them in the coverage rule, because only the latest one is read. Set `ATTENDANCE_DUMMY_BOOT=false` so the bootstrap does not run again. After the cleanup, a real mapping (`IdentityMapping`, kind `ERP`, real employee ID) is needed for every user.

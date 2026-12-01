@@ -104,7 +104,7 @@ Legend for "API today": **real** = stored data (dummy rows today), **derived** =
 | Work hours | `days[].workHours` | real or blank | ERP hours **only if the ERP sends it** | The web mock reads `hours` (number) and formats it with `hhmm()`, which turns a missing value into `00:00`. The API field is `workHours` (decimal, e.g. `8.2`) and is `null` when unknown or when the exit is missing. Format `8.2` as `08:12`; show blank or "Unknown" for `null`. The API never calculates hours from entry and exit |
 | Working day status | `days[].kind` + `days[].status` | derived | same rule, real data | `kind` `WORKING` = "Working Day"; `WEEKEND` and `HOLIDAY` = "Holiday". `status` `LEAVE` = "Leave". The web mock names its kinds differently (`off`, `outside`, `present`, `late`, `leave`, `wfh`, `not-synced`, `absent`): map from the API statuses, do not recompute |
 | Remarks: `Late N min` | `days[].lateMinutes` | real value; `0` when the source gave none | ERP late minutes if it sends them | **`null` vs `0`.** The API returns `null` for a day without a record. For a day with a record it returns the stored number. The database column is `Int @default(0)` and cannot hold `null`, so a record whose source gave no late value is stored as `0`: the API cannot tell "on time" from "unknown". Show "Late N min" only for `N > 0`; never write "on time" from a `0`. A real fix needs a nullable column (schema change, E11) |
-| Remarks: `Manual (PM-entered)` | `status = MANUAL` / `source = PM_ENTERED` | real, but no data yet | PM-entered dialog (separate feature, not built here) | `addManualAttendance` has no API |
+| Remarks: `Manual (PM-entered)` | `status = MANUAL` / `source = PM_ENTERED` | real: a PM-entered row (`POST /attendance/manual`) | PM-entered dialog on the PM page | the dialog saves through `POST /attendance/manual`; the route refuses a day that already has a row, a weekend, a holiday and a day outside the training period |
 | Remarks: `Sign-out unknown` | `workStatus = CHECKOUT_UNKNOWN` | derived | same | not Absent, not `0` hours |
 | Remarks: Absent / Not synced / WFH | `status` `ABSENT` / `NOT_SYNCED` / `WFH` | derived | same | see 7.2 and 7.5 |
 | Holiday name | `days[].holidayName` | real (`Sample holiday: ...`) | ERP holiday list (`fetchHolidays`) | the web mock never shows it. Dummy names start with `Sample holiday:` and must be deleted before the first live sync (handover item 6) |
@@ -119,7 +119,7 @@ Legend for "API today": **real** = stored data (dummy rows today), **derived** =
 | Working days | `summary.workingDays` | derived | same | excludes weekend, holiday and out-of-period days |
 | Present | `summary.present` | derived | same | late days are Present. `ENTRY_UNKNOWN`, `MANUAL`, `OFFICE_TRIP`, `WFH` are separate counts, not part of Present |
 | WFH | `summary.wfh` | derived (a number; `0` for office users) | same, if the ONLINE-mode source is kept | **ONLINE users.** `User.attendanceMode = ONLINE` makes a record-less, leave-less working day `WFH` and needs no ERP sync. It is the current mode, not a history: a user who changed mode is judged by the current mode for all past days. An ONLINE user never shows Absent. Confirm with the product owner that this is the real WFH rule |
-| Manual | `summary.manual` | derived (0 today: no PM-entered rows) | PM-entered dialog | none |
+| Manual | `summary.manual` | derived (counts PM-entered rows) | PM-entered dialog (`POST /attendance/manual`) | none |
 | Leave | `summary.leave` | derived | same | only **APPROVED** leave counts. A record on the same day wins over leave (the day stays Present). Today without a record is `IN_PROGRESS` for an office user, unless approved leave covers the day (then Leave) |
 | Absent | `summary.absent` | derived | same | never stored. Needs: working day, inside the training period, past, no record, no approved leave, an ERP mapping for the user, and a covered day (sync window guess in `syncCoverage`, handover item 7). A gap in the real ERP data would show as Absent |
 | Not synced | `summary.notSynced` | derived | same | the web tile exists. The API counts a day as not synced when the user has no ERP mapping or the day is outside the covered window. Keep the tile: it is the honest "we do not know" |
@@ -154,7 +154,7 @@ Legend for "API today": **real** = stored data (dummy rows today), **derived** =
 | Status | `status` | real | same | `OPEN` / `RESOLVED`. The web shows OPEN as "Pending" |
 | Resolved by / at | `resolvedById`, `resolvedByName`, `resolvedAt` | real; `null` while open | same | the web mock stores no resolver |
 | PM note on resolve | none | **blank** | needs a column (schema change) | the web mock has none either |
-| Effect on attendance | none | none | PM-entered dialog (separate feature) | **resolving changes no attendance row.** The ERP stays the source of truth. The web text "The ERP records stay unchanged" is correct |
+| Effect on attendance | none | none | PM-entered dialog (`POST /attendance/manual`, only for a day without a row) | **resolving changes no attendance row.** The ERP stays the source of truth. The web text "The ERP records stay unchanged" is correct |
 | Trainee | `traineeUserId`, `traineeName` | real | same | a PM sees only own trainees; another PM's request gets 404 |
 | Notifications | none | **blank** | needs a notification service | same as leave |
 

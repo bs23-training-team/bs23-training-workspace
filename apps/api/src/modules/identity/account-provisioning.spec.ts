@@ -22,7 +22,7 @@ const actorOf = (pm: Record<string, any>) => ({
 });
 
 const newPm = (overrides: Record<string, unknown> = {}) => ({
-    pmId: 'PM002',
+    pmId: 'BS2102',
     name: 'Second PM',
     email: 'Second.PM@Example.com',
     password: TEMP,
@@ -47,19 +47,19 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
         const result = await h.provisioning.createPm(actor, newPm());
 
         expect(result).toMatchObject({
-            pmId: 'PM002',
+            pmId: 'BS2102',
             workspaceId: workspace.id,
             name: 'Second PM',
             email: 'second.pm@example.com',
             mustChangePassword: true,
         });
         expect(h.db.rows('pm')[1]).toMatchObject({
-            pmId: 'PM002',
+            pmId: 'BS2102',
             workspaceId: workspace.id,
             emailVerified: true,
             mustChangePassword: true,
         });
-        expect(h.db.rows('credential')[2]).toMatchObject({ pmId: 'PM002', userId: null });
+        expect(h.db.rows('credential')[2]).toMatchObject({ pmId: 'BS2102', userId: null });
         // No token of any kind: no verification link and no invitation.
         expect(h.db.rows('authToken')).toHaveLength(0);
     });
@@ -81,7 +81,7 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
 
         const login = await h.service.login({ identifier: 'SECOND.pm@example.com', password: TEMP });
 
-        expect(login.user).toMatchObject({ id: 'PM002', role: 'PM', mustChangePassword: true });
+        expect(login.user).toMatchObject({ id: 'BS2102', role: 'PM', mustChangePassword: true });
     });
 
     it('mails the credentials and says to sign in with the email address; emailSent follows the provider', async () => {
@@ -93,18 +93,18 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
         expect(h.mail.send).toHaveBeenCalledTimes(1);
         const [{ to, text }] = h.mail.send.mock.calls[0];
         expect(to).toBe('second.pm@example.com');
-        expect(text).toContain('Account ID: PM002');
+        expect(text).toContain('Account ID: BS2102');
         expect(text).toContain('Sign in with your email address: second.pm@example.com');
         expect(text).toContain(TEMP);
         expect(text).not.toContain('token=');
 
         h.mail.send.mockRejectedValueOnce(new Error('mail server down'));
         await expect(
-            h.provisioning.createPm(actor, newPm({ pmId: 'PM003', email: 'third@example.com' })),
-        ).resolves.toMatchObject({ pmId: 'PM003', emailSent: false });
+            h.provisioning.createPm(actor, newPm({ pmId: 'BS2103', email: 'third@example.com' })),
+        ).resolves.toMatchObject({ pmId: 'BS2103', emailSent: false });
         h.mail.send.mockResolvedValueOnce({ delivered: true, transport: 'console' });
         await expect(
-            h.provisioning.createPm(actor, newPm({ pmId: 'PM004', email: 'fourth@example.com' })),
+            h.provisioning.createPm(actor, newPm({ pmId: 'BS2104', email: 'fourth@example.com' })),
         ).resolves.toMatchObject({ emailSent: true });
     });
 
@@ -116,7 +116,7 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
         expect(h.db.rows('notification')).toHaveLength(1);
         expect(h.db.rows('notification')[0]).toMatchObject({
             workspaceId: workspace.id,
-            pmId: 'PM002',
+            pmId: 'BS2102',
             userId: null,
             readAt: null,
         });
@@ -125,7 +125,7 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
             workspaceId: workspace.id,
             type: 'auth.account_created',
             status: 'PENDING',
-            payload: { accountRole: 'PM', accountId: 'PM002', actorPmId: 'PM001' },
+            payload: { accountRole: 'PM', accountId: 'BS2102', actorPmId: 'PM001' },
         });
         const stored = JSON.stringify([h.db.rows('notification'), h.db.rows('outboxEvent')]);
         expect(stored).not.toContain(TEMP);
@@ -190,9 +190,10 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
 
     it('rejects a PM ID that already exists', async () => {
         const { h, actor } = await setup();
+        await h.provisioning.createPm(actor, newPm());
 
         await expect(
-            h.provisioning.createPm(actor, newPm({ pmId: 'PM001' })),
+            h.provisioning.createPm(actor, newPm({ email: 'another@example.com' })),
         ).rejects.toThrow('PM ID already exists.');
     });
 
@@ -250,7 +251,7 @@ describe('AccountProvisioningService.createPm (Add PM, PRD FR-DIR-09)', () => {
 
 describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, temporary password)', () => {
     const traineeInput = (overrides: Record<string, unknown> = {}) => ({
-        userId: 'bs23002',
+        userId: 'bs2302',
         name: 'New Trainee',
         email: 'New.Trainee@Example.com',
         temporaryPassword: TEMP,
@@ -279,7 +280,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         const result = await h.provisioning.createTrainee(actor, input({ departureDate }));
 
         expect(result).toMatchObject({
-            userId: 'BS23002',
+            userId: 'BS2302',
             workspaceId: workspace.id,
             pmId: 'PM001',
             email: 'new.trainee@example.com',
@@ -292,7 +293,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             mustChangePassword: true,
         });
         expect(h.db.rows('user')[1]).toMatchObject({
-            userId: 'BS23002',
+            userId: 'BS2302',
             pmId: 'PM001',
             workspaceId: workspace.id,
             position: 'BACKEND',
@@ -304,8 +305,8 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             archivedAt: null,
         });
         expect(h.db.rows('user')[1].departureDate.toISOString().slice(0, 10)).toBe(departureDate);
-        expect(h.db.rows('membership')).toMatchObject([{ teamId: team.id, userId: 'BS23002', workspaceId: workspace.id }]);
-        expect(h.db.rows('credential')[2]).toMatchObject({ userId: 'BS23002', pmId: null });
+        expect(h.db.rows('membership')).toMatchObject([{ teamId: team.id, userId: 'BS2302', workspaceId: workspace.id }]);
+        expect(h.db.rows('credential')[2]).toMatchObject({ userId: 'BS2302', pmId: null });
         expect(h.db.rows('credential')[2].passwordHash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
         expect(JSON.stringify(result)).not.toContain(TEMP);
     });
@@ -319,14 +320,14 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         expect(created.emailSent).toBe(false);
         expect(h.mail.send).toHaveBeenCalledTimes(1);
         expect(h.mail.send.mock.calls[0][0].to).toBe('new.trainee@example.com');
-        expect(h.mail.send.mock.calls[0][0].text).toContain('BS23002');
+        expect(h.mail.send.mock.calls[0][0].text).toContain('BS2302');
         expect(h.mail.send.mock.calls[0][0].text).toContain(TEMP);
         // A user signs in with the ID, so the "use your email address" line is for PMs only.
         expect(h.mail.send.mock.calls[0][0].text).not.toContain('Sign in with your email address');
         expect(h.db.rows('authToken')).toHaveLength(0);
 
-        const login = await h.service.login({ identifier: 'bs23002', password: TEMP });
-        expect(login.user).toMatchObject({ id: 'BS23002', role: 'USER', mustChangePassword: true });
+        const login = await h.service.login({ identifier: 'bs2302', password: TEMP });
+        expect(login.user).toMatchObject({ id: 'BS2302', role: 'USER', mustChangePassword: true });
         await expect(
             h.service.login({ identifier: 'new.trainee@example.com', password: TEMP }),
         ).rejects.toThrow('Invalid credentials.');
@@ -345,18 +346,18 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
 
         await expect(h.provisioning.createTrainee(actor, input())).resolves.toMatchObject({ emailSent: false });
         expect(h.db.rows('user')).toHaveLength(2);
-        await expect(h.service.login({ identifier: 'BS23002', password: TEMP })).resolves.toBeDefined();
+        await expect(h.service.login({ identifier: 'BS2302', password: TEMP })).resolves.toBeDefined();
     });
 
     it('first login requires a password change; afterwards the flag is cleared and the temporary password stops working', async () => {
         const { h, actor, input } = await withTeam();
         await h.provisioning.createTrainee(actor, input());
 
-        const first = await h.service.login({ identifier: 'BS23002', password: TEMP });
-        await h.service.login({ identifier: 'BS23002', password: TEMP });
+        const first = await h.service.login({ identifier: 'BS2302', password: TEMP });
+        await h.service.login({ identifier: 'BS2302', password: TEMP });
         const [current] = h.db.rows('session');
 
-        await h.service.changePassword('USER', 'BS23002', first.user.workspaceId, current.id as string, {
+        await h.service.changePassword('USER', 'BS2302', first.user.workspaceId, current.id as string, {
             currentPassword: TEMP,
             newPassword: NEW_PASSWORD,
             confirmPassword: NEW_PASSWORD,
@@ -366,8 +367,8 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         // The device that changed the password stays signed in, the other one is signed out.
         expect(h.db.rows('session')[0].endedAt).toBeNull();
         expect(h.db.rows('session')[1].endedAt).toBeInstanceOf(Date);
-        await expect(h.service.login({ identifier: 'BS23002', password: TEMP })).rejects.toThrow('Invalid credentials.');
-        const again = await h.service.login({ identifier: 'BS23002', password: NEW_PASSWORD });
+        await expect(h.service.login({ identifier: 'BS2302', password: TEMP })).rejects.toThrow('Invalid credentials.');
+        const again = await h.service.login({ identifier: 'BS2302', password: NEW_PASSWORD });
         expect(again.user.mustChangePassword).toBe(false);
     });
 
@@ -377,13 +378,13 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         await h.provisioning.createTrainee(actor, input());
 
         expect(h.db.rows('notification')).toMatchObject([
-            { workspaceId: workspace.id, userId: 'BS23002', pmId: null, link: '/change-password' },
+            { workspaceId: workspace.id, userId: 'BS2302', pmId: null, link: '/change-password' },
         ]);
         expect(h.db.rows('outboxEvent')).toMatchObject([
             {
                 workspaceId: workspace.id,
                 type: 'auth.account_created',
-                payload: { accountRole: 'USER', accountId: 'BS23002', actorPmId: 'PM001' },
+                payload: { accountRole: 'USER', accountId: 'BS2302', actorPmId: 'PM001' },
             },
         ]);
         const stored = JSON.stringify([h.db.rows('notification'), h.db.rows('outboxEvent')]);
@@ -448,12 +449,12 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
 
             await h.provisioning.createTrainee(actor, input());
             await h.provisioning.createTrainee(actorOf(second), input({
-                userId: 'BS23003', email: 'three@example.com', teamIds: [theirs.id],
+                userId: 'BS2303', email: 'three@example.com', teamIds: [theirs.id],
             }));
 
             const managed = (pmId: string) => h.db.rows('user').filter((row) => row.pmId === pmId).map((row) => row.userId);
-            expect(managed('PM001')).toEqual(['BS23001', 'BS23002']);
-            expect(managed('PM002')).toEqual(['BS23003']);
+            expect(managed('PM001')).toEqual(['BS23001', 'BS2302']);
+            expect(managed('PM002')).toEqual(['BS2303']);
         });
 
         it('a team of another workspace and an archived team are refused', async () => {
@@ -499,7 +500,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             position: 'OTHER', customPosition: '  UX Designer  ',
         }));
         expect(h.db.rows('user')).toContainEqual(expect.objectContaining({
-            userId: 'BS23002', position: 'OTHER', customPosition: 'UX Designer',
+            userId: 'BS2302', position: 'OTHER', customPosition: 'UX Designer',
         }));
     });
 
@@ -535,11 +536,12 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         const other = h.db.addWorkspace({ slug: 'other' });
         h.db.addPm('hash', { pmId: 'PM050', workspaceId: other.id, email: 'taken.pm@example.com' });
 
-        await expect(h.provisioning.createTrainee(actor, input({ userId: 'BS23001' }))).rejects.toThrow('Trainee ID already exists.');
         for (const email of ['bs23001@bs23.test', 'TAKEN.pm@example.com', 'pm001@bs23.test']) {
             await expect(h.provisioning.createTrainee(actor, input({ email }))).rejects.toThrow(ConflictException);
         }
-        expect(h.db.rows('user')).toHaveLength(1);
+        await h.provisioning.createTrainee(actor, input());
+        await expect(h.provisioning.createTrainee(actor, input({ email: 'another@example.com' }))).rejects.toThrow('Trainee ID already exists.');
+        expect(h.db.rows('user')).toHaveLength(2);
     });
 
     it('maps the email trigger and a unique race to 409, and rolls the whole thing back on a later failure', async () => {
@@ -601,7 +603,7 @@ describe('invitations are stopped (the approved schema cannot separate them from
 
         await h.provisioning.createPm(actor, newPm());
         await h.provisioning.createTrainee(actor, {
-            userId: 'BS23002', name: 'T', email: 't@example.com', temporaryPassword: TEMP,
+            userId: 'BS2302', name: 'T', email: 't@example.com', temporaryPassword: TEMP,
             position: 'QA', attendanceMode: 'PHYSICAL', onboardDate: '2026-02-01', departureDate: isoDay(100),
             skillAssessmentMinutes: 30, skillAssessmentMarks: 50, teamIds: [team.id],
         });

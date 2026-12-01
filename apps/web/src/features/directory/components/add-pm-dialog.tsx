@@ -6,7 +6,7 @@ import { CredentialsDialog } from "./credentials-dialog";
 import { Button, Field, Input } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
 
-/** Create another PM account from the dashboard. The new PM signs in with the email or PM ID. */
+/** Create another PM account from the dashboard. The new PM signs in with their work email. */
 export function AddPMDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
   const [f, setF] = useState({ name: "", email: "", pmCode: "", password: "" });
   const [error, setError] = useState("");
@@ -16,6 +16,7 @@ export function AddPMDialog({ open, onClose, onSaved }: { open: boolean; onClose
 
   const save = async () => {
     setError("");
+    if (!/^BS[0-9]{4}$/i.test(f.pmCode.trim())) return setError("PM ID must be BS followed by four digits.");
     setSaving(true);
     const r = await createPM(f);
     setSaving(false);
@@ -55,8 +56,8 @@ export function AddPMDialog({ open, onClose, onSaved }: { open: boolean; onClose
         <Field label="PM name" htmlFor="pmn" required>
           <Input id="pmn" value={f.name} onChange={set("name")} autoComplete="off" />
         </Field>
-        <Field label="PM ID" htmlFor="pmi" required hint="PM and at least 3 digits, for example PM003.">
-          <Input id="pmi" value={f.pmCode} onChange={set("pmCode")} placeholder="PM003" autoComplete="off" />
+        <Field label="PM ID" htmlFor="pmi" required>
+          <Input id="pmi" value={f.pmCode} onChange={set("pmCode")} placeholder="BS2308" autoComplete="off" />
         </Field>
         <Field label="PM email" htmlFor="pme" required>
           <Input id="pme" type="email" value={f.email} onChange={set("email")} autoComplete="off" />

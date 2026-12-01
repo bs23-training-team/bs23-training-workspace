@@ -229,6 +229,9 @@ export class FakePrisma {
         return this.data[table];
     }
 
+    // Advisory locking is exercised by the PostgreSQL suite.
+    $executeRaw(): Promise<number> { return Promise.resolve(0); }
+
     async $transaction<T>(fn: (tx: this) => Promise<T>): Promise<T> {
         const snapshot = structuredClone(this.data);
 

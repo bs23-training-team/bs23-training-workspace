@@ -66,7 +66,7 @@ describe('security events and secrets (SEC-09)', () => {
             const actor = h.db.rows('pm')[0];
             await h.provisioning.createPm(
                 { sub: actor.pmId, role: 'PM', workspaceId: actor.workspaceId },
-                { pmId: 'PM002', name: 'Second', email: 'second@example.com', password: 'Temp0rary!pw1' },
+                { pmId: 'BS2102', name: 'Second', email: 'second@example.com', password: 'Temp0rary!pw1' },
             );
             secrets.push('Temp0rary!pw1');
             secrets.push(...h.db.rows('credential').map((row) => row.passwordHash as string));
@@ -75,17 +75,17 @@ describe('security events and secrets (SEC-09)', () => {
             const team = h.db.addTeam({ workspaceId: actor.workspaceId, pmId: actor.pmId });
             const traineeActor = { sub: actor.pmId, role: 'PM' as const, workspaceId: actor.workspaceId };
             await h.provisioning.createTrainee(traineeActor, {
-                userId: 'BS23010', name: 'Temp Trainee', email: 'temp.trainee@example.com',
+                userId: 'BS2310', name: 'Temp Trainee', email: 'temp.trainee@example.com',
                 temporaryPassword: 'Tr@inee-temp-pw1',
                 position: 'QA', attendanceMode: 'ONLINE', onboardDate: '2026-02-01',
                 departureDate: new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10),
                 skillAssessmentMinutes: 30, skillAssessmentMarks: 50, teamIds: [team.id],
             });
             secrets.push('Tr@inee-temp-pw1');
-            const traineeLogin = await h.service.login({ identifier: 'BS23010', password: 'Tr@inee-temp-pw1' });
+            const traineeLogin = await h.service.login({ identifier: 'BS2310', password: 'Tr@inee-temp-pw1' });
             secrets.push(traineeLogin.accessToken, traineeLogin.refreshToken);
             await h.service.changePassword(
-                'USER', 'BS23010', actor.workspaceId, h.db.rows('session').at(-1)!.id as string,
+                'USER', 'BS2310', actor.workspaceId, h.db.rows('session').at(-1)!.id as string,
                 { currentPassword: 'Tr@inee-temp-pw1', newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD },
             );
         });

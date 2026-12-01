@@ -23,9 +23,8 @@ import { hashPassword } from './password.js';
 import {
     ATTENDANCE_MODES,
     EMAIL_FORMAT,
-    PM_ID_FORMAT,
+    NEW_ACCOUNT_ID_FORMAT,
     POSITIONS,
-    USER_ID_FORMAT,
     USER_RESOURCE_VALUES,
     emailInUse,
     isEmailTriggerError,
@@ -212,8 +211,8 @@ export class AccountProvisioningService {
         const name = this.requiredText(input.name, 'Name');
         const email = this.requiredEmail(input.email);
 
-        if (!PM_ID_FORMAT.test(pmId)) {
-            throw new BadRequestException('PM ID must look like PM001.');
+        if (!NEW_ACCOUNT_ID_FORMAT.test(pmId)) {
+            throw new BadRequestException('PM ID must be BS followed by four digits.');
         }
 
         const weak = passwordProblem(input.password);
@@ -235,6 +234,10 @@ export class AccountProvisioningService {
 
         try {
             await this.prisma.$transaction(async (tx) => {
+                await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'account-id:' + pmId}))`;
+                if (await tx.user.findUnique({ where: { userId: pmId }, select: { userId: true } })) {
+                    throw new ConflictException('PM ID already exists.');
+                }
                 await tx.pm.create({
                     data: {
                         pmId,
@@ -313,10 +316,8 @@ export class AccountProvisioningService {
         const name = this.requiredText(input.name, 'Name');
         const email = this.requiredEmail(input.email);
 
-        if (!USER_ID_FORMAT.test(userId) || PM_ID_FORMAT.test(userId)) {
-            throw new BadRequestException(
-                'Trainee ID must be 3-32 letters, digits, "-" or "_" (for example BS23001) and must not look like a PM ID.',
-            );
+        if (!NEW_ACCOUNT_ID_FORMAT.test(userId)) {
+            throw new BadRequestException('User ID must be BS followed by four digits.');
         }
 
         const weak = passwordProblem(input.temporaryPassword);
@@ -397,6 +398,10 @@ export class AccountProvisioningService {
 
         try {
             await this.prisma.$transaction(async (tx) => {
+                await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'account-id:' + userId}))`;
+                if (await tx.pm.findUnique({ where: { pmId: userId }, select: { pmId: true } })) {
+                    throw new ConflictException('Trainee ID already exists.');
+                }
                 await tx.user.create({
                     data: {
                         userId,

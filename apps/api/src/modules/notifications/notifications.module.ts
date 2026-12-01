@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsService } from './notifications.service.js';
 
 // Owner: E01. Already registered in src/app.module.ts: do not edit app.module.ts.
 // Add this module's controllers, providers (services) and exports here.
@@ -6,7 +7,7 @@ import { Module } from '@nestjs/common';
 @Module({
   imports: [],
   controllers: [],
-  providers: [],
-  exports: [],
+  providers: [NotificationsService],
+  exports: [NotificationsService],
 })
 export class NotificationsModule {}

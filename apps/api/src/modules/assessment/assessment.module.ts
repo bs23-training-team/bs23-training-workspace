@@ -1,12 +1,17 @@
 import { Module } from '@nestjs/common';
+import { IdentityModule } from '../identity/identity.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { AssessmentController } from './assessment.controller.js';
+import { AssessmentService } from './assessment.service.js';
+import { IntakeQuestionsService } from './intake-questions.service.js';
 
 // Owner: E03. Already registered in src/app.module.ts: do not edit app.module.ts.
-// Add this module's controllers, providers (services) and exports here.
-// Reference shape: src/health/ (docs/architecture.md §3).
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
-  exports: [],
+  imports: [IdentityModule, NotificationsModule],
+  controllers: [AssessmentController],
+  providers: [
+    AssessmentService,
+    IntakeQuestionsService,
+  ],
 })
 export class AssessmentModule {}

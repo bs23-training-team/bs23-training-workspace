@@ -3,6 +3,7 @@ import type { XpStatus } from '../../generated/prisma/enums.js';
 import { CurrentActor, GamificationHttp, Roles } from './http/actor.guard.js';
 import { pmIdOf, userIdOf, type Actor } from './http/actor.js';
 import { bodyOf, num, oneOf, query, str } from './http/parse.js';
+import { parseLimit } from './paging.js';
 import { GrowthTriggersService } from './triggers/growth-triggers.service.js';
 import { PmGrowthSummaryService } from './xp/pm-growth-summary.service.js';
 import { XpAdjustmentService } from './xp/xp-adjustment.service.js';
@@ -68,6 +69,7 @@ export class XpController {
     @Query('status') status?: unknown,
     @Query('userId') userId?: unknown,
     @Query('cursor') cursor?: unknown,
+    @Query('limit') limit?: unknown,
   ) {
     const rawStatus = query(status);
     const statuses = rawStatus ? rawStatus.split(',').map((s) => oneOf(s.trim(), STATUSES, 'status') as XpStatus) : [];
@@ -77,6 +79,7 @@ export class XpController {
       ...(statuses.length ? { statuses } : {}),
       ...(query(userId) ? { userId: query(userId) as string } : {}),
       cursor: query(cursor) ?? null,
+      limit: parseLimit(query(limit)),
     });
   }
 
@@ -100,8 +103,9 @@ export class XpController {
   /** A user's own XP events. */
   @Get('me/xp-events')
   @Roles('USER')
-  ownEvents(@CurrentActor() actor: Actor, @Query('cursor') cursor?: unknown) {
-    return this.xp.ownEvents(actor.workspaceId, userIdOf(actor), { cursor: query(cursor) ?? null });
+  ownEvents(@CurrentActor() actor: Actor, @Query('cursor') cursor?: unknown, @Query('limit') limit?: unknown) {
+    const page = { cursor: query(cursor) ?? null, limit: parseLimit(query(limit)) };
+    return this.xp.ownEvents(actor.workspaceId, userIdOf(actor), page);
   }
 }
 

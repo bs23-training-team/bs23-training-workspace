@@ -209,5 +209,39 @@ describe('BadgesQueryService (database)', () => {
       expect(second.nextCursor).toBeNull();
       expect((await reader.forPm(workspaceId, 'PM001', { limit: 2 })).nextCursor).toBe('2');
     });
+
+    it('gives 20 badges when no limit is sent (FR-GRW-53)', async () => {
+      for (let i = 0; i < 21; i += 1) await special();
+      const page = await reader.forUser(workspaceId, U1);
+      expect([page.badges.length, page.nextCursor]).toEqual([20, '20']);
+      expect((await reader.forPm(workspaceId, 'PM001')).badges).toHaveLength(20);
+    });
+
+    it('gives the first 20 holders of a badge in the catalogue, and the rest from the holders page', async () => {
+      const s = await special();
+      const ids = Array.from({ length: 21 }, (_, i) => `TQH${String(i).padStart(2, '0')}${tag}`);
+      for (const [i, id] of ids.entries()) {
+        await user(id, 'PM001');
+        await prisma.badgeAward.create({
+          data: { workspaceId, badgeId: s.badgeId, userId: id, source: 'MANUAL', evidence: `Proof ${i}`, awardedById: 'PM001', awardedAt: new Date(Date.UTC(2026, 10, 1, 0, i)) },
+        });
+      }
+      const first = await pmBadge(s.badgeId);
+      expect(first?.awards.map((a) => a.userId)).toEqual(ids.slice(0, 20));
+      expect(first?.awardsNextCursor).toBe('20');
+      const rest = await reader.holders(workspaceId, 'PM001', s.badgeId, { cursor: first?.awardsNextCursor });
+      expect(rest.awards.map((a) => [a.userId, a.evidence])).toEqual([[ids[20], 'Proof 20']]);
+      expect(rest.nextCursor).toBeNull();
+      // the same page for a PM who does not manage the user: no evidence
+      const other = await reader.holders(workspaceId, 'PM002', s.badgeId, { cursor: '20' });
+      expect(other.awards.map((a) => [a.managedByYou, a.evidence])).toEqual([[false, null]]);
+    });
+
+    it('says there are no more holders when they fit the first page, and refuses an unknown badge', async () => {
+      const s = await special();
+      await award(s.badgeId, U1);
+      expect((await pmBadge(s.badgeId))?.awardsNextCursor).toBeNull();
+      await expect(reader.holders(workspaceId, 'PM001', randomUUID())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
   });
 });

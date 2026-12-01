@@ -241,6 +241,37 @@ describe('read routes: badge catalogue and PM growth summary (database)', () => 
     });
   });
 
+  describe('paging (FR-GRW-53)', () => {
+    type Page = { events: unknown[]; nextCursor: string | null };
+
+    it('gives 20 XP events when no limit is sent, the asked number with one, and refuses a wrong limit', async () => {
+      for (let i = 0; i < 21; i += 1) await xp(A, 1, 'PENDING');
+      for (const [user, url] of [[pm(), '/pm/xp-events'], [trainee(A), '/me/xp-events']] as const) {
+        const first = (await as(user).get(url)).body as Page;
+        expect([first.events.length, first.nextCursor]).toEqual([20, '20']);
+        expect(((await as(user).get(`${url}?limit=3`)).body as Page).events).toHaveLength(3);
+        expect(((await as(user).get(`${url}?limit=500`)).body as Page).events).toHaveLength(21);
+        const bad = await as(user).get(`${url}?limit=0`);
+        expect([bad.status, errorCode(bad)]).toEqual([400, 'VALIDATION']);
+      }
+    });
+
+    it('pages the holders of a badge for a PM only', async () => {
+      const created = await as(pm()).post('/pm/badges').send({ name: 'Holder pages', icon: '🏅', criteria: 'x' });
+      const { badgeId } = created.body as { badgeId: string };
+      await as(pm()).post(`/pm/badges/${badgeId}/awards`).send({ userId: A, evidence: 'one' });
+      await as(pm()).post(`/pm/badges/${badgeId}/awards`).send({ userId: B, evidence: 'two' });
+
+      const first = await as(pm()).get(`/pm/badges/${badgeId}/awards?limit=1`);
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({ awards: [{ userId: A, evidence: 'one' }], nextCursor: '1' });
+      const second = await as(pm()).get(`/pm/badges/${badgeId}/awards?limit=1&cursor=1`);
+      expect(second.body).toMatchObject({ awards: [{ userId: B, evidence: 'two' }], nextCursor: null });
+      expect((await as(trainee(A)).get(`/pm/badges/${badgeId}/awards`)).status).toBe(403);
+      expect((await as(pm()).get(`/pm/badges/${randomUUID()}/awards`)).status).toBe(404);
+    });
+  });
+
   describe('GET /pm/growth-summary', () => {
     it('lists every active user by name with awarded XP, pending XP, level and the stored streak', async () => {
       await prisma.level.createMany({

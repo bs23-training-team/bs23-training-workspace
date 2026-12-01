@@ -39,14 +39,15 @@ growth-core/
 | Route | Who |
 | --- | --- |
 | `POST /pm/xp-events/:id/decision`, `POST /pm/xp-adjustments` | PM |
-| `GET /pm/xp-events?status=&userId=&cursor=` (review queue over every active user; `status` is one status or several joined by commas, e.g. `PENDING,HELD`; each event carries the user's name and `managedByYou`) | PM |
+| `GET /pm/xp-events?status=&userId=&cursor=&limit=` (review queue over every active user; `status` is one status or several joined by commas, e.g. `PENDING,HELD`; each event carries the user's name and `managedByYou`) | PM |
 | `GET /pm/xp-rules`, `PUT /pm/xp-rules` | PM |
 | `GET /levels` (any), `PUT /pm/levels` | any / PM |
 | `POST /pm/streak-freezes`, `GET /pm/streak-freezes?userId=` (any active user; each freeze says `managedByYou`) | PM |
 | `POST /pm/badges` (`kind` optional: a rule means Behavioral, no rule means Special), `POST /pm/badges/:id/retire`, `POST /pm/badges/:id/awards`, `POST /pm/badge-awards/:id/revoke` | PM |
-| `GET /badges?cursor=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM. Evidence: a user gets it for their own awards; a PM for their own users' awards, `null` for the others) | any |
+| `GET /badges?cursor=&limit=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM. Evidence: a user gets it for their own awards; a PM for their own users' awards, `null` for the others. A PM's badge carries the first 20 holders and `awardsNextCursor`) | any |
+| `GET /pm/badges/:id/awards?cursor=&limit=` (the next holders of one badge) | PM |
 | `GET /pm/growth-summary?cursor=` (one line per user: XP, level, streak, `managedByYou`; the users come from `visibility/pm-visible-users.ts`, the directory's rule) | PM |
-| `GET /me/growth` (level, `nextLevel` and `xpToNext`), `GET /me/xp-events` (no `flag`: "Suspicious exchange" is a PM's information), `GET /me/streak-freezes` | user |
+| `GET /me/growth` (level, `nextLevel` and `xpToNext`), `GET /me/xp-events?cursor=&limit=` (no `flag`: "Suspicious exchange" is a PM's information), `GET /me/streak-freezes` | user |
 
 ## Ports and stand-ins
 
@@ -61,6 +62,11 @@ Where another module cannot be used yet, a port has a stand-in. Swap the provide
 | Kudos senders (`KUDOS`, IF-04) | E10 engagement | real: engagement's reader |
 | Who is signed in (`req.user`, set by E01's `JwtAuthGuard`: `{ sub, sid, workspaceId, role }`, role `PM` or `USER`) | E01 | real: every route runs `JwtAuthGuard` then our `ActorGuard`; no valid token is 401; identity is never read from headers, query or body |
 
+## Paging
+
+XP events, the review queue, the badge catalogue and a badge's holders are paged with `cursor`: 20 rows when no
+`limit` is sent, never more than 100.
+
 ## Rules for this module
 
 - Business rules live here, not in `apps/web`. Services check the rules; controllers only read the request.
@@ -74,7 +80,7 @@ Where another module cannot be used yet, a port has a stand-in. Swap the provide
 
 ```bash
 pnpm test                        # unit tests (no database, fakes only): run by CI
-pnpm --filter api test:e2e       # real local Postgres (pnpm infra:up, db:deploy, db:seed first); not run by CI yet
+pnpm --filter api test:e2e       # real local Postgres (pnpm infra:up, db:deploy, db:seed first); CI runs them too
 ```
 
 Database tests use their own temporary workspace and users and delete them afterwards. The tests

@@ -164,6 +164,7 @@ model User {
   resource               UserResource // TRAINEE / CENTRAL_RND / INDUSTRIAL_ATTACHMENT / SBU
   pmId                   String // the PM who manages this user
   position               Position
+  customPosition         String?        @db.VarChar(100)
   attendanceMode         AttendanceMode
   onboardDate            DateTime       @db.Date
   departureDate          DateTime?      @db.Date // empty only for a reactivated user; DB: must be after onboardDate
@@ -402,6 +403,7 @@ enum Position {
   BACKEND
   FULLSTACK
   QA
+  OTHER
 }
 
 enum AttendanceMode {

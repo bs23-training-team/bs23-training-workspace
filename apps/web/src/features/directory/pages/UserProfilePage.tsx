@@ -112,7 +112,7 @@ export default function TraineeProfilePM() {
               {!p.managedByYou && <Badge tone="gray">Managed by another PM</Badge>}
             </h1>
             <p className="text-sm text-muted">
-              {p.userId} · {POSITION_LABEL[p.position]} · {RESOURCE_LABEL[p.resource]} · {archivedDay ? `Archived ${formatDate(archivedDay)}` : tenureLabel(p.onboardDate)}
+              {p.userId} · {p.customPosition ?? POSITION_LABEL[p.position]} · {RESOURCE_LABEL[p.resource]} · {archivedDay ? `Archived ${formatDate(archivedDay)}` : tenureLabel(p.onboardDate)}
             </p>
           </div>
         </div>
@@ -144,7 +144,7 @@ export default function TraineeProfilePM() {
               ["Full name", p.name],
               ["User ID", p.userId],
               ["Email", p.email],
-              ["Position", POSITION_LABEL[p.position]],
+              ["Position", p.customPosition ?? POSITION_LABEL[p.position]],
               ["Resources", RESOURCE_LABEL[p.resource]],
               ["Attendance mode", MODE_LABEL[p.attendanceMode]],
               ["Onboarding date", archivedDay ? formatDate(p.onboardDate) : `${formatDate(p.onboardDate)} (${tenureLabel(p.onboardDate)})`],

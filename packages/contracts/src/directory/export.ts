@@ -9,6 +9,7 @@ export interface UserExportRow {
   name: string;
   email: string;
   position: Position;
+  customPosition?: string;
   resource: UserResource;
   skills: string[];
   /** Names of the teams the user is in now. */

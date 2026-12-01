@@ -26,11 +26,15 @@ export class UserEditService {
 
     const current = await this.prisma.user.findFirst({
       where: { userId, workspaceId },
-      select: { pmId: true, archivedAt: true, departureDate: true },
+      select: { pmId: true, archivedAt: true, departureDate: true, position: true, customPosition: true },
     });
     if (!current) throw new NotFoundException('User not found.');
     // Every PM sees every user, but only the managing PM changes one (decision in the PR #31 review).
     if (current.pmId !== actor.pmId) throw forbiddenScope('user');
+
+    if (input.position === 'OTHER' && (current.position !== 'OTHER' || !current.customPosition)) {
+      throw new BadRequestException('Custom positions can only be set when creating a user.');
+    }
 
     const name = input.name.trim();
     const email = input.email.trim();
@@ -90,7 +94,7 @@ export class UserEditService {
         data: {
           name,
           email,
-          position: input.position,
+          ...(input.position !== 'OTHER' && { position: input.position, customPosition: null }),
           resource: input.resource,
           attendanceMode: input.attendanceMode,
           onboardDate: toDate(onboard),

@@ -245,6 +245,29 @@ describe('UserEditService.updateUser', () => {
   });
 
   describe('saving', () => {
+    it('rejects selecting Other for a standard position', async () => {
+      await expect(run({ position: 'OTHER' })).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('preserves the custom title when editing other fields', async () => {
+      prisma.user.findFirst.mockResolvedValueOnce({
+        pmId: PM.pmId, archivedAt: null, departureDate: null, position: 'OTHER', customPosition: 'DevOps',
+      });
+      await run({ position: 'OTHER' });
+      const { data } = prisma.user.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty('position');
+      expect(data).not.toHaveProperty('customPosition');
+    });
+
+    it('clears the custom title when changing to a standard position', async () => {
+      prisma.user.findFirst.mockResolvedValueOnce({
+        pmId: PM.pmId, archivedAt: null, departureDate: null, position: 'OTHER', customPosition: 'DevOps',
+      });
+      await run({ position: 'BACKEND' });
+      expect(prisma.user.update.mock.calls[0][0].data).toMatchObject({ position: 'BACKEND', customPosition: null });
+    });
+
     it('saves trimmed values, never touches the User ID, and returns the new profile', async () => {
       const result = await run({ skillAssessmentMinutes: 30 });
       const { where, data } = prisma.user.update.mock.calls[0][0];

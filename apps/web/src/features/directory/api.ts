@@ -43,7 +43,7 @@ export function createPM(input: { name: string; email: string; pmCode: string; p
 }
 
 /** Add user (FR-DIR-03). `input.teamIds` must be team IDs of the API (see `listMyTeams`). */
-export function createTrainee(input: TraineeInput): Promise<Result<AccountCredentials>> {
+export function createTrainee(input: TraineeInput & { customPosition?: string }): Promise<Result<AccountCredentials>> {
   return run(async () => {
     const tempPassword = input.tempPassword ?? "";
     const r = await request<CreatedAccount & { userId: string }>("/auth/accounts/trainees", {
@@ -54,6 +54,7 @@ export function createTrainee(input: TraineeInput): Promise<Result<AccountCreden
         email: input.email.trim(),
         temporaryPassword: tempPassword,
         position: input.position,
+        ...(input.position === "OTHER" ? { customPosition: input.customPosition } : {}),
         attendanceMode: input.attendanceMode,
         resource: input.resource,
         onboardDate: input.onboardDate,

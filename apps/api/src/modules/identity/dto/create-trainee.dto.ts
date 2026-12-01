@@ -49,8 +49,14 @@ export class CreateTraineeDto {
     @MaxLength(128)
     temporaryPassword: string;
 
-    @IsIn(['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA'])
+    @IsIn(['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA', 'OTHER'])
     position: string;
+
+    @IsOptional()
+    @Transform(trim)
+    @IsString()
+    @MaxLength(100)
+    customPosition?: string;
 
     @IsIn(['PHYSICAL', 'ONLINE'])
     attendanceMode: string;

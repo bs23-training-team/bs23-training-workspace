@@ -42,6 +42,9 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       ? { traineeId: t.traineeId, name: u.name, email: u.email, tempPassword: "", position: t.position, attendanceMode: t.attendanceMode, resource: t.resource, onboardDate: t.onboardDate, periodEnd: t.periodEnd, skillAssessmentMinutes: t.skillAssessmentMinutes ?? 20, skillAssessmentMarks: t.skillAssessmentMarks ?? 20, teamIds: t.teamIds }
       : { traineeId: "", name: "", email: "", tempPassword: "", position: "FRONTEND", attendanceMode: "PHYSICAL", resource: "TRAINEE", onboardDate: todayISO(), periodEnd: addMonths(todayISO(), 3), skillAssessmentMinutes: 20, skillAssessmentMarks: 20, teamIds: [] },
   );
+  const [customPosition, setCustomPosition] = useState("");
+  const [positionDraft, setPositionDraft] = useState("");
+  const [positionOpen, setPositionOpen] = useState(false);
   const [error, setError] = useState("");
   const [creds, setCreds] = useState<AccountCredentials | null>(null);
   const teams = db.teams.filter((x) => x.pmId === pmId);
@@ -63,7 +66,11 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       if (result.ok) setApiTeams(result.data!);
       else setTeamError(result.error);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      setTeamError("");
+      setApiTeams(null);
+    };
   }, [open, editUserId]);
   const availableTeams = editUserId ? teams : apiTeams;
   const departureNote = t?.archivedAt
@@ -82,8 +89,9 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     }
     const problem = newUserProblem(f);
     if (problem) return showError(problem);
+    if (f.position === "OTHER" && !customPosition) return showError("Enter a position name.");
     setSaving(true);
-    const r = await createTrainee(f);
+    const r = await createTrainee({ ...f, customPosition });
     setSaving(false);
     if (!r.ok) return showError(r.error);
     setCreds(r.data!);
@@ -94,7 +102,37 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     onClose();
   };
 
+  function openPositionDialog() {
+    setPositionDraft(customPosition);
+    setPositionOpen(true);
+  }
+
   if (creds) return <CredentialsDialog creds={creds} onClose={finish} />;
+
+  if (open && positionOpen) {
+    const title = positionDraft.trim();
+    const close = () => setPositionOpen(false);
+    return (
+      <Dialog key="custom-position" open title={customPosition ? "Edit position" : "Add position"} onClose={close}
+        footer={<>
+          <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
+          <Button type="submit" form="custom-position-form" disabled={!title}>Save position</Button>
+        </>}>
+        <form id="custom-position-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!title) return;
+          setCustomPosition(title);
+          setF((current) => ({ ...current, position: "OTHER" }));
+          close();
+        }}>
+          <Field label="Position" htmlFor="custom-position" required>
+            <Input id="custom-position" required maxLength={100} value={positionDraft}
+              onChange={(event) => setPositionDraft(event.target.value)} />
+          </Field>
+        </form>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -136,13 +174,21 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
 
         <Section title="Role and team">
           <Field label="Position" htmlFor="tpos" required>
-            <Select id="tpos" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value as Position })}>
-              {Object.entries(POSITION_LABEL).map(([k, v]) => (
+            <Select id="tpos" value={!editUserId && f.position === "OTHER" && customPosition ? "CUSTOM_POSITION" : f.position} onChange={(event) => {
+              const position = event.target.value;
+              if (position === "OTHER" && !editUserId) openPositionDialog();
+              else setF((current) => ({ ...current, position: position === "CUSTOM_POSITION" ? "OTHER" : position as Position }));
+            }}>
+              {!editUserId && customPosition && <option value="CUSTOM_POSITION">{customPosition}</option>}
+              {Object.entries(POSITION_LABEL).filter(([key]) => !editUserId || key !== "OTHER" || f.position === "OTHER").map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </Select>
+            {!editUserId && f.position === "OTHER" && (
+              <Button type="button" variant="ghost" size="sm" onClick={openPositionDialog}>Edit position</Button>
+            )}
           </Field>
           <Field label="Resources" htmlFor="tres" required>
             <Select id="tres" value={f.resource} onChange={(e) => setF({ ...f, resource: e.target.value as Resource })}>

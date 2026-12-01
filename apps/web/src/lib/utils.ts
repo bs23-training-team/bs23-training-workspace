@@ -100,6 +100,7 @@ export const POSITION_LABEL: Record<Position, string> = {
   BACKEND: "Backend Developer",
   FULLSTACK: "Full-Stack Developer",
   QA: "Quality Assurance",
+  OTHER: "Other",
 };
 
 export const RESOURCE_LABEL: Record<Resource, string> = {

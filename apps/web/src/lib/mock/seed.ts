@@ -161,6 +161,7 @@ function user(id: string, name: string, email: string, role: User["role"], extra
 
 /** Demo history: monthly average skill score per sector from January up to the current month. */
 const SECTOR_HISTORY: Record<Sector, number[]> = {
+  other: [],
   frontend: [52.0, 54.1, 56.0, 58.2, 61.0, 63.4, 65.1, 68.0, 70.2, 72.4, 74.9, 76.0],
   backend: [48.0, 49.5, 51.8, 53.0, 55.9, 57.2, 59.8, 62.0, 63.1, 65.5, 66.8, 68.0],
   fullstack: [45.0, 46.2, 49.0, 51.4, 53.1, 56.8, 59.0, 62.2, 64.0, 67.5, 70.1, 71.5],

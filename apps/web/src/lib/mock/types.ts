@@ -2,9 +2,9 @@
 // NestJS/Prisma backend can map 1:1. All dates are ISO strings (YYYY-MM-DD or full ISO).
 
 export type Role = "PM" | "TRAINEE";
-export type Position = "FRONTEND" | "BACKEND" | "FULLSTACK" | "QA";
+export type Position = "FRONTEND" | "BACKEND" | "FULLSTACK" | "QA" | "OTHER";
 /** Dashboard sector derived from a trainee's Position (Frontend, Backend, Full-Stack, SQA). */
-export type Sector = "frontend" | "backend" | "fullstack" | "sqa";
+export type Sector = "frontend" | "backend" | "fullstack" | "sqa" | "other";
 export type AttendanceMode = "PHYSICAL" | "ONLINE";
 export type Resource = "TRAINEE" | "CENTRAL_RND" | "INDUSTRIAL_ATTACHMENT" | "SBU";
 export type SourceStatus = "connected" | "sample" | "unavailable" | "PM-entered";

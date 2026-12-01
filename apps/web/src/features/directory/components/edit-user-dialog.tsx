@@ -123,9 +123,9 @@ export function EditUserDialog({ profile, onClose, onSaved }: { profile: UserPro
         <Section title="Role and team">
           <Field label="Position" htmlFor="epos" required>
             <Select id="epos" value={position} onChange={(e) => setPosition(e.target.value as Position)}>
-              {Object.entries(POSITION_LABEL).map(([k, v]) => (
+              {Object.entries(POSITION_LABEL).filter(([key]) => key !== "OTHER" || profile.position === "OTHER").map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v}
+                  {k === "OTHER" ? profile.customPosition ?? v : v}
                 </option>
               ))}
             </Select>

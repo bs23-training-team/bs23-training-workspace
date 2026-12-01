@@ -490,6 +490,19 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         expect(created.resource).toBe('TRAINEE');
     });
 
+    it('stores a custom position title and rejects a blank one', async () => {
+        const { h, actor, input } = await withTeam();
+        await expect(h.provisioning.createTrainee(actor, input({
+            position: 'OTHER', customPosition: ' ',
+        }))).rejects.toThrow('Enter a position name');
+        await h.provisioning.createTrainee(actor, input({
+            position: 'OTHER', customPosition: '  UX Designer  ',
+        }));
+        expect(h.db.rows('user')).toContainEqual(expect.objectContaining({
+            userId: 'BS23002', position: 'OTHER', customPosition: 'UX Designer',
+        }));
+    });
+
     it('validates every field', async () => {
         const { h, actor, input } = await withTeam();
         const bad = (overrides: Record<string, unknown>) =>

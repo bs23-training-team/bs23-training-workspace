@@ -29,7 +29,7 @@ import { alertStaleOwnerApprovals } from "@/features/sprint";
 import { archiveExpiredTrainees, PmSearch } from "@/features/directory";
 import { currentUser } from "@/lib/mock/selectors";
 import { homeFor, logout, useApiSession } from "@/features/auth";
-import { latestEvaluation } from "@/features/assessment";
+import { currentAssessment } from "@/features/assessment/api";
 import type { Role } from "@/lib/mock/types";
 import { NotificationBell } from "@/features/notifications";
 import { cn, RESOURCE_LABEL } from "@/lib/utils";
@@ -75,17 +75,33 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   const menuRef = useRef<HTMLDivElement>(null);
 
   const archivedTrainee = !!user && user.role === "TRAINEE" && db.trainees.some((t) => t.userId === user.id && !!t.archivedAt);
-  const gated = !!user && user.role === "TRAINEE" && !latestEvaluation(db, user.id);
-  // First-login assessment: no sidebar or notifications until the trainee leaves the report.
-  const myEvals = user ? db.evaluations.filter((e) => e.traineeUserId === user.id) : [];
-  const firstAssessment = !!user && user.role === "TRAINEE" && pathname === "/trainee/onboarding" && myEvals.length === 1 && myEvals[0].createdAt >= (db.sessions.find((s) => s.id === db.currentSessionId)?.createdAt ?? "9");
-  const hideNav = gated || firstAssessment;
+  const traineeId = role === "TRAINEE" && session === "signed-in" &&
+    user?.role === "TRAINEE" && !user.mustChangePassword ? user.id : null;
+  const [assessmentGate, setAssessmentGate] = useState<{
+    userId: string; pathname: string; gated: boolean;
+  }>();
+  useEffect(() => {
+    if (!traineeId) return;
+    let active = true;
+    const update = (gated: boolean) => {
+      if (active) setAssessmentGate({ userId: traineeId, pathname, gated });
+    };
+    void currentAssessment().then((attempt) => {
+      update(!attempt || (attempt.version === 1 && attempt.status !== "SUBMITTED"));
+    }).catch(() => update(true));
+    return () => { active = false; };
+  }, [traineeId, pathname]);
+  const checkingAssessment = !!traineeId &&
+    (assessmentGate?.userId !== traineeId || assessmentGate.pathname !== pathname);
+  const gated = !!traineeId && !checkingAssessment && assessmentGate?.gated;
+  const assessmentPage = pathname === "/trainee/onboarding" || pathname === "/trainee/skill-analysis";
+  const hideNav = gated;
   let redirect: string | null = null;
   if (session === "checking") redirect = null;
   else if (session === "signed-out" || !user) redirect = "/login";
   else if (user.role !== role) redirect = homeFor(user.id);
   else if (user.mustChangePassword) redirect = "/change-password";
-  else if (gated && pathname !== "/trainee/onboarding" && pathname !== "/trainee/skill-analysis") redirect = "/trainee/onboarding";
+  else if (gated && !assessmentPage) redirect = "/trainee/onboarding";
 
   useEffect(() => {
     if (redirect) router.replace(redirect);
@@ -111,6 +127,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   }, [menu]);
 
   if (session === "checking") return <Loading label="Checking your session…" />;
+  if (checkingAssessment && !assessmentPage) return <Loading label="Checking assessment progress…" />;
   if (redirect || !user) return <Loading label="Redirecting…" />;
 
   const nav = role === "PM" ? PM_NAV : TRAINEE_NAV;

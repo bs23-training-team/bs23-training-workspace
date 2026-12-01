@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
+import { AssessmentAiRequests } from './assessment-ai-requests.js';
 import {
   gradingRubric,
   validateWrittenGrades,
@@ -26,6 +28,9 @@ type Grade = {
 
 @Injectable()
 export class ExpertiseGradingService {
+  private readonly logger = new Logger(ExpertiseGradingService.name);
+  private readonly requests = new AssessmentAiRequests<Awaited<ReturnType<ExpertiseGradingService['gradeOnce']>>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -36,7 +41,11 @@ export class ExpertiseGradingService {
     return this.readResult(this.prisma, ownedAssessment(actor, id));
   }
 
-  async grade(actor: AuthUserPayload, id: string) {
+  grade(actor: AuthUserPayload, id: string) {
+    return this.requests.run(actor, id, () => this.gradeOnce(actor, id));
+  }
+
+  private async gradeOnce(actor: AuthUserPayload, id: string) {
     const scope = ownedAssessment(actor, id);
     const assessment = await this.prisma.expertiseVersion.findFirst({
       where: scope,
@@ -138,6 +147,7 @@ export class ExpertiseGradingService {
     }
 
     if (written.length) {
+      this.requests.checkLimit(actor);
       const writtenGrades = await this.gradeWritten(written);
       for (const { position, questionId } of allocated) {
         const grade = writtenGrades.get(position);
@@ -173,7 +183,7 @@ export class ExpertiseGradingService {
         }
         return this.readResult(tx, scope);
       },
-      { isolationLevel: 'ReadCommitted' },
+      { isolationLevel: 'ReadCommitted', timeout: 15_000 },
     );
   }
 
@@ -181,6 +191,7 @@ export class ExpertiseGradingService {
     const key = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
     if (!key)
       throw new ServiceUnavailableException('Written grading is unavailable.');
+    let received = false;
     try {
       const result = await openRouterJson(
         key,
@@ -195,8 +206,10 @@ export class ExpertiseGradingService {
         45_000,
         'grading',
       );
+      received = true;
       return validateWrittenGrades(result, written);
-    } catch {
+    } catch (error) {
+      this.logger.warn(received && error instanceof Error ? error.message : 'OpenRouter did not return readable grades.');
       throw new BadGatewayException(
         'Could not validate written grades. Retry grading.',
       );

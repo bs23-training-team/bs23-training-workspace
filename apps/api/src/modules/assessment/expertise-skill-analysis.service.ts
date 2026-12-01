@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { SkillStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
+import { AssessmentAiRequests } from './assessment-ai-requests.js';
 import {
   ExpertiseSkillResultsService,
   skillResultScope,
@@ -97,6 +99,9 @@ function selections(raw: unknown, skills: ReturnType<typeof skillChoices>) {
 
 @Injectable()
 export class ExpertiseSkillAnalysisService {
+  private readonly logger = new Logger(ExpertiseSkillAnalysisService.name);
+  private readonly requests = new AssessmentAiRequests<Awaited<ReturnType<ExpertiseSkillAnalysisService['generateOnce']>>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -111,7 +116,11 @@ export class ExpertiseSkillAnalysisService {
     return { id, analysedAt: record.analysedAt, analysis: record.analysis };
   }
 
-  async generate(actor: AuthUserPayload, id: string) {
+  generate(actor: AuthUserPayload, id: string) {
+    return this.requests.run(actor, id, () => this.generateOnce(actor, id));
+  }
+
+  private async generateOnce(actor: AuthUserPayload, id: string) {
     const record = await this.find(actor, id);
     if (record.analysis !== null && record.analysedAt !== null) {
       return { id, analysedAt: record.analysedAt, analysis: record.analysis };
@@ -137,7 +146,9 @@ export class ExpertiseSkillAnalysisService {
       throw new ServiceUnavailableException('Skill analysis is unavailable.');
 
     const choices = skillChoices(skills);
+    this.requests.checkLimit(actor);
     let chosen;
+    let received = false;
     try {
       const raw = await openRouterJson(
         key,
@@ -164,8 +175,10 @@ export class ExpertiseSkillAnalysisService {
         45_000,
         'skill analysis',
       );
+      received = true;
       chosen = selections(raw, choices);
-    } catch {
+    } catch (error) {
+      this.logger.warn(received && error instanceof Error ? error.message : 'OpenRouter did not return readable skill observations.');
       throw new BadGatewayException(
         'Could not validate the skill analysis. Retry the request.',
       );

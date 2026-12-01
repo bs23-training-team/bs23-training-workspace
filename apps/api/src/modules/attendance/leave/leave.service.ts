@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { GrowthTriggersService } from '../../growth-core/index.js';
 import { daysInclusive, isValidYmd } from '../calc/dhaka-date.js';
 import type { AttendanceActor } from '../dto/erp-attendance.dto.js';
 import { bodyObject, cleanText, ymd, ymdToDate } from '../request-actor.js';
@@ -36,7 +37,10 @@ const DECISION_SELECT = { leaveRequestId: true, decidedById: true, outcome: true
 
 @Injectable()
 export class LeaveService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(GrowthTriggersService) private readonly growthTriggers: GrowthTriggersService,
+  ) {}
 
   /** POST /leave. A trainee asks for leave for the own user only. */
   async create(actor: AttendanceActor, body: unknown): Promise<LeaveItem> {
@@ -121,6 +125,12 @@ export class LeaveService {
       if (changed.count !== 1) throw new ConflictException('This leave request has already been decided.');
       await tx.leaveDecision.create({ data: { workspaceId, leaveRequestId: id, decidedById: actor.sub, outcome, note } });
     });
+
+    // Approved leave freezes days of the user's streak. growth-core reads the saved leave, so this runs after the
+    // transaction. It never throws and is safe to call twice (E09). A decline changes no streak.
+    if (outcome === 'APPROVED') {
+      await this.growthTriggers.afterStreakChange(workspaceId, request.userId);
+    }
 
     const fresh = (await this.prisma.leaveRequest.findFirst({ where: { id, workspaceId }, select: LEAVE_SELECT })) as LeaveRow;
     return (await this.toItems(workspaceId, [fresh]))[0]!;

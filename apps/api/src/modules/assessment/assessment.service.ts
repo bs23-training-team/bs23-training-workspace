@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
+import { RateLimitStore } from '../identity/rate-limit.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { parseIntake } from './intake-input.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
@@ -30,6 +33,8 @@ const allowedResources = new Set([
 
 @Injectable()
 export class AssessmentService {
+  private readonly intakeQuestionRequests = new RateLimitStore();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly questions: IntakeQuestionsService,
@@ -146,6 +151,13 @@ export class AssessmentService {
 
   async intakeQuestions(actor: AuthUserPayload, body: unknown) {
     await this.requireEligibleUser(actor);
+    const key = JSON.stringify([actor.workspaceId, actor.sub]);
+    if (!this.intakeQuestionRequests.hit(key, 5, 60_000).allowed) {
+      throw new HttpException(
+        'Too many intake question requests. Try again in a minute.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     return this.questions.generate(body);
   }
 

@@ -1,5 +1,13 @@
 # API module: `assessment`
 
+The `ExpertiseVersion.intake` JSON is the source of truth for About you answers.
+Skill analysis should read it. The scalar fields `experience`, `joiningRole`,
+`confidence`, `goals`, and `improvements` are retained for compatibility and
+may contain derived values or empty defaults.
+
+Intake question generation allows five requests per minute per authenticated
+user and workspace on each API instance.
+
 **Owner:** E03 · **Requirements:** SRS INIT-01–06, AI-01–05, EXAM-01–04 · PRD US07–US12, US18
 
 Expertise survey, initial test and retest, course exams engine, AI evaluation adapter, results, appeals, catalog-only recommendations.

@@ -13,6 +13,11 @@ export type Course = {
   isApproved: boolean;
   createdAt: string;
   updatedAt: string;
+  /**
+   * The number of trainees the course is assigned to. The course list sends it; a course read
+   * one by one (`GET /courses/:id`) does not, so it is optional here.
+   */
+  assigneeCount?: number;
 };
 
 /** A lesson row as `GET /courses/:id` returns it: the title and the order, but no content. */

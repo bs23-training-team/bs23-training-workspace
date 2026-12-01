@@ -20,6 +20,18 @@ const roadmapInclude = {
 };
 
 /**
+ * The fields of an assignment the API always answers with, whether the assignment was just
+ * created or already existed.
+ */
+const assignmentSelect = {
+  id: true,
+  userId: true,
+  courseId: true,
+  dueDate: true,
+  assignedAt: true,
+} as const;
+
+/**
  * The trusted input of `createCourse`. The client never chooses the ids or
  * the file paths: the server builds both.
  */
@@ -66,11 +78,31 @@ export class CourseService {
     private readonly youtube: YoutubeService,
   ) {}
 
+  /**
+   * The courses of the workspace, newest first, each with the number of trainees it is assigned to.
+   *
+   * The counts come from ONE grouped query, so the list stays cheap whatever the number of courses.
+   */
   async findAll(workspaceId: string) {
-    return await this.prisma.course.findMany({
+    const courses = await this.prisma.course.findMany({
       where: { workspaceId },
       orderBy: { createdAt: 'desc' },
     });
+
+    const counts = await this.prisma.courseAssignment.groupBy({
+      by: ['courseId'],
+      where: { workspaceId },
+      _count: { _all: true },
+    });
+
+    const countByCourse = new Map(
+      counts.map((row) => [row.courseId, row._count._all]),
+    );
+
+    return courses.map((course) => ({
+      ...course,
+      assigneeCount: countByCourse.get(course.id) ?? 0,
+    }));
   }
 
   /** The roadmap of a course: the course, its modules (in order) and their lessons. */
@@ -190,6 +222,9 @@ export class CourseService {
   /**
    * Assigns a course to a trainee. Assigning the same pair twice is not an error: the existing
    * assignment is kept. The trainee must be an active user of the same workspace.
+   *
+   * The answer always has the same shape, whether the assignment was just created or already
+   * existed, so the caller cannot tell the two apart.
    */
   async assignCourse(
     workspaceId: string,
@@ -205,35 +240,55 @@ export class CourseService {
       select: { userId: true, archivedAt: true },
     });
     if (!user) throw new NotFoundException('User not found');
-    if (user.archivedAt) throw new BadRequestException('This user is archived.');
+    if (user.archivedAt)
+      throw new BadRequestException('This user is archived.');
+
+    const due = dueDate ? parseDueDate(dueDate) : null;
 
     const existing = await this.prisma.courseAssignment.findUnique({
       where: { userId_courseId: { userId, courseId } },
-      select: { id: true },
+      select: assignmentSelect,
     });
     if (existing) return existing;
 
-    const assignment = await this.prisma.courseAssignment.create({
-      data: {
-        workspaceId,
-        courseId,
-        userId,
-        assignedById,
-        source: 'DIRECT',
-        ...(dueDate ? { dueDate: new Date(`${dueDate}T00:00:00.000Z`) } : {}),
-      },
-      select: { id: true, userId: true, courseId: true, dueDate: true, assignedAt: true },
-    });
-    return assignment;
+    try {
+      return await this.prisma.courseAssignment.create({
+        data: {
+          workspaceId,
+          courseId,
+          userId,
+          assignedById,
+          source: 'DIRECT',
+          ...(due ? { dueDate: due } : {}),
+        },
+        select: assignmentSelect,
+      });
+    } catch (e: unknown) {
+      // Two PMs assigned the same pair at the same time: the unique index caught the second one.
+      // The assignment exists, so the existing row is the right answer.
+      if (!isPrismaUniqueError(e)) throw e;
+      const raced = await this.prisma.courseAssignment.findUnique({
+        where: { userId_courseId: { userId, courseId } },
+        select: assignmentSelect,
+      });
+      if (!raced) throw e;
+      return raced;
+    }
   }
 
-  /** Removes the assignment of a course to a trainee. Removing one that is not there is not an error. */
+  /**
+   * Removes the assignment of a course to a trainee. Removing one that is not there is a 404: the
+   * PM asked for something that does not exist.
+   */
   async unassignCourse(workspaceId: string, courseId: string, userId: string) {
     await this.requireCourse(workspaceId, courseId);
 
-    await this.prisma.courseAssignment.deleteMany({
+    const removed = await this.prisma.courseAssignment.deleteMany({
       where: { workspaceId, courseId, userId },
     });
+    if (removed.count === 0) {
+      throw new NotFoundException('Assignment not found');
+    }
   }
 
   /** The ids of the courses assigned to a trainee. Only their own assignments are read. */
@@ -285,4 +340,44 @@ export class CourseService {
     );
     return { ...course, modules };
   }
+}
+
+/** True when Prisma reports a unique constraint violation. */
+function isPrismaUniqueError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+/**
+ * The due date of an assignment, as the UTC midnight of that day.
+ *
+ * The day must be a real calendar day ("2026-02-30" is not one) and it must not be in the past:
+ * an assignment that was due yesterday is never a good idea.
+ */
+function parseDueDate(dueDate: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    throw new BadRequestException('dueDate must be a date as YYYY-MM-DD.');
+  }
+
+  const day = new Date(`${dueDate}T00:00:00.000Z`);
+  if (
+    Number.isNaN(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== dueDate
+  ) {
+    throw new BadRequestException('dueDate must be a real calendar day.');
+  }
+
+  // The start of today, in UTC. The due date is a day, so today is still allowed.
+  const today = new Date();
+  const startOfToday = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+  );
+  if (day < startOfToday) {
+    throw new BadRequestException('dueDate must not be in the past.');
+  }
+
+  return day;
 }

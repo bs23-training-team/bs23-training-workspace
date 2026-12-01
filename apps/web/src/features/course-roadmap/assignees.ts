@@ -2,12 +2,9 @@
 
 import { request } from "@/lib/api-client";
 import type { UserListResponse } from "@bs23/contracts";
+import type { AssignableUser } from "./assignableUsersLoader";
 
-/** One user of the shared directory. */
-export type AssignableUser = {
-  userId: string;
-  name: string;
-};
+export type { AssignableUser };
 
 /** The API returns at most 50 users per page, so the list is read page by page. */
 const PAGE_SIZE = 50;

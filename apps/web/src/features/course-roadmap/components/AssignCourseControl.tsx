@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button, Select } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
@@ -11,17 +11,7 @@ import {
   unassignCourseFromUser,
   type CourseAssignee,
 } from "../api";
-import { fetchAssignableUsers, type AssignableUser } from "../assignees";
-
-/**
- * The last known number of assignees per course, kept in memory for as long as the page lives.
- *
- * The course grid is unmounted while the list reloads, so every card (and its control) is built
- * again from scratch afterwards. Without this the header would show "Assign" and then pop to
- * "Assigned (N)" a moment later. With it, the count is already there when the card comes back.
- * The server stays the only place the assignments are really saved: this is a copy for display.
- */
-const knownCounts = new Map<string, number>();
+import { useAssignableUsers } from "../useAssignableUsers";
 
 /**
  * The PM's "assign to user" control for one course: pick a person, press Assign, and the
@@ -29,38 +19,61 @@ const knownCounts = new Map<string, number>();
  *
  * PM only. A trainee never sees this.
  *
- * The people come from the shared database (GET /directory/users), so every user of the workspace
- * can be picked, including the ones added later. The assignments themselves are saved on the
- * server (POST/DELETE /courses/:id/assignments), not in the browser.
+ * Nothing is read before the panel is opened: the people of the directory are shared by the whole
+ * page (one read for all the cards) and the assignees of this course are read when the panel
+ * opens. The number in the header comes from the course list, so it is there right away.
  */
-export function AssignCourseControl({ courseId }: { courseId: string }) {
+export function AssignCourseControl({
+  courseId,
+  assigneeCount,
+  onAssigneeCountChange,
+}: {
+  courseId: string;
+  /** The number of assignees the course list reported. */
+  assigneeCount: number;
+  /** Called when an assign or an unassign changes the number. */
+  onAssigneeCountChange?: (courseId: string, count: number) => void;
+}) {
   const toast = useToast();
 
-  const [people, setPeople] = useState<AssignableUser[]>([]);
   const [assignees, setAssignees] = useState<CourseAssignee[]>([]);
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-  // The number shown in the header. It starts at the count of the last load, so the card never
-  // flashes an empty count while the assignments are still coming in.
-  const [count, setCount] = useState<number | null>(() => knownCounts.get(courseId) ?? null);
+  // The people are only read when the panel is open, and only once for the whole page.
+  const { people, loading: peopleLoading, error: peopleError, reload: reloadPeople } = useAssignableUsers(open);
 
-  const load = useCallback(async () => {
-    try {
-      const [list, assigned] = await Promise.all([fetchAssignableUsers(), fetchCourseAssignees(courseId)]);
-      setPeople(list);
-      setAssignees(assigned);
-      setCount(assigned.length);
-      knownCounts.set(courseId, assigned.length);
-    } catch (e) {
-      toast(errorMessage(e, "Could not load the people."), "error");
-    }
-  }, [courseId, toast]);
+  // The count the header shows: the count of the course list until the assignees of this course
+  // are known, then the count of the assignees. The assign and unassign actions write the new
+  // count into the list, so the header follows without the list being read again.
+  const [loaded, setLoaded] = useState(false);
+  const count = loaded ? assignees.length : assigneeCount;
 
-  // The state is only set from inside a promise continuation, never synchronously in the effect body.
+  // The assignees of this course are read when the panel opens, and only then.
   useEffect(() => {
+    if (!open) return;
+
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const assigned = await fetchCourseAssignees(courseId);
+        if (cancelled) return;
+        setAssignees(assigned);
+        setLoaded(true);
+        onAssigneeCountChange?.(courseId, assigned.length);
+      } catch (e) {
+        if (cancelled) return;
+        toast(errorMessage(e, "Could not load the assignees."), "error");
+      }
+    };
+
+    // The load is started in a microtask, so no state is set synchronously in the effect body.
     void Promise.resolve().then(() => load());
-  }, [load]);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, courseId, onAssigneeCountChange, toast]);
 
   const assign = async () => {
     if (!selected) return;
@@ -69,8 +82,8 @@ export function AssignCourseControl({ courseId }: { courseId: string }) {
       await assignCourseToUser(courseId, selected);
       const assigned = await fetchCourseAssignees(courseId);
       setAssignees(assigned);
-      setCount(assigned.length);
-      knownCounts.set(courseId, assigned.length);
+      setLoaded(true);
+      onAssigneeCountChange?.(courseId, assigned.length);
       setSelected("");
       const person = people.find((p) => p.userId === selected);
       toast(`${person?.name ?? "The person"} is assigned to this course.`);
@@ -87,8 +100,8 @@ export function AssignCourseControl({ courseId }: { courseId: string }) {
       await unassignCourseFromUser(courseId, userId);
       const assigned = await fetchCourseAssignees(courseId);
       setAssignees(assigned);
-      setCount(assigned.length);
-      knownCounts.set(courseId, assigned.length);
+      setLoaded(true);
+      onAssigneeCountChange?.(courseId, assigned.length);
       const person = assignees.find((a) => a.userId === userId);
       toast(`${person?.name ?? "The person"} is no longer assigned to this course.`, "info");
     } catch (e) {
@@ -108,7 +121,7 @@ export function AssignCourseControl({ courseId }: { courseId: string }) {
           aria-expanded={open}
           className="text-xs font-medium text-brand-700 hover:underline"
         >
-          {open ? "Hide" : count !== null && count > 0 ? `Assigned (${count})` : "Assign"}
+          {open ? "Hide" : count > 0 ? `Assigned (${count})` : "Assign"}
         </button>
       </div>
 
@@ -120,7 +133,7 @@ export function AssignCourseControl({ courseId }: { courseId: string }) {
                 id={`assign-to-${courseId}`}
                 aria-label="Assign to user"
                 value={selected}
-                disabled={busy}
+                disabled={busy || peopleLoading}
                 onChange={(e) => setSelected(e.target.value)}
               >
                 <option value="">Choose a person</option>
@@ -135,6 +148,21 @@ export function AssignCourseControl({ courseId }: { courseId: string }) {
               Assign
             </Button>
           </div>
+
+          {peopleLoading && people.length === 0 && (
+            <p className="mt-2 text-xs text-muted">Loading the people…</p>
+          )}
+
+          {peopleError && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <p className="text-xs text-red-700" role="alert">
+                {peopleError}
+              </p>
+              <Button size="sm" variant="secondary" onClick={reloadPeople} loading={peopleLoading}>
+                Try again
+              </Button>
+            </div>
+          )}
 
           {assignees.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Assigned users">

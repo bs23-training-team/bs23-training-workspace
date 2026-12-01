@@ -18,10 +18,13 @@ export function CourseCard({
   course,
   basePath,
   assignable = false,
+  onAssigneeCountChange,
 }: {
   course: Course;
   basePath: string;
   assignable?: boolean;
+  /** Called when the PM assigns or unassigns a trainee, so the list can update the count. */
+  onAssigneeCountChange?: (courseId: string, count: number) => void;
 }) {
   return (
     <div className="group flex flex-col rounded-xl border border-line bg-white p-5 transition-shadow hover:shadow-md">
@@ -52,7 +55,13 @@ export function CourseCard({
 
       <p className="mt-4 pt-3 border-t border-line text-xs text-muted">Created {formatDate(course.createdAt)}</p>
 
-      {assignable && <AssignCourseControl courseId={course.id} />}
+      {assignable && (
+        <AssignCourseControl
+          courseId={course.id}
+          assigneeCount={course.assigneeCount ?? 0}
+          onAssigneeCountChange={onAssigneeCountChange}
+        />
+      )}
     </div>
   );
 }

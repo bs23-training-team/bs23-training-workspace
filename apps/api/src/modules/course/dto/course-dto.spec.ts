@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { AssignCourseDto } from './assign-course.dto.js';
 import { CreateCourseDto } from './create-course.dto.js';
 import { GenerateCourseDto } from './generate-course.dto.js';
 
@@ -169,6 +170,103 @@ describe('GenerateCourseDto', () => {
           type: 'body',
           metatype: GenerateCourseDto,
         },
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe('AssignCourseDto', () => {
+  /** A body that passes the validation. */
+  const validBody = { userId: 'BS23001' };
+
+  it('accepts a body with a user id', async () => {
+    const result = await pipe.transform(validBody, {
+      type: 'body',
+      metatype: AssignCourseDto,
+    });
+
+    expect(result).toEqual({ userId: 'BS23001' });
+  });
+
+  it('accepts a body with a user id and a due date', async () => {
+    const result = await pipe.transform(
+      { ...validBody, dueDate: '2099-01-31' },
+      { type: 'body', metatype: AssignCourseDto },
+    );
+
+    expect(result).toEqual({ userId: 'BS23001', dueDate: '2099-01-31' });
+  });
+
+  it('trims the user id', async () => {
+    const result = await pipe.transform(
+      { userId: '  BS23001  ' },
+      { type: 'body', metatype: AssignCourseDto },
+    );
+
+    expect(result).toEqual({ userId: 'BS23001' });
+  });
+
+  it('rejects a body without a user id', async () => {
+    await expect(
+      pipe.transform({}, { type: 'body', metatype: AssignCourseDto }),
+    ).rejects.toThrow();
+  });
+
+  it('rejects an empty user id', async () => {
+    await expect(
+      pipe.transform(
+        { userId: '   ' },
+        { type: 'body', metatype: AssignCourseDto },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('rejects a user id that is not an id', async () => {
+    await expect(
+      pipe.transform(
+        { userId: 'BS 23001!' },
+        { type: 'body', metatype: AssignCourseDto },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('rejects a user id that is not a string', async () => {
+    await expect(
+      pipe.transform(
+        { userId: 42 },
+        { type: 'body', metatype: AssignCourseDto },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('rejects a due date that is not a date as YYYY-MM-DD', async () => {
+    await expect(
+      pipe.transform(
+        { ...validBody, dueDate: '31/01/2099' },
+        { type: 'body', metatype: AssignCourseDto },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('rejects an unknown field', async () => {
+    await expect(
+      pipe.transform(
+        { ...validBody, workspaceId: 'w1' },
+        { type: 'body', metatype: AssignCourseDto },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('rejects a body that chooses the course or the workspace', async () => {
+    await expect(
+      pipe.transform(
+        {
+          ...validBody,
+          courseId: 'c1',
+          workspaceId: 'w1',
+          assignedById: 'PM001',
+        },
+        { type: 'body', metatype: AssignCourseDto },
       ),
     ).rejects.toThrow();
   });

@@ -6,12 +6,15 @@ import { fetchMyAssignedCourseIds } from "@/features/course-roadmap";
 /**
  * Is this course assigned to this person?
  *
- * The answer comes from the assignment backend (GET /courses/assigned/ids).
+ * The answer comes from the assignment backend (GET /courses/assigned/ids), which only ever
+ * answers with the courses of the signed-in trainee. There is no user id to pass: the API knows
+ * who is asking.
+ *
  * This is a UI check only, NOT access control: `GET /courses/:id` returns any course of the workspace,
  * including the ones that were never approved, so a trainee who knows the id can open the course
  * regardless of this answer.
  */
-export function useAssignedCourse(courseId: string, userId: string) {
+export function useAssignedCourse(courseId: string) {
   const [assigned, setAssigned] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -37,7 +40,7 @@ export function useAssignedCourse(courseId: string, userId: string) {
     return () => {
       cancelled = true;
     };
-  }, [courseId, userId]);
+  }, [courseId]);
 
   return { assigned, loading };
 }

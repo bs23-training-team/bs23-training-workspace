@@ -27,7 +27,9 @@ export {
   type CourseAssignee,
 } from "./api";
 export { fetchAssignableUsers, type AssignableUser } from "./assignees";
+export { cachedUsers, lastUsersError, loadUsers, resetAssignableUsers } from "./assignableUsersLoader";
 export { errorMessage } from "./errors";
 export { useAsyncData } from "./useAsyncData";
+export { useAssignableUsers } from "./useAssignableUsers";
 export { formatViews, normalizeVideo, normalizeVideos, thumbnailFor } from "./videos";
 export type { Course, CourseMode, CourseModule, CourseWithModules, Lesson, LessonSummary, Video } from "./types";

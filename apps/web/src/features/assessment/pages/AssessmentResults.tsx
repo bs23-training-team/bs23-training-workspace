@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui/ui";
-import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake } from "../api";
+import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake, type SubmittedAnswer } from "../api";
 
 type ResultVersion = { id: string; version: number };
 type Grade = {
   marksObtained: number;
   totalMarks: number;
-  questions: { questionId: string; position: number; marks: number; marksAwarded: number }[];
+  questions?: { questionId: string; position: number; marks: number; marksAwarded: number }[];
 };
 
 async function readIfReady<T>(path: string) {
@@ -43,25 +43,31 @@ export function LatestResults({ assessment }: { assessment: Assessment }) {
   </>;
 }
 
-function Results({ attempt, current }: { attempt: ResultVersion; current: boolean }) {
+export function PmAssessmentResults({ assessment }: { assessment: Assessment }) {
+  return <Results key={assessment.id} attempt={assessment} current manager />;
+}
+
+function Results({ attempt, current, manager = false }: { attempt: ResultVersion; current: boolean; manager?: boolean }) {
   const base = intakePath(attempt.id);
   const [grade, setGrade] = useState<Grade>();
   const [report, setReport] = useState<Report>();
   const [suggestions, setSuggestions] = useState<Recommendation[]>();
   const [retakes, setRetakes] = useState<Retake[]>([]);
+  const [submittedAnswers, setSubmittedAnswers] = useState<SubmittedAnswer[]>();
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const running = useRef(false);
   useEffect(() => {
     let active = true;
     void Promise.all([
-      readIfReady<Grade>(base + "/grade").then(value => { if (active) setGrade(value); }),
+      readIfReady<Grade>(base + (manager ? "/skill-results" : "/grade")).then(value => { if (active) setGrade(value); }),
       readIfReady<{ analysis: Report }>(base + "/skill-analysis").then(value => { if (active) setReport(value?.analysis); }),
       readIfReady<{ recommendations: Recommendation[] }>(base + "/recommendations").then(value => { if (active) setSuggestions(value?.recommendations); }),
-      current ? api<Retake[]>("assessment/retakes").then(value => { if (active) setRetakes(value); }) : undefined,
+      current && !manager ? api<Retake[]>("assessment/retakes").then(value => { if (active) setRetakes(value); }) : undefined,
+      manager ? api<{ questions: SubmittedAnswer[] }>(base + "/submitted-answers").then(value => { if (active) setSubmittedAnswers(value.questions); }) : undefined,
     ]).catch(cause => { if (active) setError(assessmentError(cause)); });
     return () => { active = false; };
-  }, [base, current]);
+  }, [base, current, manager]);
 
   async function run(label: string, work: () => Promise<void>) {
     if (running.current) return;
@@ -75,7 +81,7 @@ function Results({ attempt, current }: { attempt: ResultVersion; current: boolea
 
   function generate() {
     return run("Preparing results…", async () => {
-      if (!grade) setGrade(await api<Grade>(base + "/grade", "POST"));
+      if (!grade && !manager) setGrade(await api<Grade>(base + "/grade", "POST"));
       if (!report) setReport((await api<{ analysis: Report }>(base + "/skill-analysis", "POST")).analysis);
       if (!suggestions) {
         setPending("Preparing course suggestions…");
@@ -89,7 +95,7 @@ function Results({ attempt, current }: { attempt: ResultVersion; current: boolea
     {error && <Alert tone="red">{error}</Alert>}
     <Card title={attempt.version > 1 ? `Retake ${attempt.version - 1} results` : "Assessment results"}>
       {(grade ?? report) && <p className="text-3xl font-bold">{(grade ?? report)?.marksObtained} / {(grade ?? report)?.totalMarks}</p>}
-      {grade && <ol className="my-4 space-y-1">{grade.questions.map(question =>
+      {grade?.questions && !manager && <ol className="my-4 space-y-1">{grade.questions.map(question =>
         <li key={question.questionId}>Question {question.position} · {question.marksAwarded} / {question.marks} marks</li>)}</ol>}
       {report && ([["Strengths", report.strengths], ["Practice", report.practice], ["Not assessed", report.notAssessed]] as const)
         .filter(([, skills]) => skills.length > 0)
@@ -99,16 +105,28 @@ function Results({ attempt, current }: { attempt: ResultVersion; current: boolea
             <strong>{skill.name}</strong>{skill.percentage !== null && ` · ${skill.percentage}%`}<p>{skill.comment}</p>
           </li>)}</ul>
         </section>)}
-      {current && (!grade || !report || !suggestions) && <Button disabled={!!pending} onClick={() => void generate()}>
+      {manager && !grade && !report && <p className="text-sm text-muted">Waiting for grading.</p>}
+      {current && (!manager || grade || report) && (!grade || !report || !suggestions) && <Button disabled={!!pending} onClick={() => void generate()}>
         {pending || (report ? "Generate course suggestions" : "Generate results")}
       </Button>}
     </Card>
+    {submittedAnswers && <Card title="Questions and submitted answers">
+      {submittedAnswers.map(item => <article key={item.questionId} className="mb-3 rounded-lg border border-line p-3">
+        <div className="flex justify-between gap-3">
+          <h3 className="font-semibold">Question {item.position}</h3>
+          <p>{item.marksAwarded ?? "Pending"} / {item.marks} marks</p>
+        </div>
+        <p className="whitespace-pre-wrap">{item.question}</p>
+        <p className="mt-2 font-medium">Submitted answer</p>
+        <p className="whitespace-pre-wrap">{item.skipped ? "Skipped" : item.submittedAnswer ?? "Answer unavailable"}</p>
+      </article>)}
+    </Card>}
     {suggestions && <Card title="Course suggestions">
       {suggestions.map(item => <div key={item.id} className="mb-2 rounded-lg bg-slate-50 p-3">
         <h3 className="font-semibold">{item.title}</h3><p>{item.skill} · {item.courseId ? "In catalog" : "Course proposal"}</p><p>{item.reason}</p>
       </div>)}
     </Card>}
-    {current && grade && <Card title="Retake">
+    {!manager && current && grade && <Card title="Retake">
       <Button variant="secondary" disabled={!!pending || retakePending} onClick={() => void run("Requesting retake…", async () => {
         await api(base + "/retake", "POST");
         setRetakes(await api<Retake[]>("assessment/retakes"));

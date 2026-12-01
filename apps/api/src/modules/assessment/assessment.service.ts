@@ -433,4 +433,58 @@ export class AssessmentService {
       return { id, status: request.status, expertiseVersion };
     });
   }
+
+  async readSubmittedAnswers(actor: AuthUserPayload, id: string) {
+    const scope = skillResultScope(actor, id);
+    const assessment = await this.prisma.expertiseVersion.findFirst({
+      where: scope,
+      select: {
+        status: true,
+        allocatedQuestions: {
+          orderBy: { position: 'asc' },
+          select: {
+            questionId: true,
+            position: true,
+            marks: true,
+            question: {
+              select: {
+                text: true,
+                questionOptions: { select: { id: true, text: true } },
+              },
+            },
+          },
+        },
+        expertiseAnswers: {
+          where: { workspaceId: scope.workspaceId },
+          select: {
+            questionId: true,
+            selectedOptionId: true,
+            answerText: true,
+            skipped: true,
+            marksAwarded: true,
+          },
+        },
+      },
+    });
+    if (!assessment) throw new NotFoundException('Assessment not found.');
+    if (assessment.status !== 'SUBMITTED')
+      throw new ConflictException('Assessment is not submitted.');
+
+    const answers = new Map(assessment.expertiseAnswers.map((answer) => [answer.questionId, answer]));
+    return {
+      questions: assessment.allocatedQuestions.map(({ question, questionId, position, marks }) => {
+        const answer = answers.get(questionId);
+        return {
+          questionId,
+          position,
+          marks,
+          question: question.text,
+          submittedAnswer: answer?.answerText ??
+            question.questionOptions.find((option) => option.id === answer?.selectedOptionId)?.text ?? null,
+          skipped: !answer || answer.skipped,
+          marksAwarded: answer?.marksAwarded?.toNumber() ?? null,
+        };
+      }),
+    };
+  }
 }

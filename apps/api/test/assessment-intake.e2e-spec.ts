@@ -266,6 +266,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(timer.body.startedAt).toBe(started.body.startedAt);
     expect(timer.body.remainingMs).toBeGreaterThan(0);
     const questions = await call('get', path + '/question-set', trainee).expect(200);
+    await call('get', path + '/submitted-answers', pm).expect(409);
     expect(questions.body.questions).toHaveLength(generated.body.questionCount);
     expect(questions.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric)"/);
     const selected = questions.body.questions[0].question;
@@ -388,6 +389,15 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(full.marksAwarded).toBe(full.marks);
     expect(grade.body).toMatchObject({ marksObtained: marks, totalMarks: configuration.totalMarks });
     expect((await call('get', path + '/grade', trainee).expect(200)).body).toEqual(grade.body);
+    await call('get', path + '/submitted-answers', otherPm).expect(404);
+    await call('get', path + '/submitted-answers', otherTrainee).expect(404);
+    const review = await call('get', path + '/submitted-answers', pm).expect(200);
+    expect(review.body.questions).toHaveLength(questions.body.questions.length);
+    expect(review.body.questions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ questionId: selected.id, question: selected.text, submittedAnswer: selected.questionOptions[0].text }),
+      expect.objectContaining({ questionId: written.id, submittedAnswer: 'A written answer.', skipped: false, marksAwarded: expect.any(Number) }),
+    ]));
+    expect(review.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric|questionOptions)"/);
     const skills = await call('get', path + '/skill-results', pm).expect(200);
     expect(skills.body.skills).toContainEqual(expect.objectContaining({ name: 'SQL', percentage: expect.any(Number) }));
     const validResponse = model.getMockImplementation()!;

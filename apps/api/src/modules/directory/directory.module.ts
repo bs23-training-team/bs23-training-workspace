@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module.js';
 import { ArchiveController } from './archive.controller.js';
 import { ArchiveService } from './archive.service.js';
+import { AutoArchiveService } from './auto-archive.service.js';
 import { DirectoryController } from './directory.controller.js';
 import { DirectoryService } from './directory.service.js';
 import { ExportController } from './export.controller.js';
@@ -49,6 +50,8 @@ import { UserProfileService } from './user-profile.service.js';
     FeedbackService,
     UserEditService,
     ArchiveService,
+    // Moves the users whose departure date has come to the Archive: once at start, then every hour.
+    AutoArchiveService,
     ExportService,
     MyDirectoryService,
     SearchService,

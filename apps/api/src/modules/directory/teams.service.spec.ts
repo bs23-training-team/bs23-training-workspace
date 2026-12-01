@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MAX_TEAM_NAME_LENGTH, TeamsService } from './teams.service.js';
@@ -7,7 +7,9 @@ const PM = { pmId: 'PM001', workspaceId: 'ws1' };
 
 describe('TeamsService', () => {
   const prisma = {
-    team: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    team: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+    membership: { deleteMany: vi.fn() },
+    $transaction: vi.fn(),
   };
   let service: TeamsService;
 
@@ -15,10 +17,51 @@ describe('TeamsService', () => {
     prisma.team.findMany.mockReset().mockResolvedValue([]);
     prisma.team.findFirst.mockReset().mockResolvedValue(null);
     prisma.team.create.mockReset();
+    prisma.team.updateMany.mockReset().mockResolvedValue({ count: 0 });
+    prisma.team.deleteMany.mockReset().mockResolvedValue({ count: 1 });
+    prisma.membership.deleteMany.mockReset().mockResolvedValue({ count: 2 });
+    prisma.$transaction.mockReset().mockImplementation((run) => run(prisma));
     const moduleRef = await Test.createTestingModule({
       providers: [TeamsService, { provide: PrismaService, useValue: prisma }],
     }).compile();
     service = moduleRef.get(TeamsService);
+  });
+
+  describe('deleteTeam', () => {
+    it('deletes the owned team and its membership links in one transaction', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId });
+      await service.deleteTeam(PM, 'team-1');
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.membership.deleteMany).toHaveBeenCalledWith({ where: { teamId: 'team-1', workspaceId: PM.workspaceId } });
+      expect(prisma.team.deleteMany).toHaveBeenCalledWith({ where: { id: 'team-1', workspaceId: PM.workspaceId, pmId: PM.pmId } });
+    });
+
+    it('rejects another PM’s team and a team outside the workspace', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: 'PM002' });
+      await expect(service.deleteTeam(PM, 'team-2')).rejects.toThrow(ForbiddenException);
+      await expect(service.deleteTeam(PM, 'other-workspace')).rejects.toThrow(NotFoundException);
+      expect(prisma.membership.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('renameTeam', () => {
+    it('updates only the name of the owned team', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId });
+      prisma.team.updateMany.mockResolvedValueOnce({ count: 1 });
+      await service.renameTeam(PM, 'team-1', '  New name  ');
+      expect(prisma.team.updateMany).toHaveBeenCalledWith({
+        where: { id: 'team-1', workspaceId: PM.workspaceId, pmId: PM.pmId, archivedAt: null },
+        data: { name: 'New name' },
+      });
+    });
+
+    it('rejects a duplicate name and a team owned by another PM', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId }).mockResolvedValueOnce({ id: 'team-2' });
+      await expect(service.renameTeam(PM, 'team-1', 'Taken')).rejects.toThrow(ConflictException);
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: 'PM002' });
+      await expect(service.renameTeam(PM, 'team-2', 'New name')).rejects.toThrow(ForbiddenException);
+      expect(prisma.team.updateMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('listTeams', () => {

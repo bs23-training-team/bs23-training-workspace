@@ -1,14 +1,68 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { TeamListItem, TeamListResponse } from '@bs23/contracts';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PmActor } from './directory.actor.js';
 
 export const MAX_TEAM_NAME_LENGTH = 100;
 
+function validatedTeamName(rawName: string): string {
+  const name = rawName.trim();
+  if (!name) throw new BadRequestException('Enter a team name.');
+  if (name.length > MAX_TEAM_NAME_LENGTH)
+    throw new BadRequestException(`Team name must be at most ${MAX_TEAM_NAME_LENGTH} characters.`);
+  return name;
+}
+
 /** Rules of the Teams tab. The controller only handles HTTP. */
 @Injectable()
 export class TeamsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async renameTeam(actor: PmActor, id: string, rawName: string): Promise<void> {
+    const scope = { id, workspaceId: actor.workspaceId, archivedAt: null };
+    const team = await this.prisma.team.findFirst({ where: scope, select: { pmId: true } });
+    if (!team) throw new NotFoundException('Team not found.');
+    if (team.pmId !== actor.pmId) {
+      throw new ForbiddenException({ code: 'FORBIDDEN_SCOPE', message: 'You can only rename a team you manage.' });
+    }
+    const name = validatedTeamName(rawName);
+    const existing = await this.prisma.team.findFirst({
+      where: { workspaceId: actor.workspaceId, id: { not: id }, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (existing) throw new ConflictException('A team with this name already exists.');
+    try {
+      const result = await this.prisma.team.updateMany({ where: { ...scope, pmId: actor.pmId }, data: { name } });
+      if (!result.count) throw new NotFoundException('Team not found.');
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A team with this name already exists.');
+      }
+      throw error;
+    }
+  }
+
+  async deleteTeam(actor: PmActor, id: string): Promise<void> {
+    const scope = { id, workspaceId: actor.workspaceId };
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const team = await tx.team.findFirst({ where: scope, select: { pmId: true } });
+        if (!team) throw new NotFoundException('Team not found.');
+        if (team.pmId !== actor.pmId) {
+          throw new ForbiddenException({ code: 'FORBIDDEN_SCOPE', message: 'You can only remove a team you manage.' });
+        }
+        await tx.membership.deleteMany({ where: { teamId: id, workspaceId: actor.workspaceId } });
+        const { count } = await tx.team.deleteMany({ where: { ...scope, pmId: actor.pmId } });
+        if (!count) throw new NotFoundException('Team not found.');
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new ConflictException('This team is linked to other records and cannot be deleted.');
+      }
+      throw error;
+    }
+  }
 
   /**
    * Every active team of the PM's workspace (decision: every PM sees every team),
@@ -53,11 +107,7 @@ export class TeamsService {
   async createTeam(actor: PmActor, rawName: string): Promise<TeamListItem> {
     const { workspaceId } = actor;
 
-    const name = rawName.trim();
-    if (!name) throw new BadRequestException('Enter a team name.');
-    if (name.length > MAX_TEAM_NAME_LENGTH) {
-      throw new BadRequestException(`Team name must be at most ${MAX_TEAM_NAME_LENGTH} characters.`);
-    }
+    const name = validatedTeamName(rawName);
 
     // The database only blocks an exact copy; the rule is "ignoring upper/lower case".
     const existing = await this.prisma.team.findFirst({

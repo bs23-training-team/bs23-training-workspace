@@ -203,7 +203,7 @@ export default function AllUsersPage() {
         </>
       )}
 
-      {tab === "teams" && <TeamsTab teams={teams} error={teamsError} />}
+      {tab === "teams" && <TeamsTab teams={teams} error={teamsError} onRemoved={loadTeams} onRenamed={loadTeams} />}
 
       <Dialog
         open={teamOpen}

@@ -80,6 +80,14 @@ export function createTeam(name: string): Promise<Result<ApiTeam>> {
   return run(() => request<ApiTeam>("/directory/teams", { method: "POST", body: { name } }));
 }
 
+export function removeTeam(id: string): Promise<Result<void>> {
+  return run(() => request<void>(`/directory/teams/${encodeURIComponent(id)}`, { method: "DELETE" }));
+}
+
+export function renameTeam(id: string, name: string): Promise<Result<void>> {
+  return run(() => request<void>(`/directory/teams/${encodeURIComponent(id)}`, { method: "PATCH", body: { name } }));
+}
+
 /** Empty values are left out, so the API applies its own defaults. */
 function queryString(query: UserListQuery): string {
   const params = new URLSearchParams();

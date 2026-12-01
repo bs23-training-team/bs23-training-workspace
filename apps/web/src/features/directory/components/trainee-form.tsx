@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DB, Position, AttendanceMode, Resource } from "@/lib/mock/types";
 import { assessmentSettingsError, updateTrainee, type TraineeInput } from "../mock-api";
-import { createTeam, createTrainee, listMyTeams, type AccountCredentials, type ApiTeam } from "../api";
+import { createTrainee, listMyTeams, type AccountCredentials, type ApiTeam } from "../api";
 import { CredentialsDialog } from "./credentials-dialog";
 import { Button, Checkbox, Field, Input, Select } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
@@ -20,36 +20,14 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
-const teamNames = (text: string) => [...new Set(text.split(",").map((n) => n.trim()).filter(Boolean))];
-
-/** Checked before any request, so a wrong field does not leave a new team behind. The API checks every rule again. */
-function newUserProblem(f: TraineeInput, names: string[]): string | null {
+function newUserProblem(f: TraineeInput): string | null {
   if (!f.traineeId.trim() || !f.name.trim() || !f.email.trim() || !f.onboardDate) return "Fill in every required field.";
   if (!isEmail(f.email.trim())) return "Enter a valid email address.";
   if (!f.tempPassword || f.tempPassword.length < 8) return "Temporary password must be at least 8 characters.";
-  if (!names.length) return "Enter a team name.";
+  if (!f.teamIds.length) return "Choose at least one team.";
   if (!f.periodEnd) return "Choose a departure date.";
   if (f.periodEnd <= f.onboardDate) return "The departure date must be after the onboarding date.";
   return assessmentSettingsError(f);
-}
-
-/** Team names -> API team IDs. A name the PM does not have yet creates that team. */
-async function resolveTeamIds(names: string[]): Promise<{ ids: string[]; error?: string }> {
-  const listed = await listMyTeams();
-  if (!listed.ok) return { ids: [], error: listed.error };
-  const idByName = new Map(listed.data!.map((t) => [t.name.toLowerCase(), t.id]));
-  const ids: string[] = [];
-  for (const name of names) {
-    let id = idByName.get(name.toLowerCase());
-    if (!id) {
-      const made = await createTeam(name);
-      if (!made.ok) return { ids: [], error: made.error };
-      id = made.data!.id;
-      idByName.set(name.toLowerCase(), id);
-    }
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return { ids };
 }
 
 /**
@@ -75,17 +53,19 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     // "center": the dialog header covers the top edge of the scrolling box.
     requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
-  // A new user: the team is typed as a name, and the PM's existing teams are listed under the box.
-  const [teamText, setTeamText] = useState("");
-  const [apiTeams, setApiTeams] = useState<ApiTeam[]>([]);
+  const [apiTeams, setApiTeams] = useState<ApiTeam[] | null>(null);
+  const [teamError, setTeamError] = useState("");
   useEffect(() => {
-    if (editUserId) return;
-    void listMyTeams().then((r) => {
-      if (r.ok) setApiTeams(r.data!);
+    if (!open || editUserId) return;
+    let active = true;
+    void listMyTeams().then((result) => {
+      if (!active) return;
+      if (result.ok) setApiTeams(result.data!);
+      else setTeamError(result.error);
     });
-  }, [editUserId]);
-  const teamHint = `A new name creates the team. Use commas for more than one.${apiTeams.length ? ` Your teams: ${apiTeams.map((tm) => tm.name).join(", ")}.` : ""}`;
-
+    return () => { active = false; };
+  }, [open, editUserId]);
+  const availableTeams = editUserId ? teams : apiTeams;
   const departureNote = t?.archivedAt
     ? "Pick a date after today to extend the period. Saving moves the user back to All Users."
     : t && !t.periodEnd && !f.periodEnd
@@ -100,16 +80,10 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       onSaved(t?.archivedAt ? "User reactivated and moved back to All Users." : "User updated.");
       return onClose();
     }
-    const names = teamNames(teamText);
-    const problem = newUserProblem(f, names);
+    const problem = newUserProblem(f);
     if (problem) return showError(problem);
     setSaving(true);
-    const team = await resolveTeamIds(names);
-    if (team.error) {
-      setSaving(false);
-      return showError(team.error);
-    }
-    const r = await createTrainee({ ...f, teamIds: team.ids });
+    const r = await createTrainee(f);
     setSaving(false);
     if (!r.ok) return showError(r.error);
     setCreds(r.data!);
@@ -179,21 +153,20 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
               ))}
             </Select>
           </Field>
-          {!editUserId ? (
-            <Field label="Team" htmlFor="tteam" required hint={teamHint}>
-              <Input id="tteam" value={teamText} onChange={(e) => setTeamText(e.target.value)} placeholder="Team Alpha" autoComplete="off" />
-            </Field>
-          ) : (
           <fieldset className="min-w-0">
             <legend className="mb-1.5 text-sm font-medium text-ink">
               Teams <span className="text-red-600" aria-hidden>*</span>
               <span className="sr-only">(required, choose one or more)</span>
             </legend>
-            {teams.length === 0 ? (
+            {teamError ? (
+              <p role="alert" className="text-sm text-red-600">{teamError}</p>
+            ) : !availableTeams ? (
+              <p role="status" className="text-sm text-muted">Loading teams…</p>
+            ) : availableTeams.length === 0 ? (
               <p className="text-sm text-muted">Create a team on All Users → Teams first.</p>
             ) : (
               <div className="flex max-h-32 flex-col gap-1.5 overflow-y-auto rounded-lg border border-line px-3 py-2">
-                {teams.map((tm) => (
+                {availableTeams.map((tm) => (
                   <Checkbox
                     key={tm.id}
                     label={tm.name}
@@ -205,7 +178,6 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
             )}
             <p className="mt-1 text-xs text-muted">A user can belong to more than one team.</p>
           </fieldset>
-          )}
           <Field label="Attendance mode" htmlFor="tmode" required>
             <Select id="tmode" value={f.attendanceMode} onChange={(e) => setF({ ...f, attendanceMode: e.target.value as AttendanceMode })}>
               {Object.entries(MODE_LABEL).map(([k, v]) => (

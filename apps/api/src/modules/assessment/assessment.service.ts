@@ -15,6 +15,7 @@ import { RateLimitStore } from '../identity/rate-limit.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { parseIntake } from './intake-input.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
+import { skillResultScope } from './expertise-skill-results.service.js';
 
 const initialVersion = 1;
 const intakeConfiguration = {
@@ -247,5 +248,189 @@ export class AssessmentService {
       },
       { isolationLevel: 'ReadCommitted' },
     );
+  }
+
+  async latestGradedResult(actor: AuthUserPayload, id: string) {
+    const scope = skillResultScope(actor, id);
+    const anchor = await this.prisma.expertiseVersion.findFirst({
+      where: scope,
+      select: { userId: true },
+    });
+    if (!anchor) throw new NotFoundException('Assessment not found.');
+    return this.prisma.expertiseVersion.findFirst({
+      where: {
+        workspaceId: actor.workspaceId,
+        userId: anchor.userId,
+        user: scope.user,
+        status: 'SUBMITTED',
+        marksObtained: { not: null },
+      },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
+    });
+  }
+
+  retakes(actor: AuthUserPayload) {
+    const { workspaceId, sub } = actor;
+    return this.prisma.retakeRequest.findMany({
+      where: {
+        workspaceId,
+        user: {
+          workspaceId,
+          ...(actor.role === 'PM' ? { pmId: sub } : { userId: sub }),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        expertiseVersion: { select: { id: true } },
+        user: { select: { name: true } },
+      },
+      take: 50,
+    });
+  }
+
+  async requestRetake(actor: AuthUserPayload, id: string) {
+    await this.requireEligibleUser(actor);
+    const { workspaceId, sub: userId } = actor;
+    return this.prisma.$transaction(async (tx) => {
+      const previous = await tx.expertiseVersion.findFirst({
+        where: { workspaceId, userId },
+        orderBy: { version: 'desc' },
+      });
+      if (!previous || previous.id !== id)
+        throw new NotFoundException('Current assessment not found.');
+      await tx.expertiseVersion.update({
+        where: { id, workspaceId, userId },
+        data: { updatedAt: new Date() },
+      });
+      const newer = await tx.expertiseVersion.findFirst({
+        where: { workspaceId, userId, version: { gt: previous.version } },
+        select: { id: true },
+      });
+      if (newer)
+        throw new ConflictException('A newer assessment already exists.');
+      if (
+        previous.status !== 'SUBMITTED' ||
+        previous.marksObtained === null ||
+        previous.intake === null
+      ) {
+        throw new ConflictException(
+          'Complete grading before requesting a retake.',
+        );
+      }
+      const scope = { workspaceId, userId };
+      await tx.retakeRequest.createMany({ data: scope, skipDuplicates: true });
+      return tx.retakeRequest.findFirstOrThrow({
+        where: { ...scope, status: { in: ['PENDING', 'APPROVED'] } },
+        select: { id: true, status: true },
+      });
+    });
+  }
+
+  async decideRetake(actor: AuthUserPayload, id: string, body: unknown) {
+    if (actor.role !== 'PM') throw new ForbiddenException();
+    const input = body as {
+      approve?: unknown;
+      durationMin?: unknown;
+      totalMarks?: unknown;
+    } | null;
+    if (typeof input?.approve !== 'boolean')
+      throw new BadRequestException('Provide an approve decision.');
+    const { approve, durationMin, totalMarks } = input;
+    if (
+      approve &&
+      (typeof durationMin !== 'number' ||
+        !Number.isInteger(durationMin) ||
+        durationMin < 1 ||
+        durationMin > 180 ||
+        typeof totalMarks !== 'number' ||
+        !Number.isInteger(totalMarks) ||
+        totalMarks < 1 ||
+        totalMarks > 1000)
+    ) {
+      throw new BadRequestException(
+        'Set minutes from 1 to 180 and total marks from 1 to 1000.',
+      );
+    }
+    const { workspaceId, sub: pmId } = actor;
+    return this.prisma.$transaction(async (tx) => {
+      const scope = {
+        id,
+        workspaceId,
+        user: { workspaceId, pmId, archivedAt: null },
+      };
+      const pending = await tx.retakeRequest.findFirst({
+        where: { ...scope, status: 'PENDING' },
+        select: { userId: true },
+      });
+      const previous =
+        pending &&
+        (await tx.expertiseVersion.findFirst({
+          where: { workspaceId, userId: pending.userId },
+          orderBy: { version: 'desc' },
+        }));
+      if (previous) {
+        await tx.expertiseVersion.update({
+          where: { id: previous.id, workspaceId },
+          data: { updatedAt: new Date() },
+        });
+      }
+      const [request] = await tx.retakeRequest.updateManyAndReturn({
+        where: { ...scope, status: 'PENDING' },
+        data: {
+          status: approve ? 'USED' : 'REJECTED',
+          decidedById: pmId,
+          decidedAt: new Date(),
+          minutes: approve ? Number(durationMin) : null,
+          totalMarks: approve ? Number(totalMarks) : null,
+        },
+        select: { id: true, userId: true, status: true },
+      });
+      if (!request) {
+        const saved = await tx.retakeRequest.findFirst({
+          where: scope,
+          select: {
+            id: true,
+            status: true,
+            expertiseVersion: { select: { id: true } },
+          },
+        });
+        if (!saved) throw new NotFoundException('Retake request not found.');
+        return saved;
+      }
+      if (!approve)
+        return { id, status: request.status, expertiseVersion: null };
+      if (
+        !previous ||
+        previous.status !== 'SUBMITTED' ||
+        previous.marksObtained === null ||
+        previous.intake === null
+      ) {
+        throw new ConflictException('Previous assessment must be graded.');
+      }
+      const expertiseVersion = await tx.expertiseVersion.create({
+        data: {
+          workspaceId,
+          userId: request.userId,
+          version: previous.version + 1,
+          retakeRequestId: id,
+          status: 'READY_TO_START',
+          startedAt: null,
+          durationMin: Number(durationMin),
+          totalMarks: Number(totalMarks),
+          intake: previous.intake,
+          joiningRole: previous.joiningRole,
+          experience: previous.experience,
+          confidence: previous.confidence,
+          improvements: previous.improvements,
+          goals: previous.goals,
+        },
+        select: { id: true },
+      });
+      return { id, status: request.status, expertiseVersion };
+    });
   }
 }

@@ -284,4 +284,43 @@ export class AssessmentController {
     if (!request.user) throw new UnauthorizedException();
     return this.expertiseRecommendations.read(request.user, id);
   }
+
+  @Get('intakes/:id/latest-result')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  latestResult(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.latestGradedResult(request.user, id);
+  }
+
+  @Get('retakes')
+  @Roles('USER', 'PM')
+  retakes(@Req() request: Partial<AuthenticatedRequest>) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.retakes(request.user);
+  }
+
+  @Post('intakes/:id/retake')
+  @HttpCode(200)
+  requestRetake(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.requestRetake(request.user, id);
+  }
+
+  @Patch('retakes/:id')
+  @Roles('PM')
+  decideRetake(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.decideRetake(request.user, id, body);
+  }
 }

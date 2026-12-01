@@ -43,6 +43,7 @@ const PM_NAV = [
   { href: "/pm/daily-sprints", label: "Daily Sprints", icon: ClipboardList },
   { href: "/pm/courses", label: "Learning Roadmap", icon: BookOpen },
   { href: "/pm/reports", label: "Reports", icon: FileText },
+  { href: "/pm/assessment", label: "Skill Assessment", icon: Brain },
   { href: "/pm/attendance", label: "Attendance", icon: CalendarCheck },
   { href: "/pm/gamification", label: "Gamification", icon: Trophy },
   { href: "/pm/policy", label: "Policy", icon: ScrollText },
@@ -220,7 +221,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
           {hideNav && <span className="text-sm font-semibold">BS23 Training Workspace</span>}
           {role === "PM" && !hideNav && <PmSearch userId={user.id} />}
           <div className="flex-1" />
-          {!hideNav && <NotificationBell userId={user.id} />}
+          {!hideNav && <NotificationBell key={user.id} userId={user.id} showAssessment={role === "PM"} />}
           <div className="relative" ref={menuRef}>
             <button onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100" aria-haspopup="menu" aria-expanded={menu}>
               <Avatar name={user.name} src={user.photoUrl} size={32} />

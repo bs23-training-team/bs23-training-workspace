@@ -44,6 +44,16 @@ export type Skill = { skillId: string; name: string; percentage: number | null; 
 export type Report = { marksObtained: number; totalMarks: number; strengths: Skill[]; practice: Skill[]; notAssessed: Skill[] };
 export type Recommendation = { id: string; title: string | null; skill: string | null; reason: string; courseId: string | null };
 export type Retake = { id: string; status: string; user: { name: string }; expertiseVersion: { id: string } | null };
+export type AssessmentNotice = { id: string; title: string; message: string; link: string; createdAt: string };
+export type SubmittedAnswer = {
+  questionId: string;
+  position: number;
+  question: string;
+  submittedAnswer: string | null;
+  skipped: boolean;
+  marks: number;
+  marksAwarded: number | null;
+};
 export type ProctorReport = {
   counts: Record<string, number>;
   events: { rule: string; occurredAt: string; questionId: string | null; question: { text: string } | null }[];
@@ -58,3 +68,5 @@ export async function currentAssessment(): Promise<Assessment | null> {
 }
 
 export const intakePath = (id: string) => `assessment/intakes/${encodeURIComponent(id)}`;
+export const pmIntakeUrl = (id: string) => `/pm/${intakePath(id)}`;
+export const assessmentNotices = () => api<AssessmentNotice[]>("assessment/notifications");

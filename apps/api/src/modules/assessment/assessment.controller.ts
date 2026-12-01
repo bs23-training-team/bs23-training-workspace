@@ -323,4 +323,15 @@ export class AssessmentController {
     if (!request.user) throw new UnauthorizedException();
     return this.assessment.decideRetake(request.user, id, body);
   }
+
+  @Get('intakes/:id/submitted-answers')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  readSubmittedAnswers(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.readSubmittedAnswers(request.user, id);
+  }
 }

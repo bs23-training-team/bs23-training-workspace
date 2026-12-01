@@ -6,19 +6,31 @@ import { Bell } from "lucide-react";
 import { useDB } from "@/lib/mock/store";
 import { awaitsDecision, hiddenFromBell, markRead, unreadCount } from "../mock-api";
 import { RetakeDecisionDialog } from "@/features/assessment";
+import { assessmentNotices, type AssessmentNotice } from "@/features/assessment/api";
 import { cn, timeAgo } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 
-export function NotificationBell({ userId }: { userId: string }) {
+export function NotificationBell({ userId, showAssessment = false }: { userId: string; showAssessment?: boolean }) {
   const db = useDB();
   const router = useRouter();
   const toast = useToast();
   const [retakeId, setRetakeId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [assessmentItems, setAssessmentItems] = useState<AssessmentNotice[]>([]);
+  const [assessmentError, setAssessmentError] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const items = db.notifications.filter((n) => n.recipientId === userId && !hiddenFromBell(db, n)).slice(0, 30);
   const unread = unreadCount(db, userId);
   const clearable = items.some((n) => !n.readAt && !awaitsDecision(db, n));
+
+  useEffect(() => {
+    if (!open || !showAssessment) return;
+    let active = true;
+    void assessmentNotices().then((notices) => {
+      if (active) { setAssessmentItems(notices); setAssessmentError(false); }
+    }).catch(() => { if (active) setAssessmentError(true); });
+    return () => { active = false; };
+  }, [open, showAssessment, userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +61,20 @@ export function NotificationBell({ userId }: { userId: string }) {
             )}
           </div>
           <ul className="max-h-96 overflow-y-auto">
-            {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">You&apos;re all caught up.</li>}
+            {showAssessment && <li className="border-b border-line px-4 py-3">
+              <button className="text-sm font-medium text-brand-700 hover:underline" onClick={() => { setOpen(false); router.push("/pm/assessment"); }}>
+                Assessment inbox
+              </button>
+              {assessmentError && <p className="text-xs text-muted">Assessment notifications could not be loaded.</p>}
+            </li>}
+            {showAssessment && assessmentItems.map(notice => <li key={notice.id}>
+              <button className="w-full px-4 py-3 text-left hover:bg-slate-50" onClick={() => { setOpen(false); router.push(notice.link); }}>
+                <span className="block text-sm font-medium">{notice.title}</span>
+                <span className="block text-sm text-muted">{notice.message}</span>
+                <span className="block text-xs text-slate-400">{timeAgo(notice.createdAt)}</span>
+              </button>
+            </li>)}
+            {items.length === 0 && (!showAssessment || assessmentItems.length === 0) && <li className="px-4 py-8 text-center text-sm text-muted">You&apos;re all caught up.</li>}
             {items.map((n) => (
               <li key={n.id}>
                 <button

@@ -3,6 +3,9 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AssessmentController } from './assessment.controller.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseSubmissionService } from './expertise-submission.service.js';
+import { ExpertiseProctoringService } from './expertise-proctoring.service.js';
+import { ExpertiseAnswersService } from './expertise-answers.service.js';
 import { ExpertiseQuestionsService } from './expertise-questions.service.js';
 import { ExpertiseTimerService } from './expertise-timer.service.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
@@ -13,6 +16,9 @@ import { IntakeQuestionsService } from './intake-questions.service.js';
   controllers: [AssessmentController],
   providers: [
     AssessmentService,
+    ExpertiseSubmissionService,
+    ExpertiseProctoringService,
+    ExpertiseAnswersService,
     ExpertiseQuestionsService,
     ExpertiseTimerService,
     IntakeQuestionsService,

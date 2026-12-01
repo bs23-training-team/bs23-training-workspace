@@ -7,6 +7,8 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import type { UserResource } from '../src/generated/prisma/enums.js';
 import { AssessmentModule } from '../src/modules/assessment/assessment.module.js';
+import { ExpertiseSubmissionJob } from '../src/modules/assessment/expertise-submission.job.js';
+import { ExpertiseSubmissionService } from '../src/modules/assessment/expertise-submission.service.js';
 import { openRouterJson } from '../src/modules/assessment/openrouter.js';
 import type { PlannedQuestion } from '../src/modules/assessment/expertise-question-plan.js';
 import { PrismaModule } from '../src/prisma/prisma.module.js';
@@ -107,6 +109,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       if (workspaceId) {
         await prisma.session.deleteMany({ where: { workspaceId } });
         await prisma.notification.deleteMany({ where: { workspaceId } });
+        await prisma.proctoringViolation.deleteMany({ where: { workspaceId } });
+        await prisma.expertiseAnswer.deleteMany({ where: { workspaceId } });
         await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
         await prisma.questionOption.deleteMany({ where: { workspaceId } });
         await prisma.question.deleteMany({ where: { workspaceId } });
@@ -121,7 +125,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     }
   });
 
-  const call = (method: 'get' | 'post' | 'patch', path: string, token: string) =>
+  const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, token: string) =>
     request(app.getHttpServer())[method](`/assessment${path}`).set('Authorization', `Bearer ${token}`);
 
   it('returns an empty 200 before the trainee submits an intake', async () => {
@@ -213,6 +217,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       await call(method, path + route, archived).expect(401);
     }
     await call('post', path + '/start', trainee).expect(409);
+    await call('post', path + '/submit', trainee).expect(409);
     await call('get', path + '/timer', trainee).expect(409);
 
     const model = vi.mocked(openRouterJson);
@@ -256,11 +261,131 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     const questions = await call('get', path + '/question-set', trainee).expect(200);
     expect(questions.body.questions).toHaveLength(generated.body.questionCount);
     expect(questions.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric)"/);
+    const selected = questions.body.questions[0].question;
+    const written = questions.body.questions.find(
+      (item: { question: { type: string } }) => item.question.type === 'SHORT',
+    ).question;
+    const option = selected.questionOptions[0].id;
+    const answerPath = `${path}/answers/${selected.id}`;
+    const writtenPath = `${path}/answers/${written.id}`;
+    const otherOption = questions.body.questions.find(
+      (item: { question: { id: string; type: string } }) =>
+        item.question.id !== selected.id && item.question.type === 'MCQ',
+    ).question.questionOptions[0].id;
+    await call('put', answerPath, trainee).send({ selectedOptionId: otherOption }).expect(400);
+    await call('put', answerPath, trainee).send({ text: 'Not an option' }).expect(400);
+    await call('put', writtenPath, trainee).send({ text: '   ' }).expect(400);
+    await call('put', writtenPath, trainee).send({ text: 'a'.repeat(20_001) }).expect(400);
+    for (const [method, route] of [
+      ['get', '/answers'], ['put', `/answers/${selected.id}`],
+      ['delete', `/answers/${selected.id}`], ['post', '/submit'], ['post', '/proctoring'],
+    ] as const) {
+      await call(method, path + route, pm).expect(403);
+      await call(method, path + route, archived).expect(401);
+    }
+    await call('put', answerPath, otherTrainee).send({ selectedOptionId: option }).expect(404);
+    await call('put', answerPath, trainee).send({ selectedOptionId: option }).expect(200);
+    await call('put', writtenPath, trainee).send({ text: 'A written answer.' }).expect(200);
+    const resumed = await call('get', path + '/answers', trainee).expect(200);
+    expect(resumed.body.answers).toEqual(expect.arrayContaining([
+      { questionId: selected.id, answer: { selectedOptionId: option, text: null } },
+      { questionId: written.id, answer: { selectedOptionId: null, text: 'A written answer.' } },
+    ]));
+    await call('delete', writtenPath, trainee).expect(200);
+    const cleared = await call('get', path + '/answers', trainee).expect(200);
+    expect(cleared.body.answers).toContainEqual({ questionId: written.id, answer: null });
+
+    const event = { eventId: 'away-once', rule: 'AWAY' };
+    await call('post', path + '/proctoring', trainee).send({
+      eventId: 'paste-mcq', rule: 'ANSWER_PASTE', questionId: selected.id,
+    }).expect(400);
+    await call('post', path + '/proctoring', trainee).send(event).expect(200);
+    await call('post', path + '/proctoring', trainee).send(event).expect(200);
+    await call('get', path + '/proctoring', otherPm).expect(404);
+    const proctoring = await call('get', path + '/proctoring', pm).expect(200);
+    expect(proctoring.body.counts.AWAY).toBe(1);
+    await prisma.proctoringViolation.createMany({
+      data: Array.from({ length: 199 }, (_, index) => ({
+        workspaceId: workspaceId!, expertiseVersionId: ready.body.id,
+        eventId: `cap-${index}`, rule: 'AWAY' as const, occurredAt: new Date(),
+      })),
+    });
+    const capped = await call('post', path + '/proctoring', trainee)
+      .send({ eventId: 'over-cap', rule: 'AWAY' }).expect(200);
+    expect(capped.body.counts.AWAY).toBe(200);
     await prisma.expertiseVersion.update({
       where: { id: ready.body.id }, data: { startedAt: new Date(Date.now() - 60 * 60_000) },
     });
     await call('get', path + '/question-set', trainee).expect(409);
+    await call('put', answerPath, trainee).send({ selectedOptionId: option }).expect(409);
+    const submitted = await call('post', path + '/submit', trainee).expect(200);
+    expect(submitted.body).toMatchObject({ status: 'SUBMITTED', endReason: 'TIME_UP' });
+    const repeatedSubmit = await call('post', path + '/submit', trainee).expect(200);
+    expect(repeatedSubmit.body).toEqual(submitted.body);
+    const answerRows = await prisma.expertiseAnswer.findMany({
+      where: { expertiseVersionId: ready.body.id },
+      select: { questionId: true, selectedOptionId: true, skipped: true },
+    });
+    expect(answerRows).toHaveLength(generated.body.questionCount);
+    expect(answerRows).toContainEqual({ questionId: selected.id, selectedOptionId: option, skipped: false });
+    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: true });
   });
+
+  async function seedAttempts(
+    inputs: { status: 'IN_PROGRESS' | 'READY_TO_START' | 'SUBMITTED'; startedAt: Date | null }[],
+  ) {
+    const attempts = inputs.map((input, index) => ({
+      ...input, id: randomUUID(), workspaceId: workspaceId!, userId, version: 1000 + index,
+      durationMin: 15, totalMarks: 1, questionsGeneratedAt: new Date(),
+      joiningRole: 'Backend', experience: '', confidence: '', improvements: [], goals: '',
+    }));
+    const questions = attempts.map(() => ({
+      id: randomUUID(), workspaceId: workspaceId!, text: 'Worker test question', type: 'SHORT' as const,
+    }));
+    await prisma.$transaction([
+      prisma.expertiseVersion.createMany({ data: attempts }),
+      prisma.question.createMany({ data: questions }),
+      prisma.expertiseQuestion.createMany({ data: attempts.map(({ id }, index) => ({
+        expertiseVersionId: id, questionId: questions[index].id, position: 1,
+        category: 'THEORY', topic: 'SQL', marks: 1, estimatedMinutes: 1,
+      })) }),
+    ]);
+    return attempts;
+  }
+
+  it('submits an exam before the deadline and only sweeps expired attempts across pages', async () => {
+    const now = new Date();
+    const expired = new Date(now.getTime() - 60 * 60_000);
+    // Started more than a minute ago so this also exercises the worker's deadline check.
+    const running = new Date(now.getTime() - 2 * 60_000);
+    const attempts = await seedAttempts([
+      { status: 'IN_PROGRESS', startedAt: running },
+      { status: 'IN_PROGRESS', startedAt: running },
+      { status: 'READY_TO_START', startedAt: null },
+      { status: 'SUBMITTED', startedAt: expired },
+      ...Array.from({ length: 101 }, () => ({ status: 'IN_PROGRESS' as const, startedAt: expired })),
+    ]);
+    const [onTime, ...rest] = attempts;
+    const response = await call('post', `/intakes/${onTime.id}/submit`, trainee).expect(200);
+    expect(response.body).toMatchObject({ status: 'SUBMITTED', endReason: 'SUBMITTED' });
+
+    const untouchedIds = rest.slice(0, 3).map(({ id }) => id);
+    const untouched = () => prisma.expertiseVersion.findMany({
+      where: { id: { in: untouchedIds } }, orderBy: { id: 'asc' },
+    });
+    const before = await untouched();
+    const worker = new ExpertiseSubmissionJob(prisma, new ExpertiseSubmissionService(prisma));
+    expect(await worker.sweep(now)).toBe(101);
+    expect(await worker.sweep(now)).toBe(0);
+    expect(await untouched()).toEqual(before);
+    const expiredIds = rest.slice(3).map(({ id }) => id);
+    expect(await prisma.expertiseVersion.count({
+      where: { id: { in: expiredIds }, status: 'SUBMITTED', endReason: 'TIME_UP', submittedAt: { not: null } },
+    })).toBe(101);
+    expect(await prisma.expertiseAnswer.count({
+      where: { expertiseVersionId: { in: expiredIds }, skipped: true },
+    })).toBe(101);
+  }, 30_000);
 
   it('limits failed exam question generation per trainee', async () => {
     const intake = await call('post', '/intake', otherTrainee).send(form).expect(200);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Button, Select } from "@/components/ui/ui";
+import { Button, Badge, Select } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "../errors";
 import { assignCourse, getAssignees, listAssignablePeople, unassignCourse } from "../dev-assignments";
@@ -71,7 +71,14 @@ export function AssignCourseBar({ courseId }: { courseId: string }) {
 
   return (
     <div className="mt-4 rounded-xl border border-line bg-slate-50 p-4">
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted">Preview only</p>
+        <Badge tone="amber">Preview only</Badge>
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        The assignments are sample data kept in this browser&apos;s localStorage. They are not saved on the server yet.
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
         <div className="min-w-[200px] flex-1">
           <label htmlFor={`assign-to-${courseId}`} className="block text-xs font-medium text-ink">
             Assign to user

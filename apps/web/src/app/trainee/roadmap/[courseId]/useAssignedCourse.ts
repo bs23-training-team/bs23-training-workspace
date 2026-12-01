@@ -7,8 +7,9 @@ import { getAssignedCourseIds } from "@/features/course-roadmap/dev-assignments"
  * Is this course assigned to this person?
  *
  * Until the assignment backend lands the answer comes from the temporary dev layer (localStorage).
- * The check is done before the course content is shown, so a trainee cannot open a course that was
- * never assigned to them.
+ * This is a UI check only, NOT access control: `GET /courses/:id` returns any course of the workspace,
+ * including the ones that were never approved, so a trainee who knows the id can open the course
+ * regardless of this answer.
  */
 export function useAssignedCourse(courseId: string, userId: string) {
   const [assigned, setAssigned] = useState(false);

@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Badge, Button, EmptyState, ErrorState, PageHeader } from "@/components/ui/ui";
+import { Badge, Button, EmptyState, ErrorState, PageHeader } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
-import { CourseCard, errorMessage, fetchCourses, generateCourse, getWorkspaceId, hasWorkspaceId, type Course } from "@/features/course-roadmap";
+import { CourseCard, errorMessage, fetchCourses, generateCourse, type Course } from "@/features/course-roadmap";
 
 type GenerateState =
   | { status: "idle" }
@@ -25,44 +24,43 @@ function CoursesList() {
   const searchParams = useSearchParams();
   const toast = useToast();
 
-  const workspaceId = getWorkspaceId();
-  const generateTitle = (searchParams.get("generate") ?? "").trim();
+  const requestedTitle = (searchParams.get("generate") ?? "").trim();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [generate, setGenerate] = useState<GenerateState>({ status: "idle" });
-
-  // React runs effects twice in StrictMode, and the generation takes minutes, so it must not run twice.
-  const startedRef = useRef(false);
+  // The title from ?generate=... is only a request: the PM still has to confirm it.
+  // `dismissed` is the title the PM already answered, so the question does not come back on its own.
+  const [dismissed, setDismissed] = useState<string | null>(null);
 
   const loadCourses = useCallback(async () => {
-    if (!workspaceId) {
-      setLoading(false);
-      return;
-    }
     setListError(null);
     try {
-      const loaded = await fetchCourses(workspaceId);
+      const loaded = await fetchCourses();
       setCourses(loaded);
     } catch (e) {
       setListError(errorMessage(e, "Could not load the courses."));
     } finally {
       setLoading(false);
     }
-  }, [workspaceId]);
+  }, []);
 
   useEffect(() => {
     // The load is started in a microtask, so no state is set synchronously in the effect body.
     void Promise.resolve().then(() => loadCourses());
   }, [loadCourses]);
 
+  // The generation takes minutes, so a second click must not start it again.
+  const runningRef = useRef(false);
+
   const runGenerate = useCallback(
     async (title: string) => {
-      if (!workspaceId) return;
+      if (runningRef.current) return;
+      runningRef.current = true;
       setGenerate({ status: "running", title });
       try {
-        await generateCourse(workspaceId, title);
+        await generateCourse(title);
         // The query parameter goes away so a reload does not start the AI again.
         router.replace("/pm/courses");
         await loadCourses();
@@ -70,18 +68,28 @@ function CoursesList() {
         toast(`"${title}" is ready.`);
       } catch (e) {
         setGenerate({ status: "failed", title, message: errorMessage(e, "The course could not be generated.") });
+      } finally {
+        runningRef.current = false;
       }
     },
-    [loadCourses, router, toast, workspaceId],
+    [loadCourses, router, toast],
   );
 
-  // Generate exactly once, and only when the page was opened with ?generate=<title>.
-  useEffect(() => {
-    if (!generateTitle || !workspaceId) return;
-    if (startedRef.current) return;
-    startedRef.current = true;
-    void runGenerate(generateTitle);
-  }, [generateTitle, runGenerate, workspaceId]);
+  // ?generate=<title> asks for the title; it never starts the generation on its own.
+  const pendingTitle = requestedTitle && requestedTitle !== dismissed ? requestedTitle : null;
+
+  const cancelPending = () => {
+    setDismissed(requestedTitle);
+    // The parameter goes away too, so a reload does not ask again.
+    router.replace("/pm/courses");
+  };
+
+  const startPending = () => {
+    const title = pendingTitle;
+    if (!title) return;
+    setDismissed(title);
+    void runGenerate(title);
+  };
 
   const retryGenerate = () => {
     if (generate.status === "failed") void runGenerate(generate.title);
@@ -94,11 +102,20 @@ function CoursesList() {
         description="Courses for your trainees. Open one to see its roadmap: the modules to work through, in order."
       />
 
-      {!hasWorkspaceId() && (
-        <div className="mb-4">
-          <Alert tone="amber" title="No workspace configured">
-            Create <code className="font-mono">Course</code> 
-          </Alert>
+      {pendingTitle && (
+        <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-4" role="note">
+          <p className="text-sm font-semibold text-ink">Generate &apos;{pendingTitle}&apos;?</p>
+          <p className="mt-1 text-sm text-muted">
+            The AI writes the whole course: outline, lessons, references and videos. This takes a few minutes.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={startPending}>
+              Generate
+            </Button>
+            <Button size="sm" variant="secondary" onClick={cancelPending}>
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
 
@@ -111,7 +128,7 @@ function CoursesList() {
         </ul>
       ) : listError ? (
         <ErrorState message={listError} onRetry={() => void loadCourses()} />
-      ) : courses.length === 0 && generate.status !== "running" ? (
+      ) : courses.length === 0 && generate.status !== "running" && generate.status !== "failed" ? (
         <EmptyState
           title="No courses yet"
           description="Courses appear here once they are generated. A skill assessment can suggest one for you to create."
@@ -155,11 +172,7 @@ function CoursesList() {
       )}
 
       <p className="mt-6 text-xs text-muted">
-        Want a specific course? Ask for it in a skill assessment, or{" "}
-        <Link href="/pm/courses?generate=React" className="text-brand-700 underline hover:text-brand-600">
-          generate one now
-        </Link>
-        .
+        Want a specific course? Ask for it in a skill assessment.
       </p>
     </div>
   );

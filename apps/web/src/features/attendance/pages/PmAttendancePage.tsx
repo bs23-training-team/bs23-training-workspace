@@ -2,90 +2,117 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { useMe } from "@/features/shell";
-import { addManualAttendance, decideLeave, mapTeamsIdentity, resolveReconciliation } from "../mock-api";
-import { integration, nameOf, pmPeople } from "@/lib/mock/selectors";
-import { MeetingAttendanceTable } from "../components/attendance";
-import { ErpAttendance, dmy, reconDates } from "../components/erp-attendance-table";
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
+import { createManualAttendance, decideLeaveRequest, errorText, getManagedTrainees, getMeetingRecords, listLeave, listReconciliations, resolveReconciliationRequest } from "../api";
+import { useLoad } from "../hooks";
+import type { ManagedTrainee } from "../types";
+import { ErpAttendance, dmy } from "../components/erp-attendance-table";
+import { MeetingRecordsTable } from "../components/meeting-records-table";
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { addDays, formatDate, formatDateTime, todayISO } from "@/lib/utils";
 
+type PickKey = "trainee" | "central" | "industrial" | "sbu";
+const PICKERS: { key: PickKey; id: string; label: string; all: string; resource: ManagedTrainee["resource"] }[] = [
+  { key: "trainee", id: "aw", label: "Trainee", all: "All users", resource: "TRAINEE" },
+  { key: "central", id: "awc", label: "Central RND", all: "All Central RND", resource: "CENTRAL_RND" },
+  { key: "industrial", id: "awi", label: "Industrial attachment", all: "All industrial attachment", resource: "INDUSTRIAL_ATTACHMENT" },
+  { key: "sbu", id: "aws", label: "SBU", all: "All SBU", resource: "SBU" },
+];
+
+/** PM page "Attendance": ERP attendance and reconciliation, DS meeting notes, and leave requests. Data comes from the API. */
 export default function AttendancePage() {
-  const { db, user } = useMe();
   const toast = useToast();
   const today = todayISO();
-  const trainees = pmPeople(db, user.id);
-  const ids = trainees.map((t) => t.userId);
   const [tab, setTab] = useState<"erp" | "teams" | "leave">("erp");
-  // Four user pickers (Trainee, Central RND, Industrial attachment, SBU) list the same people; the one used last applies.
-  const [pick, setPick] = useState<{ trainee: string; central: string; industrial: string; sbu: string }>({ trainee: "", central: "", industrial: "", sbu: "" });
+  const [pick, setPick] = useState<Record<PickKey, string>>({ trainee: "", central: "", industrial: "", sbu: "" });
+  const choose = (key: PickKey, value: string) => setPick({ trainee: "", central: "", industrial: "", sbu: "", [key]: value });
   const who = pick.trainee || pick.central || pick.industrial || pick.sbu;
-  const choose = (key: keyof typeof pick, value: string) => setPick({ trainee: "", central: "", industrial: "", sbu: "", [key]: value });
-  const [from, setFrom] = useState(addDays(today, -14));
-  const [to, setTo] = useState(addDays(today, -1));
-  const [manual, setManual] = useState<{ traineeUserId: string; date: string; entry: string; exit: string } | null>(null);
-  const [manualError, setManualError] = useState("");
+  const [from, setFrom] = useState(addDays(today, -30)); // the previous month up to today
+  const [to, setTo] = useState(today);
   const [decision, setDecision] = useState<{ id: string; approve: boolean; note: string } | null>(null);
   const [decisionError, setDecisionError] = useState("");
-  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [decisionBusy, setDecisionBusy] = useState(false);
   const [ask, setAsk] = useState<{ title: string; message: string; label: string; run: () => void } | null>(null);
-  const done = (r: { ok: boolean; error?: string }, msg: string) => toast(r.ok ? msg : r.error ?? "Something went wrong.", r.ok ? "success" : "error");
-  const erp = integration(db, "ERP");
-  const selected = who ? [who] : ids;
-  const recon = db.reconciliations.filter((r) => ids.includes(r.traineeUserId));
-  const leaves = db.leaveRequests.filter((l) => ids.includes(l.traineeUserId) && (!who || l.traineeUserId === who)).sort((a, b) => (a.status === "PENDING" ? -1 : 1) - (b.status === "PENDING" ? -1 : 1));
-  const meetings = db.meetingAttendance
-    .filter((m) => (m.traineeUserId ? selected.includes(m.traineeUserId) : !who) && m.scheduledStart.slice(0, 10) >= from && m.scheduledStart.slice(0, 10) <= to)
-    .sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
-  const unmapped = db.meetingAttendance.filter((m) => m.status === "UNMAPPED");
-  const reviewed = decision ? db.leaveRequests.find((x) => x.id === decision.id) : undefined;
+
+  // The users this PM manages, from the API. The ERP and Teams routes read one user at a time (the API refuses the rest).
+  const people = useLoad("managed-trainees", getManagedTrainees);
+  const list = people.data ?? [];
+  const shownId = who || list[0]?.userId; // ERP and DS notes need one user: the first one until the PM picks another
+  const shown = list.find((t) => t.userId === shownId);
+
+  const recon = useLoad("pm-recon", () => listReconciliations());
+  const leaves = useLoad("pm-leave", () => listLeave());
+  const reconRows = (recon.data ?? []).filter((r) => !who || r.traineeUserId === who);
+  const leaveRows = (leaves.data ?? [])
+    .filter((l) => !who || l.traineeUserId === who)
+    .sort((a, b) => (a.status === "PENDING" ? -1 : 1) - (b.status === "PENDING" ? -1 : 1));
+  const pending = (leaves.data ?? []).filter((l) => l.status === "PENDING").length;
+  const reviewed = decision ? (leaves.data ?? []).find((x) => x.id === decision.id) : undefined;
+
+  // Teams tab: one user when the PM picked one, otherwise every user the PM manages.
+  const meetings = useLoad(
+    `${who}|${from}|${to}`,
+    tab === "teams" && from <= to ? () => getMeetingRecords({ traineeId: who || undefined, from, to }) : null,
+  );
+  const [erpVersion, setErpVersion] = useState(0); // bumped after a PM-entered record so the table loads again
+  const [manualBusy, setManualBusy] = useState(false);
+
+  const [manual, setManual] = useState<{ traineeUserId: string; date: string; entry: string; exit: string } | null>(null);
+  const [manualError, setManualError] = useState("");
+
+  const saveDecision = async () => {
+    if (!decision) return;
+    if (!decision.note.trim()) return setDecisionError("A note is required for the decision.");
+    setDecisionBusy(true);
+    setDecisionError("");
+    try {
+      await decideLeaveRequest(decision.id, decision.approve, decision.note.trim());
+      setDecision(null);
+      toast("Decision recorded.");
+      leaves.reload();
+    } catch (e) {
+      setDecisionError(errorText(e));
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
+
+  const resolve = async (id: string) => {
+    try {
+      await resolveReconciliationRequest(id);
+      toast("Request marked resolved.");
+    } catch (e) {
+      toast(errorText(e), "error");
+    } finally {
+      recon.reload();
+    }
+  };
 
   return (
     <div>
       <PageHeader title="Attendance" description="ERP is the official source for office attendance. Absent is worked out, not entered: a working day with no record and no approved leave, once the ERP data is in." />
+
+      {people.error && (
+        <div className="mb-4">
+          <ErrorState message={people.error} onRetry={people.reload} />
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Field label="Trainee" htmlFor="aw">
-          <Select id="aw" value={pick.trainee} onChange={(e) => choose("trainee", e.target.value)} className="w-56">
-            <option value="">All users</option>
-            {trainees.map((t) => (
-              <option key={t.userId} value={t.userId}>
-                {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Central RND" htmlFor="awc">
-          <Select id="awc" value={pick.central} onChange={(e) => choose("central", e.target.value)} className="w-56">
-            <option value="">All Central RND</option>
-            {trainees.map((t) => (
-              <option key={t.userId} value={t.userId}>
-                {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Industrial attachment" htmlFor="awi">
-          <Select id="awi" value={pick.industrial} onChange={(e) => choose("industrial", e.target.value)} className="w-56">
-            <option value="">All industrial attachment</option>
-            {trainees.map((t) => (
-              <option key={t.userId} value={t.userId}>
-                {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="SBU" htmlFor="aws">
-          <Select id="aws" value={pick.sbu} onChange={(e) => choose("sbu", e.target.value)} className="w-56">
-            <option value="">All SBU</option>
-            {trainees.map((t) => (
-              <option key={t.userId} value={t.userId}>
-                {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {PICKERS.map((p) => (
+          <Field key={p.key} label={p.label} htmlFor={p.id}>
+            <Select id={p.id} value={pick[p.key]} onChange={(e) => choose(p.key, e.target.value)} className="w-56" disabled={people.loading}>
+              <option value="">{p.all}</option>
+              {list
+                .filter((t) => t.resource === p.resource)
+                .map((t) => (
+                  <option key={t.userId} value={t.userId}>
+                    {t.name} ({t.userId})
+                  </option>
+                ))}
+            </Select>
+          </Field>
+        ))}
         {tab === "teams" && (
           <>
             <Field label="From" htmlFor="af">
@@ -104,7 +131,7 @@ export default function AttendancePage() {
         tabs={[
           { id: "erp", label: "ERP attendance" },
           { id: "teams", label: "Teams meetings" },
-          { id: "leave", label: `Leave requests${leaves.filter((l) => l.status === "PENDING").length ? ` (${leaves.filter((l) => l.status === "PENDING").length})` : ""}` },
+          { id: "leave", label: `Leave requests${pending ? ` (${pending})` : ""}` },
         ]}
       />
 
@@ -112,117 +139,109 @@ export default function AttendancePage() {
         <div className="space-y-6">
           <Card
             title="ERP attendance"
-            description="Fetched from the Brain Station 23 ERP API."
+            description={shown ? `Fetched from the Brain Station 23 ERP API. Showing ${shown.name} (${shown.userId}); pick another user above.` : "Fetched from the Brain Station 23 ERP API."}
             action={
-              erp.status !== "Connected" && (
-                <Button size="sm" variant="secondary" onClick={() => { setManualError(""); setManual({ traineeUserId: who || ids[0], date: addDays(today, -1), entry: "09:00", exit: "18:00" }); }}>
-                  <Plus className="h-4 w-4" /> Add PM-entered record
-                </Button>
-              )
+              <Button size="sm" variant="secondary" disabled={!shownId} onClick={() => { setManualError(""); setManual({ traineeUserId: shownId ?? "", date: addDays(today, -1), entry: "09:00", exit: "18:00" }); }}>
+                <Plus className="h-4 w-4" /> Add PM-entered record
+              </Button>
             }
           >
-            <ErpAttendance key={who || "all"} db={db} traineeIds={selected} />
+            {people.loading && <Loading label="Loading your users…" />}
+            {!people.loading && !people.error && !shownId && <EmptyState title="You manage no users yet." />}
+            {shownId && <ErpAttendance key={`${shownId}|${erpVersion}`} traineeId={shownId} />}
           </Card>
           <Card title="Reconciliation requests" description="Source records are never edited; corrections are reconciled with a reason.">
-            {recon.length === 0 ? (
-              <p className="text-sm text-muted">No reconciliation requests.</p>
-            ) : (
-              <Table head={["User", "Dates", "What is wrong", "Requested", "Status", ""]}>
-                {recon.map((r) => (
-                  <tr key={r.id}>
-                    <Td className="font-medium">{nameOf(db, r.traineeUserId)}</Td>
-                    <Td className="max-w-xs whitespace-normal">
-                      {reconDates(r.recordRef)?.map((d) => (
-                        <Badge key={d} className="mr-1">
-                          {dmy(d)}
-                        </Badge>
-                      )) ?? r.recordRef}
-                    </Td>
-                    <Td className="max-w-xs whitespace-normal">{r.reason}</Td>
-                    <Td>{formatDateTime(r.createdAt)}</Td>
-                    <Td>
-                      <StatusBadge status={r.status === "OPEN" ? "Pending" : "Resolved"} />
-                    </Td>
-                    <Td>
-                      {r.status === "OPEN" && (
-                        <Button size="sm" variant="secondary" onClick={() => setAsk({ title: "Mark as resolved?", message: `Mark ${nameOf(db, r.traineeUserId)}'s reconciliation request as resolved? Fix or add the attendance record first. This cannot be undone.`, label: "Mark resolved", run: () => done(resolveReconciliation(user.id, r.id), "Request marked resolved.") })}>
-                          Mark resolved
-                        </Button>
-                      )}
-                    </Td>
-                  </tr>
-                ))}
-              </Table>
-            )}
+            {recon.loading && <Loading label="Loading reconciliation requests…" />}
+            {recon.error && <ErrorState message={recon.error} onRetry={recon.reload} />}
+            {recon.data &&
+              (reconRows.length === 0 ? (
+                <p className="text-sm text-muted">No reconciliation requests.</p>
+              ) : (
+                <Table head={["User", "Dates", "What is wrong", "Requested", "Status", ""]}>
+                  {reconRows.map((r) => (
+                    <tr key={r.id}>
+                      <Td className="font-medium">{r.traineeName}</Td>
+                      <Td className="max-w-xs whitespace-normal">
+                        {r.dates.map((d) => (
+                          <Badge key={d} className="mr-1">
+                            {dmy(d)}
+                          </Badge>
+                        ))}
+                      </Td>
+                      <Td className="max-w-xs whitespace-normal">{r.reason}</Td>
+                      <Td>{formatDateTime(r.createdAt)}</Td>
+                      <Td>
+                        <StatusBadge status={r.status === "OPEN" ? "Pending" : "Resolved"} />
+                      </Td>
+                      <Td>
+                        {r.status === "OPEN" && (
+                          <Button size="sm" variant="secondary" onClick={() => setAsk({ title: "Mark as resolved?", message: `Mark ${r.traineeName}'s reconciliation request as resolved? Fix or add the attendance record first. This cannot be undone.`, label: "Mark resolved", run: () => void resolve(r.id) })}>
+                            Mark resolved
+                          </Button>
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </Table>
+              ))}
           </Card>
         </div>
       )}
 
       {tab === "teams" && (
         <div className="space-y-6">
-          {unmapped.length > 0 && (
-            <Card title="Unmapped Teams identities" description="Map each Teams identity to a user. Until mapped, it is not counted for anyone.">
-              <ul className="space-y-2">
-                {unmapped.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center gap-3 text-sm">
-                    <span className="font-mono text-xs">{m.teamsIdentity}</span>
-                    <Select aria-label="User to map" className="w-56" value={mapping[m.id] ?? ""} onChange={(e) => setMapping({ ...mapping, [m.id]: e.target.value })}>
-                      <option value="">Choose user</option>
-                      {trainees.map((t) => (
-                        <option key={t.userId} value={t.userId}>
-                          {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button size="sm" disabled={!mapping[m.id]} onClick={() => setAsk({ title: "Map this Teams identity?", message: `Map ${m.teamsIdentity} to ${nameOf(db, mapping[m.id])}? Their meetings will count for this user. This cannot be undone here.`, label: "Map identity", run: () => done(mapTeamsIdentity(user.id, m.id, mapping[m.id]), "Identity mapped.") })}>
-                      Map
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          <Card title="Meeting punctuality" description="A pending meeting report is not an absence.">
-            {from > to ? <Alert tone="red">End date cannot precede start date</Alert> : <MeetingAttendanceTable db={db} rows={meetings} showName />}
+          <Card title="DS meeting and DS file notes" description={`Read from the Blockers column of the DS sheet (there is no Teams API yet). ${who && shown ? `Showing ${shown.name} (${shown.userId}).` : "Showing all your users."} Previous month up to today by default.`}>
+            {from > to ? (
+              <Alert tone="red">End date cannot precede start date</Alert>
+            ) : (
+              <>
+                {meetings.loading && <Loading label="Loading DS notes…" />}
+                {meetings.error && <ErrorState message={meetings.error} onRetry={meetings.reload} />}
+                {meetings.data && <MeetingRecordsTable rows={meetings.data.items} showName />}
+              </>
+            )}
           </Card>
         </div>
       )}
 
       {tab === "leave" && (
         <Card>
-          {leaves.length === 0 ? (
-            <EmptyState title="No leave requests" />
-          ) : (
-            <Table head={["User", "Leave period", "Type / reason", "Status", "Decision"]}>
-              {leaves.map((l) => (
-                <tr key={l.id}>
-                  <Td>
-                    <span className="font-medium">{nameOf(db, l.traineeUserId)}</span>
-                    <span className="block text-xs text-muted">{db.trainees.find((t) => t.userId === l.traineeUserId)?.traineeId}</span>
-                  </Td>
-                  <Td>
-                    {formatDate(l.start)} – {formatDate(l.end)}
-                  </Td>
-                  <Td className="max-w-md whitespace-normal">
-                    <span className="font-medium">{l.type} leave</span>
-                    <span className="block text-muted">{l.reason}</span>
-                  </Td>
-                  <Td>
-                    <StatusBadge status={l.status === "PENDING" ? "Pending" : l.status === "APPROVED" ? "Approved" : "Declined"} />
-                  </Td>
-                  <Td className="max-w-xs whitespace-normal">
-                    {l.status === "PENDING" ? (
-                      <Button size="sm" onClick={() => { setDecisionError(""); setDecision({ id: l.id, approve: true, note: "" }); }}>
-                        Review
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted">{l.review ? `${l.review} — ${nameOf(db, l.reviewerId)}, ${formatDateTime(l.reviewedAt)}` : "—"}</span>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </Table>
-          )}
+          {leaves.loading && <Loading label="Loading leave requests…" />}
+          {leaves.error && <ErrorState message={leaves.error} onRetry={leaves.reload} />}
+          {leaves.data &&
+            (leaveRows.length === 0 ? (
+              <EmptyState title="No leave requests" />
+            ) : (
+              <Table head={["User", "Leave period", "Type / reason", "Status", "Decision"]}>
+                {leaveRows.map((l) => (
+                  <tr key={l.id}>
+                    <Td>
+                      <span className="font-medium">{l.traineeName}</span>
+                      <span className="block text-xs text-muted">{l.traineeUserId}</span>
+                    </Td>
+                    <Td>
+                      {formatDate(l.start)} – {formatDate(l.end)}
+                    </Td>
+                    <Td className="max-w-md whitespace-normal">
+                      <span className="font-medium">{l.type} leave</span>
+                      <span className="block text-muted">{l.reason}</span>
+                    </Td>
+                    <Td>
+                      <StatusBadge status={l.status === "PENDING" ? "Pending" : l.status === "APPROVED" ? "Approved" : "Declined"} />
+                    </Td>
+                    <Td className="max-w-xs whitespace-normal">
+                      {l.status === "PENDING" ? (
+                        <Button size="sm" onClick={() => { setDecisionError(""); setDecision({ id: l.id, approve: true, note: "" }); }}>
+                          Review
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted">{l.review ? `${l.review} — ${l.reviewerName ?? ""}, ${formatDateTime(l.reviewedAt ?? undefined)}` : "—"}</span>
+                      )}
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            ))}
         </Card>
       )}
 
@@ -235,14 +254,7 @@ export default function AttendancePage() {
             <Button variant="secondary" onClick={() => setDecision(null)}>
               Cancel
             </Button>
-            <Button
-              onClick={() => {
-                const r = decideLeave(user.id, decision!.id, decision!.approve, decision!.note);
-                if (!r.ok) return setDecisionError(r.error);
-                setDecision(null);
-                toast("Decision recorded. The user has been notified.");
-              }}
-            >
+            <Button loading={decisionBusy} onClick={saveDecision}>
               Save decision
             </Button>
           </>
@@ -253,7 +265,7 @@ export default function AttendancePage() {
             {reviewed && (
               <div>
                 <p className="text-sm text-muted">
-                  {nameOf(db, reviewed.traineeUserId)} · {formatDate(reviewed.start)} – {formatDate(reviewed.end)}
+                  {reviewed.traineeName} · {formatDate(reviewed.start)} – {formatDate(reviewed.end)}
                 </p>
                 <p className="mt-2 text-sm">{reviewed.reason}</p>
               </div>
@@ -281,21 +293,30 @@ export default function AttendancePage() {
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                const r = addManualAttendance(user.id, manual!);
-                if (!r.ok) return setManualError(r.error);
-                setManual(null);
-                toast('Record added and marked "PM-entered".');
+              disabled={manualBusy}
+              onClick={async () => {
+                setManualBusy(true);
+                setManualError("");
+                try {
+                  await createManualAttendance({ traineeUserId: manual!.traineeUserId, date: manual!.date, entry: manual!.entry, exit: manual!.exit || undefined });
+                  setManual(null);
+                  setErpVersion((v) => v + 1);
+                  toast('Record added and marked "PM-entered".');
+                } catch (e) {
+                  setManualError(errorText(e));
+                } finally {
+                  setManualBusy(false);
+                }
               }}
             >
-              Save record
+              {manualBusy ? "Saving…" : "Save record"}
             </Button>
           </>
         }
       >
         {manual && (
           <>
-            <Alert tone="amber">Allowed while ERP is not connected. The record is labelled “PM-entered” everywhere it appears.</Alert>
+            <Alert tone="amber">Allowed while ERP is not connected. The record is saved to the server and labelled “PM-entered”. The ERP sync never changes it.</Alert>
             {manualError && (
               <p role="alert" className="text-sm text-red-600">
                 {manualError}
@@ -303,9 +324,9 @@ export default function AttendancePage() {
             )}
             <Field label="User" htmlFor="mtr">
               <Select id="mtr" value={manual.traineeUserId} onChange={(e) => setManual({ ...manual, traineeUserId: e.target.value })}>
-                {trainees.filter((t) => t.attendanceMode === "PHYSICAL").map((t) => (
+                {list.map((t) => (
                   <option key={t.userId} value={t.userId}>
-                    {nameOf(db, t.userId)}{t.archivedAt ? " (archived)" : ""}
+                    {t.name} ({t.userId})
                   </option>
                 ))}
               </Select>

@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { createLeaveRequest, createReconciliation, errorText, getMyLeave, getMyReconciliations } from "../api";
 import { useLoad } from "../hooks";
 import type { LeaveInput } from "../types";
-import { ErpAttendance, dmy } from "../components/erp-attendance-api-table";
+import { ErpAttendance, dmy } from "../components/erp-attendance-table";
 import { DateMultiPicker } from "../components/date-multi-picker";
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";

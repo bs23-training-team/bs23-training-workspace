@@ -43,9 +43,13 @@ export class GrowthTriggersService {
     });
   }
 
-  /** A freeze was granted: it can extend a streak, so check the user's automatic badges. */
+  /**
+   * A day was frozen for the user (a PM freeze, or leave decided by the attendance module): it can
+   * change a streak, so recalculate the saved streak (FR-GRW-38), then check the automatic badges.
+   */
   async afterStreakChange(workspaceId: string, userId: string): Promise<void> {
     await this.safely(`after streak change of ${userId}`, async () => {
+      await this.streaks.recalc(workspaceId, userId);
       await this.badges.evaluateAuto(workspaceId, userId);
     });
   }

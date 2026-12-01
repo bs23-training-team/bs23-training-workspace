@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
   Param,
   Patch,
   Post,
+  Put,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -17,6 +19,9 @@ import { RolesGuard } from '../identity/guards/roles.guard.js';
 import type { AuthenticatedRequest } from '../identity/types.js';
 import { intakeFormOptions } from './intake-input.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseSubmissionService } from './expertise-submission.service.js';
+import { ExpertiseProctoringService } from './expertise-proctoring.service.js';
+import { ExpertiseAnswersService } from './expertise-answers.service.js';
 import { ExpertiseQuestionsService } from './expertise-questions.service.js';
 import { ExpertiseTimerService } from './expertise-timer.service.js';
 
@@ -26,6 +31,9 @@ import { ExpertiseTimerService } from './expertise-timer.service.js';
 export class AssessmentController {
   constructor(
     private readonly assessment: AssessmentService,
+    private readonly expertiseSubmission: ExpertiseSubmissionService,
+    private readonly expertiseProctoring: ExpertiseProctoringService,
+    private readonly expertiseAnswers: ExpertiseAnswersService,
     private readonly expertiseQuestions: ExpertiseQuestionsService,
     private readonly expertiseTimer: ExpertiseTimerService,
   ) {}
@@ -129,5 +137,68 @@ export class AssessmentController {
   ) {
     if (!request.user) throw new UnauthorizedException();
     return this.expertiseQuestions.generate(request.user, id);
+  }
+
+  @Get('intakes/:id/proctoring')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  readProctoring(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseProctoring.read(request.user, id);
+  }
+
+  @Post('intakes/:id/proctoring')
+  @HttpCode(200)
+  recordProctoringEvent(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseProctoring.record(request.user, id, body);
+  }
+
+  @Post('intakes/:id/submit')
+  @HttpCode(200)
+  submitAssessment(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseSubmission.submit(request.user, id);
+  }
+
+  @Get('intakes/:id/answers')
+  @Header('Cache-Control', 'no-store')
+  readAnswers(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseAnswers.read(request.user, id);
+  }
+
+  @Put('intakes/:id/answers/:questionId')
+  saveAnswer(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+    @Body() body: unknown,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseAnswers.save(request.user, id, questionId, body);
+  }
+
+  @Delete('intakes/:id/answers/:questionId')
+  clearAnswer(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+    @Param('questionId') questionId: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseAnswers.clear(request.user, id, questionId);
   }
 }

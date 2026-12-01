@@ -20,6 +20,13 @@ export function ownedAssessment(actor: AuthUserPayload, id: string) {
   return { id, userId, workspaceId, user: { workspaceId, archivedAt: null } };
 }
 
+export function assessmentReviewScope(actor: AuthUserPayload, id: string) {
+  const { sub, workspaceId } = actor;
+  return actor.role === 'PM'
+    ? { id, workspaceId, user: { pmId: sub, workspaceId } }
+    : ownedAssessment(actor, id);
+}
+
 export function expertiseDeadline(
   startedAt: Date,
   durationMin: number,

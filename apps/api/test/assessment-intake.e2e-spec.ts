@@ -107,6 +107,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       if (workspaceId) {
         await prisma.session.deleteMany({ where: { workspaceId } });
         await prisma.notification.deleteMany({ where: { workspaceId } });
+        await prisma.proctoringViolation.deleteMany({ where: { workspaceId } });
+        await prisma.expertiseAnswer.deleteMany({ where: { workspaceId } });
         await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
         await prisma.questionOption.deleteMany({ where: { workspaceId } });
         await prisma.question.deleteMany({ where: { workspaceId } });
@@ -121,7 +123,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     }
   });
 
-  const call = (method: 'get' | 'post' | 'patch', path: string, token: string) =>
+  const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, token: string) =>
     request(app.getHttpServer())[method](`/assessment${path}`).set('Authorization', `Bearer ${token}`);
 
   it('returns an empty 200 before the trainee submits an intake', async () => {
@@ -256,10 +258,47 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     const questions = await call('get', path + '/question-set', trainee).expect(200);
     expect(questions.body.questions).toHaveLength(generated.body.questionCount);
     expect(questions.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric)"/);
+    const selected = questions.body.questions[0].question;
+    const written = questions.body.questions.find(
+      (item: { question: { type: string } }) => item.question.type === 'SHORT',
+    ).question;
+    const option = selected.questionOptions[0].id;
+    const answerPath = `${path}/answers/${selected.id}`;
+    const writtenPath = `${path}/answers/${written.id}`;
+    await call('put', answerPath, otherTrainee).send({ selectedOptionId: option }).expect(404);
+    await call('put', answerPath, trainee).send({ selectedOptionId: option }).expect(200);
+    await call('put', writtenPath, trainee).send({ text: 'A written answer.' }).expect(200);
+    const resumed = await call('get', path + '/answers', trainee).expect(200);
+    expect(resumed.body.answers).toEqual(expect.arrayContaining([
+      { questionId: selected.id, answer: { selectedOptionId: option, text: null } },
+      { questionId: written.id, answer: { selectedOptionId: null, text: 'A written answer.' } },
+    ]));
+    await call('delete', writtenPath, trainee).expect(200);
+    const cleared = await call('get', path + '/answers', trainee).expect(200);
+    expect(cleared.body.answers).toContainEqual({ questionId: written.id, answer: null });
+
+    const event = { eventId: 'away-once', rule: 'AWAY' };
+    await call('post', path + '/proctoring', trainee).send(event).expect(200);
+    await call('post', path + '/proctoring', trainee).send(event).expect(200);
+    await call('get', path + '/proctoring', otherPm).expect(404);
+    const proctoring = await call('get', path + '/proctoring', pm).expect(200);
+    expect(proctoring.body.counts.AWAY).toBe(1);
     await prisma.expertiseVersion.update({
       where: { id: ready.body.id }, data: { startedAt: new Date(Date.now() - 60 * 60_000) },
     });
     await call('get', path + '/question-set', trainee).expect(409);
+    await call('put', answerPath, trainee).send({ selectedOptionId: option }).expect(409);
+    const submitted = await call('post', path + '/submit', trainee).expect(200);
+    expect(submitted.body).toMatchObject({ status: 'SUBMITTED', endReason: 'TIME_UP' });
+    const repeatedSubmit = await call('post', path + '/submit', trainee).expect(200);
+    expect(repeatedSubmit.body).toEqual(submitted.body);
+    const answerRows = await prisma.expertiseAnswer.findMany({
+      where: { expertiseVersionId: ready.body.id },
+      select: { questionId: true, selectedOptionId: true, skipped: true },
+    });
+    expect(answerRows).toHaveLength(generated.body.questionCount);
+    expect(answerRows).toContainEqual({ questionId: selected.id, selectedOptionId: option, skipped: false });
+    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: true });
   });
 
   it('limits failed exam question generation per trainee', async () => {

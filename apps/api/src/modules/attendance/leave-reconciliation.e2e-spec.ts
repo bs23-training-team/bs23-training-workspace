@@ -1,8 +1,9 @@
 import { type CanActivate, type ExecutionContext, type INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { GrowthTriggersService } from '../growth-core/index.js';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard.js';
 import { AttendanceController } from './attendance.controller.js';
 import { AttendanceService } from './attendance.service.js';
@@ -38,6 +39,8 @@ const NOW = new Date('2026-11-24T04:00:00Z'); // Tuesday 10:00 in Dhaka, today =
 
 let app: INestApplication;
 let fake: ReturnType<typeof createFakePrisma>;
+// growth-core is faked: the real one reads the database. Its own tests cover afterStreakChange.
+const growth = { afterStreakChange: vi.fn(async (_workspaceId: string, _userId: string): Promise<void> => undefined) };
 
 const http = () => request(app.getHttpServer());
 const post = (who: string, path: string, body: unknown) => http().post(path).set('x-test-user', who).send(body as object);
@@ -67,6 +70,7 @@ beforeAll(async () => {
       ReconciliationService,
       { provide: PrismaService, useValue: fake.prisma },
       { provide: ERP_CLIENT, useValue: { mode: 'SAMPLE' } },
+      { provide: GrowthTriggersService, useValue: growth },
     ],
   })
     .overrideGuard(JwtAuthGuard)
@@ -281,6 +285,41 @@ describe('reconciliation', () => {
 
   it('a resolved request frees its dates', async () => {
     await post('BS1', '/reconciliation', { dates: ['2026-11-20'], reason: 'second try' }).expect(201);
+  });
+});
+
+describe('leave decision: the streak refresh (growth-core)', () => {
+  const create = async (who: string, start: string, end: string) =>
+    (await post(who, '/leave', { ...LEAVE, start, end }).expect(201)).body.id as string;
+
+  it('an approval refreshes the streak of that user once, after the leave is saved as APPROVED', async () => {
+    const id = await create('BS2', '2026-12-14', '2026-12-15');
+    growth.afterStreakChange.mockClear();
+    let statusSeen: string | undefined;
+    growth.afterStreakChange.mockImplementationOnce(async () => {
+      statusSeen = fake.db.leave.find((x) => x['id'] === id)?.['status'];
+    });
+    await patch('PM001', `/leave/${id}/decision`, { approve: true, note: 'ok' }).expect(200);
+    expect(growth.afterStreakChange).toHaveBeenCalledTimes(1);
+    expect(growth.afterStreakChange).toHaveBeenCalledWith('w1', 'BS2');
+    expect(statusSeen).toBe('APPROVED');
+  });
+
+  it('a decline does not refresh the streak', async () => {
+    const id = await create('BS2', '2026-12-17', '2026-12-17');
+    growth.afterStreakChange.mockClear();
+    await patch('PM001', `/leave/${id}/decision`, { approve: false, note: 'no' }).expect(200);
+    expect(growth.afterStreakChange).not.toHaveBeenCalled();
+  });
+
+  it('a refused decision (second decision, another PM, bad input) does not refresh the streak', async () => {
+    const id = await create('BS2', '2026-12-21', '2026-12-21');
+    await patch('PM001', `/leave/${id}/decision`, { approve: true, note: 'ok' }).expect(200);
+    growth.afterStreakChange.mockClear();
+    await patch('PM001', `/leave/${id}/decision`, { approve: true, note: 'again' }).expect(409);
+    await patch('PM002', `/leave/${id}/decision`, { approve: true, note: 'x' }).expect(404);
+    await patch('PM001', `/leave/${id}/decision`, { approve: true }).expect(400);
+    expect(growth.afterStreakChange).not.toHaveBeenCalled();
   });
 });
 

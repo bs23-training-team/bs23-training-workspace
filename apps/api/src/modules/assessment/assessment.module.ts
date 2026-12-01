@@ -3,6 +3,8 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AssessmentController } from './assessment.controller.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseQuestionsService } from './expertise-questions.service.js';
+import { ExpertiseTimerService } from './expertise-timer.service.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
 
 // Owner: E03. Already registered in src/app.module.ts: do not edit app.module.ts.
@@ -11,6 +13,8 @@ import { IntakeQuestionsService } from './intake-questions.service.js';
   controllers: [AssessmentController],
   providers: [
     AssessmentService,
+    ExpertiseQuestionsService,
+    ExpertiseTimerService,
     IntakeQuestionsService,
   ],
 })

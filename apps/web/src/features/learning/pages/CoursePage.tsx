@@ -1,17 +1,26 @@
 "use client";
 
+// One assigned course of the learner, with the topic graph (GET /learning/roadmap/:courseId).
+
 import { useParams } from "next/navigation";
-import { useMe } from "@/features/shell";
-import { assignmentsOf, courseById, versionForAssignment } from "../mock-api";
-import { CourseView } from "../components/learning";
-import { EmptyState } from "@/components/ui/ui";
+import { useCourse } from "../hooks";
+import { LearnerCourseView, LearnerNotAssigned } from "../components/learner-roadmap";
+import { ErrorState, Loading } from "@/components/ui/ui";
 
 export default function TraineeCoursePage() {
   const { courseId } = useParams<{ courseId: string }>();
-  const { db, user } = useMe();
-  const a = assignmentsOf(db, user.id).find((x) => x.courseId === courseId);
-  const course = courseById(db, courseId);
-  const version = a && versionForAssignment(db, a);
-  if (!a || !course || !version) return <EmptyState title="This course is not assigned to you" description="Request it from the Learning Roadmap. A pending request grants no access." />;
-  return <CourseView db={db} course={course} version={version} traineeUserId={user.id} basePath={`/trainee/roadmap/${courseId}`} backHref="/trainee/roadmap" />;
+  const course = useCourse(courseId);
+
+  if (course.loading) return <Loading label="Loading the course…" />;
+  if (course.error) {
+    // The API refuses a course that is not assigned to this learner. That is not a broken screen,
+    // it is the answer, so it is shown as the answer.
+    if (course.error.toLowerCase().includes("not assigned") || course.error.toLowerCase().includes("not found")) {
+      return <LearnerNotAssigned />;
+    }
+    return <ErrorState message={course.error} onRetry={course.reload} />;
+  }
+  if (!course.data) return <LearnerNotAssigned />;
+
+  return <LearnerCourseView course={course.data} onChanged={course.reload} />;
 }

@@ -47,6 +47,7 @@ growth-core/
 | `GET /badges?cursor=&limit=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM. Evidence: a user gets it for their own awards; a PM for their own users' awards, `null` for the others. A PM's badge carries the first 20 holders and `awardsNextCursor`) | any |
 | `GET /pm/badges/:id/awards?cursor=&limit=` (the next holders of one badge) | PM |
 | `GET /pm/growth-summary?cursor=` (one line per user: XP, level, streak, `managedByYou`; the users come from `visibility/pm-visible-users.ts`, the directory's rule) | PM |
+| `GET /pm/users/:id/growth` (one user's level, XP, streak and held badges, for a profile screen; any active user, or the PM's own archived user) | PM |
 | `GET /me/growth` (level, `nextLevel` and `xpToNext`), `GET /me/xp-events?cursor=&limit=` (no `flag`: "Suspicious exchange" is a PM's information), `GET /me/streak-freezes` | user |
 
 ## Ports and stand-ins

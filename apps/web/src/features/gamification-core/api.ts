@@ -29,6 +29,7 @@ import type {
   PmGrowthSummaryPage,
   PmGrowthSummaryRow,
   PmStreakFreeze,
+  PmUserGrowth,
   RetireBadgeResponse,
   RevokeBadgeRequest,
   RevokeBadgeResponse,
@@ -134,6 +135,9 @@ export const getPmGrowthSummary = (): Promise<PmGrowthSummaryRow[]> =>
     (cursor) => request<PmGrowthSummaryPage>(withQuery("/pm/growth-summary", { cursor })),
     (page) => page.users,
   );
+
+/** One user's level, XP, streak and held badges, for a PM screen. */
+export const getPmUserGrowth = (userId: string) => request<PmUserGrowth>(`/pm/users/${id(userId)}/growth`);
 
 export const getPmStreakFreezes = (userId: string) => request<PmStreakFreeze[]>(withQuery("/pm/streak-freezes", { userId }));
 

@@ -137,6 +137,21 @@ export class XpQueryService {
     return this.page({ workspaceId, userId }, options.cursor, options.limit, toMyView);
   }
 
+  /**
+   * One user's summary as a PM reads it (for a profile screen): the same numbers the user sees. A PM reads every
+   * active user, and their own users even when archived (FR-GRW-59).
+   */
+  async userGrowth(workspaceId: string, pmId: string, userId: string): Promise<MyGrowth> {
+    const user = await this.prisma.user.findFirst({ where: { userId, workspaceId }, select: { pmId: true, archivedAt: true } });
+    if (!user) {
+      throw new GrowthError('NOT_FOUND', 'User not found');
+    }
+    if (!pmMayRead(user, pmId)) {
+      throw new GrowthError('FORBIDDEN_SCOPE', 'This user is archived and not managed by you');
+    }
+    return this.myGrowth(workspaceId, userId);
+  }
+
   /** A user's own summary: level and the way to the next one, XP (awarded and waiting), streak and the badges they hold. */
   async myGrowth(workspaceId: string, userId: string): Promise<MyGrowth> {
     const [awarded, waiting, streak, awards, levels] = await Promise.all([

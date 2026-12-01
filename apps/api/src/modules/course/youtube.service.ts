@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 export type VideoPick = {
@@ -10,18 +14,44 @@ export type VideoPick = {
   likes: number;
 };
 
+/** The shape of the YouTube data API answers we read. */
+type ApiVideo = {
+  id?: string;
+  snippet?: { title?: string; channelTitle?: string };
+  statistics?: { viewCount?: string; likeCount?: string };
+};
+
+/** A search result: the video id is an object there, not a string. */
+type ApiSearchItem = {
+  id?: { videoId?: string };
+};
+
+type ApiSearchResponse = { items?: ApiSearchItem[] };
+type ApiVideosResponse = { items?: ApiVideo[] };
+
 @Injectable()
 export class YoutubeService {
-  private readonly key: string;
+  private readonly logger = new Logger(YoutubeService.name);
   private readonly base = 'https://www.googleapis.com/youtube/v3';
 
-  
   private readonly cache = new Map<string, { data: VideoPick; exp: number }>();
   private readonly ttl = 6 * 60 * 60 * 1000;
 
   constructor(private readonly config: ConfigService) {}
 
-  private urlOf(id: string) {
+  /**
+   * The key is read when it is first needed, so the API still starts without it.
+   * A missing key means the videos are simply not available.
+   */
+  private get key(): string {
+    const key = this.config.get<string>('YOUTUBE_API_KEY');
+    if (!key) {
+      throw new ServiceUnavailableException('YouTube is not configured.');
+    }
+    return key;
+  }
+
+  private urlOf(id: string): string {
     return `https://www.youtube.com/watch?v=${id}`;
   }
 
@@ -35,10 +65,10 @@ export class YoutubeService {
     }
   }
 
-  private toPick(v: any): VideoPick {
+  private toPick(v: ApiVideo): VideoPick {
     return {
       videoId: v.id as string,
-      videoUrl: this.urlOf(v.id),
+      videoUrl: this.urlOf(v.id as string),
       title: v.snippet?.title ?? '',
       channel: v.snippet?.channelTitle ?? '',
       views: Number(v.statistics?.viewCount ?? 0),
@@ -46,10 +76,10 @@ export class YoutubeService {
     };
   }
 
-  // search best youtube videos
+  /** Searches for the best YouTube videos for a query. Returns [] when YouTube is not available. */
   async findBestVideos(query: string, take = 4): Promise<VideoPick[]> {
     try {
-      // 1) search (100 unit)
+      // 1) search (100 units)
       const sUrl = new URL(`${this.base}/search`);
       sUrl.search = new URLSearchParams({
         key: this.key,
@@ -62,10 +92,10 @@ export class YoutubeService {
       }).toString();
       const sRes = await fetch(sUrl);
       if (!sRes.ok) throw new Error(`search ${sRes.status}`);
-      const sData: any = await sRes.json();
+      const sData = (await sRes.json()) as ApiSearchResponse;
       const ids: string[] = (sData.items ?? [])
-        .map((i: any) => i.id?.videoId)
-        .filter(Boolean);
+        .map((i) => i.id?.videoId)
+        .filter((id): id is string => !!id);
       if (!ids.length) return [];
 
       // 2) stats (1 unit)
@@ -77,11 +107,11 @@ export class YoutubeService {
       }).toString();
       const vRes = await fetch(vUrl);
       if (!vRes.ok) throw new Error(`videos ${vRes.status}`);
-      const vData: any = await vRes.json();
+      const vData = (await vRes.json()) as ApiVideosResponse;
 
       // 3) score + sort
       const scored = (vData.items ?? [])
-        .map((v: any) => {
+        .map((v) => {
           const pick = this.toPick(v);
           const ratio = pick.views >= 100 ? pick.likes / pick.views : 0;
           return {
@@ -89,28 +119,30 @@ export class YoutubeService {
             score: Math.log10(pick.views + 1) * 0.6 + ratio * 100 * 0.4,
           };
         })
-        .filter((v: any) => v.views >= 100)
-        .sort((a: any, b: any) => b.score - a.score);
+        .filter((v) => v.views >= 100)
+        .sort((a, b) => b.score - a.score);
 
-      
       const seen = new Set<string>();
       const picks: VideoPick[] = [];
       for (const v of scored) {
         if (seen.has(v.channel)) continue;
         seen.add(v.channel);
-        const { score, ...rest } = v;
+        const { score: _score, ...rest } = v;
         picks.push(rest);
-        this.cache.set(rest.videoId, { data: rest, exp: Date.now() + this.ttl });
+        this.cache.set(rest.videoId, {
+          data: rest,
+          exp: Date.now() + this.ttl,
+        });
         if (picks.length === take) break;
       }
       return picks;
-    } catch (e: any) {
-      console.warn(`YouTube failed for "${query}": ${e?.message}`);
+    } catch (e: unknown) {
+      this.logger.warn(`YouTube failed for "${query}": ${messageOf(e)}`);
       return [];
     }
   }
 
-  // ---------- DB র URL থেকে পুরো তথ্য ফেরত আনা (API response এর সময়) ----------
+  /** Reads the full details of the stored video URLs, for the API response. */
   async getByUrls(urls: string[]): Promise<VideoPick[]> {
     const ids = urls
       .map((u) => this.extractId(u))
@@ -130,16 +162,17 @@ export class YoutubeService {
         }).toString();
         const res = await fetch(vUrl);
         if (!res.ok) throw new Error(`videos ${res.status}`);
-        const data: any = await res.json();
+        const data = (await res.json()) as ApiVideosResponse;
         for (const v of data.items ?? []) {
+          if (!v.id) continue;
           this.cache.set(v.id, { data: this.toPick(v), exp: now + this.ttl });
         }
-      } catch (e: any) {
-        console.warn(`YouTube stats failed: ${e?.message}`);
+      } catch (e: unknown) {
+        this.logger.warn(`YouTube stats failed: ${messageOf(e)}`);
       }
     }
 
-    // YouTube fail করলেও অন্তত url ফেরত যাবে
+    // When YouTube fails the URLs are still returned.
     return ids.map(
       (id) =>
         this.cache.get(id)?.data ?? {
@@ -152,4 +185,10 @@ export class YoutubeService {
         },
     );
   }
+}
+
+/** The message of an unknown error, for the log line. */
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
 }

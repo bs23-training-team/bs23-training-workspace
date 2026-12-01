@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
@@ -8,20 +12,35 @@ export class SupabaseStorageService {
   private bucketName: string;
 
   constructor(private readonly config: ConfigService) {
-    this.bucketName = this.config.get<string>('SUPABASE_BUCKET_NAME') || 'course-lessons';
+    this.bucketName =
+      this.config.get<string>('SUPABASE_BUCKET_NAME') || 'course-lessons';
   }
 
-  // Prothom use e client toiri hoy, tai env chara-o app start hoy
+  /**
+   * The client is created on first use, so the API still starts without the
+   * credentials. A missing credential means the lesson files cannot be stored.
+   */
   private get supabase(): SupabaseClient {
-    this.client ??= createClient(
-      this.config.getOrThrow<string>('SUPABASE_URL'),
-      this.config.getOrThrow<string>('SUPABASE_SERVICE_ROLE_KEY'),
-    );
+    if (!this.client) {
+      const url = this.config.get<string>('SUPABASE_URL');
+      const serviceRoleKey = this.config.get<string>(
+        'SUPABASE_SERVICE_ROLE_KEY',
+      );
+      if (!url || !serviceRoleKey) {
+        throw new ServiceUnavailableException(
+          'File storage is not configured.',
+        );
+      }
+      this.client = createClient(url, serviceRoleKey);
+    }
     return this.client;
   }
 
-  // Upload korle Supabase er file path return kore
-  async uploadLessonMarkdown(filePath: string, markdownContent: string): Promise<string> {
+  /** Uploads the lesson markdown and returns the path it was stored under. */
+  async uploadLessonMarkdown(
+    filePath: string,
+    markdownContent: string,
+  ): Promise<string> {
     const fileBuffer = Buffer.from(markdownContent, 'utf-8');
 
     const { data, error } = await this.supabase.storage
@@ -32,19 +51,27 @@ export class SupabaseStorageService {
       });
 
     if (error) {
-      throw new InternalServerErrorException(`Supabase upload failed: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Supabase upload failed: ${error.message}`,
+      );
     }
 
     return data.path;
   }
 
-  // Private bucket theke markdown read kore
-  async downloadLessonMarkdown(filePath: string): Promise<string> {
+  /**
+   * Reads the markdown of a lesson from the private bucket.
+   *
+   * Returns null when the file is not there: a lesson created by hand has a
+   * file path but no file yet.
+   */
+  async downloadLessonMarkdown(filePath: string): Promise<string | null> {
     const { data, error } = await this.supabase.storage
       .from(this.bucketName)
       .download(filePath);
 
     if (error || !data) {
+      if (isNotFound(error)) return null;
       throw new InternalServerErrorException(
         `Supabase download failed: ${error?.message ?? 'no data'}`,
       );
@@ -52,4 +79,15 @@ export class SupabaseStorageService {
 
     return await data.text();
   }
+}
+
+/** True when Supabase reports that the file does not exist. */
+function isNotFound(
+  error: { statusCode?: string | number; message?: string } | null,
+): boolean {
+  if (!error) return false;
+  return (
+    String(error.statusCode ?? '') === '404' ||
+    /not found/i.test(error.message ?? '')
+  );
 }

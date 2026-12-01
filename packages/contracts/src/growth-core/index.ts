@@ -79,6 +79,9 @@ export interface MyGrowth {
   badges: { badgeId: string; name: string; icon: string; awardedAt: string }[];
 }
 
+/** Answer of GET /pm/users/:id/growth: one user's summary, as a PM reads it. */
+export type PmUserGrowth = MyGrowth;
+
 /** Body of POST /pm/xp-events/:id/decision. A reason is required. */
 export interface DecideXpRequest {
   status: XpDecision;

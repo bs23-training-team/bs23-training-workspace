@@ -272,6 +272,39 @@ describe('read routes: badge catalogue and PM growth summary (database)', () => 
     });
   });
 
+  describe("GET /pm/users/:id/growth: one user's summary for a PM", () => {
+    it("answers any PM with the user's XP, pending XP, streak and held badges", async () => {
+      await xp(A, 40, 'AWARDED');
+      await xp(A, 15, 'PENDING');
+      const created = await as(pm()).post('/pm/badges').send({ name: 'Profile badge', icon: '🏅', criteria: 'x' });
+      const { badgeId } = created.body as { badgeId: string };
+      await as(pm()).post(`/pm/badges/${badgeId}/awards`).send({ userId: A, evidence: 'private words' });
+
+      for (const reader of [pm('PM001'), pm('PM002')]) {
+        const res = await as(reader).get(`/pm/users/${A}/growth`);
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+          awardedXp: 40,
+          pendingXp: 15,
+          streak: { current: 0, longest: 0 },
+          badges: [{ badgeId, name: 'Profile badge', icon: '🏅' }],
+        });
+        expect(JSON.stringify(res.body)).not.toContain('private words');
+      }
+    });
+
+    it('refuses a user, an unknown user, and an archived user of another PM', async () => {
+      expect((await as(trainee(A)).get(`/pm/users/${A}/growth`)).status).toBe(403);
+      const unknown = await as(pm()).get('/pm/users/NOBODY/growth');
+      expect([unknown.status, errorCode(unknown)]).toEqual([404, 'NOT_FOUND']);
+      await prisma.user.update({ where: { userId: C }, data: { archivedAt: new Date('2026-11-10T00:00:00Z') } });
+      const other = await as(pm('PM001')).get(`/pm/users/${C}/growth`);
+      expect([other.status, errorCode(other)]).toEqual([403, 'FORBIDDEN_SCOPE']);
+      expect((await as(pm('PM002')).get(`/pm/users/${C}/growth`)).status).toBe(200);
+      await prisma.user.update({ where: { userId: C }, data: { archivedAt: null } });
+    });
+  });
+
   describe('GET /pm/growth-summary', () => {
     it('lists every active user by name with awarded XP, pending XP, level and the stored streak', async () => {
       await prisma.level.createMany({

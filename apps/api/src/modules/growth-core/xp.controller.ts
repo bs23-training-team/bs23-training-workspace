@@ -93,6 +93,13 @@ export class XpController {
     return this.summaries.page(actor.workspaceId, pmIdOf(actor), { cursor: query(cursor) ?? null });
   }
 
+  /** One user's level, XP, streak and badges, for a PM screen such as the user's profile. */
+  @Get('pm/users/:id/growth')
+  @Roles('PM')
+  userGrowth(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.xp.userGrowth(actor.workspaceId, pmIdOf(actor), id);
+  }
+
   /** A user's own level, XP, streak and badges. */
   @Get('me/growth')
   @Roles('USER')

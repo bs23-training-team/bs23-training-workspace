@@ -4,7 +4,7 @@
 // After a change (see ./api), call `reload()` on every read the change touches.
 
 import { useCallback, useEffect, useState } from "react";
-import { errorText, getAllMyXpEvents, getAllXpEvents, getLevels, getMyBadges, getMyGrowth, getPmBadges, getPmGrowthSummary, getXpEvents, getXpRules } from "./api";
+import { errorText, getAllMyXpEvents, getAllXpEvents, getLevels, getMyBadges, getMyGrowth, getPmBadges, getPmGrowthSummary, getPmUserGrowth, getXpEvents, getXpRules } from "./api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -73,3 +73,9 @@ export const useAwardedXp = () => useRead(readAwardedXp);
 export const usePmGrowthSummary = () => useRead(getPmGrowthSummary);
 
 export const usePmBadges = () => useRead(getPmBadges);
+
+/** One user's summary. Give the component that uses it `key={userId}`, so another user's answer is never shown. */
+export function usePmUserGrowth(userId: string) {
+  const read = useCallback(() => getPmUserGrowth(userId), [userId]);
+  return useRead(read);
+}

@@ -63,3 +63,55 @@ export interface ErpAttendanceResponse {
   days: ErpDay[];
   summary: ErpSummary;
 }
+
+// ---------- Leave ----------
+
+export type LeaveTypeLabel = 'Personal' | 'Annual' | 'Other approved';
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'DECLINED';
+
+/** POST /leave */
+export interface LeaveRequestInput {
+  start: string;
+  end: string;
+  type: LeaveTypeLabel;
+  reason: string;
+}
+
+export interface LeaveItem {
+  id: string;
+  traineeUserId: string;
+  traineeName: string;
+  start: string;
+  end: string;
+  /** Calendar days, both ends included. */
+  days: number;
+  type: LeaveTypeLabel;
+  reason: string;
+  status: LeaveStatus;
+  /** The PM's note. null while the request is pending. */
+  review: string | null;
+  reviewerId: string | null;
+  reviewerName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+// ---------- Reconciliation ----------
+
+export type ReconciliationStatus = 'OPEN' | 'RESOLVED';
+
+export interface ReconItem {
+  id: string;
+  traineeUserId: string;
+  traineeName: string;
+  /** Sorted. */
+  dates: string[];
+  /** "dates:YYYY-MM-DD,YYYY-MM-DD" (sorted). */
+  recordRef: string;
+  reason: string;
+  status: ReconciliationStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedById: string | null;
+  resolvedByName: string | null;
+}

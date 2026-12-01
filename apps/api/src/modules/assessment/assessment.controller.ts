@@ -17,6 +17,8 @@ import { RolesGuard } from '../identity/guards/roles.guard.js';
 import type { AuthenticatedRequest } from '../identity/types.js';
 import { intakeFormOptions } from './intake-input.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseQuestionsService } from './expertise-questions.service.js';
+import { ExpertiseTimerService } from './expertise-timer.service.js';
 
 @Controller('assessment')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -24,6 +26,8 @@ import { AssessmentService } from './assessment.service.js';
 export class AssessmentController {
   constructor(
     private readonly assessment: AssessmentService,
+    private readonly expertiseQuestions: ExpertiseQuestionsService,
+    private readonly expertiseTimer: ExpertiseTimerService,
   ) {}
 
   @Get('current')
@@ -84,5 +88,46 @@ export class AssessmentController {
   ) {
     if (!request.user) throw new UnauthorizedException();
     return this.assessment.submitIntake(request.user, body);
+  }
+
+  @Get('intakes/:id/question-set')
+  @Header('Cache-Control', 'no-store')
+  readQuestionSet(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseQuestions.read(request.user, id);
+  }
+
+  @Post('intakes/:id/start')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  startAssessment(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseTimer.start(request.user, id);
+  }
+
+  @Get('intakes/:id/timer')
+  @Header('Cache-Control', 'no-store')
+  readAssessmentTimer(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseTimer.read(request.user, id);
+  }
+
+  @Post('intakes/:id/question-set')
+  @HttpCode(200)
+  generateQuestionSet(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseQuestions.generate(request.user, id);
   }
 }

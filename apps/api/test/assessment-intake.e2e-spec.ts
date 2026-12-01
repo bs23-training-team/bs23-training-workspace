@@ -7,6 +7,8 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import type { UserResource } from '../src/generated/prisma/enums.js';
 import { AssessmentModule } from '../src/modules/assessment/assessment.module.js';
+import { openRouterJson } from '../src/modules/assessment/openrouter.js';
+import type { PlannedQuestion } from '../src/modules/assessment/expertise-question-plan.js';
 import { PrismaModule } from '../src/prisma/prisma.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -32,12 +34,15 @@ const form = {
 };
 const configuration = { durationMin: 15, totalMarks: 20 };
 
+vi.mock('../src/modules/assessment/openrouter.js', () => ({ openRouterJson: vi.fn() }));
+
 describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => {
   const run = randomUUID();
   const pmId = `PM-${run}`;
   const otherPmId = `PM-OTHER-${run}`;
   const userId = `BS-${run}`;
   const archivedUserId = `BS-ARCHIVED-${run}`;
+  const otherUserId = `BS-OTHER-${run}`;
   let workspaceId: string | undefined;
   let prisma: PrismaService;
   let app: INestApplication;
@@ -45,6 +50,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
   let otherPm: string;
   let trainee: string;
   let archived: string;
+  let otherTrainee: string;
 
   beforeAll(async () => {
     const secret = randomBytes(48).toString('hex');
@@ -54,6 +60,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       JWT_REFRESH_SECRET: randomBytes(48).toString('hex'),
       WEB_APP_URL: 'http://localhost:3000',
       MAIL_PROVIDER: 'console',
+      OPENROUTER_API_KEY: 'test-key',
     });
     prisma = new PrismaService(config);
     const workspace = await prisma.workspace.create({
@@ -66,7 +73,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       })),
     });
     await prisma.user.createMany({
-      data: [userId, archivedUserId].map((id) => ({
+      data: [userId, archivedUserId, otherUserId].map((id) => ({
         userId: id, workspaceId: workspace.id, pmId, name: id,
         email: `${id}@example.test`, resource: 'TRAINEE', position: 'BACKEND',
         attendanceMode: 'ONLINE', onboardDate: new Date('2026-01-01'),
@@ -83,8 +90,9 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       });
       return jwt.sign({ sub: 'userId' in owner ? owner.userId : owner.pmId, sid: session.id }, { secret });
     };
-    [pm, otherPm, trainee, archived] = await Promise.all([
+    [pm, otherPm, trainee, archived, otherTrainee] = await Promise.all([
       token({ pmId }), token({ pmId: otherPmId }), token({ userId }), token({ userId: archivedUserId }),
+      token({ userId: otherUserId }),
     ]);
     const module = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ ignoreEnvFile: true, isGlobal: true }), PrismaModule, AssessmentModule],
@@ -99,6 +107,9 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       if (workspaceId) {
         await prisma.session.deleteMany({ where: { workspaceId } });
         await prisma.notification.deleteMany({ where: { workspaceId } });
+        await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
+        await prisma.questionOption.deleteMany({ where: { workspaceId } });
+        await prisma.question.deleteMany({ where: { workspaceId } });
         await prisma.expertiseVersion.deleteMany({ where: { workspaceId } });
         await prisma.user.deleteMany({ where: { workspaceId } });
         await prisma.pm.deleteMany({ where: { workspaceId } });
@@ -186,5 +197,81 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       await call('post', '/intake/questions', trainee).send(form).expect(200);
     }
     await call('post', '/intake/questions', trainee).send(form).expect(429);
+  });
+
+  it('authorizes Step 2 routes and withholds questions until a running timer exists', async () => {
+    const pending = await call('post', '/intake', otherTrainee).send(form).expect(200);
+    await call('post', `/intakes/${pending.body.id}/question-set`, otherTrainee).expect(409);
+
+    const ready = await call('post', '/intake', trainee).send(form).expect(200);
+    const path = `/intakes/${ready.body.id}`;
+    for (const [method, route] of [
+      ['get', '/question-set'], ['post', '/question-set'], ['post', '/start'], ['get', '/timer'],
+    ] as const) {
+      await call(method, path + route, pm).expect(403);
+      await call(method, path + route, otherTrainee).expect(404);
+      await call(method, path + route, archived).expect(401);
+    }
+    await call('post', path + '/start', trainee).expect(409);
+    await call('get', path + '/timer', trainee).expect(409);
+
+    const model = vi.mocked(openRouterJson);
+    model.mockReset().mockRejectedValueOnce(new Error('Provider failure'));
+    await call('post', path + '/question-set', trainee).expect(502);
+    const saved = await prisma.expertiseVersion.findUniqueOrThrow({
+      where: { id: ready.body.id },
+      select: { questionsGeneratedAt: true, _count: { select: { allocatedQuestions: true } } },
+    });
+    expect(saved).toEqual({ questionsGeneratedAt: null, _count: { allocatedQuestions: 0 } });
+    expect(await prisma.question.count({ where: { workspaceId } })).toBe(0);
+    model.mockImplementation(async (_key, messages) => {
+      const { plan } = JSON.parse(messages[1].content) as { plan: PlannedQuestion[] };
+      return {
+        questions: plan.map(({ position, marks, estimatedMinutes, formats }) => ({
+          position, marks, estimatedMinutes, text: `Assessment question ${position}`,
+          ...(formats.includes('SHORT')
+            ? { type: 'SHORT', rubric: [{ criterion: 'Explains the approach', marks }] }
+            : { type: 'MCQ', options: ['A', 'B', 'C', 'D'], correctIndex: 0 }),
+        })),
+      };
+    });
+    const [generated, concurrent] = await Promise.all([
+      call('post', path + '/question-set', trainee).expect(200),
+      call('post', path + '/question-set', trainee).expect(200),
+    ]);
+    expect(generated.body).toEqual({ questionCount: expect.any(Number) });
+    expect(generated.body.questionCount).toBeGreaterThan(0);
+    expect(concurrent.body).toEqual(generated.body);
+    const repeated = await call('post', path + '/question-set', trainee).expect(200);
+    expect(repeated.body).toEqual(generated.body);
+    expect(model).toHaveBeenCalledTimes(2);
+    await call('get', path + '/question-set', trainee).expect(409);
+
+    const started = await call('post', path + '/start', trainee).expect(200);
+    const restarted = await call('post', path + '/start', trainee).expect(200);
+    expect(restarted.body.startedAt).toBe(started.body.startedAt);
+    const timer = await call('get', path + '/timer', trainee).expect(200);
+    expect(timer.body.startedAt).toBe(started.body.startedAt);
+    expect(timer.body.remainingMs).toBeGreaterThan(0);
+    const questions = await call('get', path + '/question-set', trainee).expect(200);
+    expect(questions.body.questions).toHaveLength(generated.body.questionCount);
+    expect(questions.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric)"/);
+    await prisma.expertiseVersion.update({
+      where: { id: ready.body.id }, data: { startedAt: new Date(Date.now() - 60 * 60_000) },
+    });
+    await call('get', path + '/question-set', trainee).expect(409);
+  });
+
+  it('limits failed exam question generation per trainee', async () => {
+    const intake = await call('post', '/intake', otherTrainee).send(form).expect(200);
+    const path = `/intakes/${intake.body.id}`;
+    await call('patch', path + '/configuration', pm).send(configuration).expect(200);
+    const model = vi.mocked(openRouterJson);
+    model.mockReset().mockRejectedValue(new Error('Provider failure'));
+    for (let index = 0; index < 5; index++) {
+      await call('post', path + '/question-set', otherTrainee).expect(502);
+    }
+    await call('post', path + '/question-set', otherTrainee).expect(429);
+    expect(model).toHaveBeenCalledTimes(5);
   });
 });

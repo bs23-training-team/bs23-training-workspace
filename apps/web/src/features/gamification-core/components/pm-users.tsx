@@ -99,7 +99,7 @@ function BadgeDialog({ user, badges, onClose, onAnswer }: DialogProps & { badges
           ))}
         </Select>
       </Field>
-      <Field label="Evidence" htmlFor="be" required>
+      <Field label="Evidence" htmlFor="be" hint="The user can read this. Do not write private notes here." required>
         <Textarea id="be" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
       </Field>
     </ChangeDialog>

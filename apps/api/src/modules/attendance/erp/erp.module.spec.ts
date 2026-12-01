@@ -28,6 +28,14 @@ describe('ErpModule', () => {
     expect(await clientFor({ ERP_PROVIDER: 'dummy' })).toBeInstanceOf(DummyErpClient);
   });
 
+  it('defaults to the empty HTTP client in production, so the app still starts', async () => {
+    expect(await clientFor({ NODE_ENV: 'production' })).toBeInstanceOf(HttpErpClient);
+  });
+
+  it('ERP_PROVIDER=dummy in production fails on purpose', async () => {
+    await expect(clientFor({ NODE_ENV: 'production', ERP_PROVIDER: 'dummy' })).rejects.toThrow(/blocked in production/);
+  });
+
   it('uses the empty HTTP client when ERP_PROVIDER=http', async () => {
     const client = await clientFor({ ERP_PROVIDER: 'http' });
     expect(client).toBeInstanceOf(HttpErpClient);

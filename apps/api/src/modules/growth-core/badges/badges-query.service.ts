@@ -29,6 +29,8 @@ interface BadgeBase {
 export interface MyBadgeAwardView {
   awardId: string;
   source: BadgeAwardSource;
+  /** What the badge was awarded for: the PM's words, or the system's for an automatic award (FR-GRW-50). */
+  evidence: string;
   awardedAt: string;
   revokedAt: string | null;
 }
@@ -46,6 +48,8 @@ export interface PmBadgeAwardView {
   /** true when this PM manages the user. Only then may the PM revoke the award (FR-GRW-59). */
   managedByYou: boolean;
   source: BadgeAwardSource;
+  /** What the badge was awarded for. null unless this PM manages the user (FR-GRW-50). */
+  evidence: string | null;
   awardedAt: string;
   /** The PM who awarded it by hand. null for an automatic award: the UI shows "System". */
   awardedBy: string | null;
@@ -98,6 +102,7 @@ export class BadgesQueryService {
           ? {
               awardId: award.id,
               source: award.source,
+              evidence: award.evidence,
               awardedAt: award.awardedAt.toISOString(),
               revokedAt: award.revokedAt ? award.revokedAt.toISOString() : null,
             }
@@ -135,6 +140,7 @@ export class BadgesQueryService {
           userName: a.user.name,
           managedByYou: a.user.pmId === pmId,
           source: a.source,
+          evidence: a.user.pmId === pmId ? a.evidence : null,
           awardedAt: a.awardedAt.toISOString(),
           awardedBy: a.source === 'AUTOMATIC' ? null : a.awardedById,
           revokedAt: a.revokedAt ? a.revokedAt.toISOString() : null,

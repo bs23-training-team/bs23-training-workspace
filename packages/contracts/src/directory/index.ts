@@ -38,6 +38,7 @@ export interface UserListItem {
   email: string;
   photoPath: string | null;
   position: Position;
+  customPosition?: string;
   resource: UserResource;
   skills: string[];
   onboardDate: string;

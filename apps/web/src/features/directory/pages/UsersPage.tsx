@@ -95,7 +95,7 @@ export default function AllUsersPage() {
       { value: u.name },
       { value: u.userId },
       { value: u.email },
-      { value: POSITION_LABEL[u.position] },
+      { value: u.customPosition ?? POSITION_LABEL[u.position] },
       { value: RESOURCE_LABEL[u.resource] },
       { value: u.skills.join(", ") },
       { value: u.teams.join(", ") },
@@ -182,7 +182,7 @@ export default function AllUsersPage() {
                       <Badge tone="gray">Managed by another PM</Badge>
                     )}
                   </Td>
-                  <Td>{POSITION_LABEL[u.position]}</Td>
+                  <Td>{u.customPosition ?? POSITION_LABEL[u.position]}</Td>
                   <Td className="max-w-48">
                     <span className="line-clamp-2 text-xs" title={u.skills.join(", ")}>
                       {u.skills.length ? u.skills.join(", ") : "None yet"}

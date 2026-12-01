@@ -33,6 +33,7 @@ export interface UserProfileResponse {
   photoPath: string | null;
   bio: string | null;
   position: Position;
+  customPosition?: string;
   resource: UserResource;
   attendanceMode: AttendanceMode;
   onboardDate: string;

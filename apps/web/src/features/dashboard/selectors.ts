@@ -10,11 +10,11 @@ import { suggestedCourses } from "@/features/catalog/mock-api";
 
 
 export const SECTORS: { key: Sector; label: string; color: string }[] = [
-  { key: "other", label: "Other", color: "#64748b" },
   { key: "frontend", label: "Frontend", color: "#2f6fed" },
   { key: "backend", label: "Backend", color: "#8b5cf6" },
   { key: "fullstack", label: "Full-Stack", color: "#10b981" },
   { key: "sqa", label: "SQA", color: "#f59e0b" },
+  { key: "other", label: "Other", color: "#64748b" },
 ];
 
 export const SECTOR_LABEL = Object.fromEntries(SECTORS.map((s) => [s.key, s.label])) as Record<Sector, string>;
@@ -46,7 +46,7 @@ export interface SectorGrowthRow {
 export function sectorGrowth(db: DB, pmId: string): { months: string[]; rows: SectorGrowthRow[] } {
   const months = [...new Set(db.sectorSnapshots.map((s) => s.month))].sort();
   const active = pmTrainees(db, pmId);
-  const rows = SECTORS.map(({ key, label, color }) => {
+  const rows = SECTORS.filter(({ key }) => key !== "other" || active.some((t) => t.position === "OTHER")).map(({ key, label, color }) => {
     const snaps = db.sectorSnapshots.filter((s) => s.sector === key);
     let last = snaps.sort((a, b) => a.month.localeCompare(b.month))[0]?.avgScore ?? 0;
     const values = months.map((m) => {
@@ -123,7 +123,7 @@ export function pmDashboard(db: DB, pmId: string): PMDashboardData {
     suggested: active.reduce((n, t) => n + suggestedCourses(db, t.userId).filter((s) => !s.approved).length, 0),
     pendingRequests: db.courseRequests.filter((r) => r.status === "PENDING" && ids.has(r.traineeUserId)).length,
     attendance: tallyAttendance(active.map((t) => attendanceKind(db, t, today))),
-    sectorCounts: SECTORS.map((s) => ({ ...s, count: active.filter((t) => sectorOf(t.position) === s.key).length })),
+    sectorCounts: SECTORS.map((s) => ({ ...s, count: active.filter((t) => sectorOf(t.position) === s.key).length })).filter(({ key, count }) => key !== "other" || count > 0),
     topPerformers,
     courses: { active: enrolments.length - completed, completed },
     exams,

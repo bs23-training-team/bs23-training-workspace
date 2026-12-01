@@ -5,7 +5,7 @@ import type { DB, Position, AttendanceMode, Resource } from "@/lib/mock/types";
 import { assessmentSettingsError, updateTrainee, type TraineeInput } from "../mock-api";
 import { createTrainee, listMyTeams, type AccountCredentials, type ApiTeam } from "../api";
 import { CredentialsDialog } from "./credentials-dialog";
-import { Button, Checkbox, Field, Input, Select, Textarea } from "@/components/ui/ui";
+import { Button, Checkbox, Field, Input, Select } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
 import { POSITION_LABEL, MODE_LABEL, RESOURCE_LABEL, addDays, addMonths, isEmail, todayISO } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
   );
   const [customPosition, setCustomPosition] = useState("");
   const [positionDraft, setPositionDraft] = useState("");
-  const positionDialog = useRef<HTMLDialogElement>(null);
+  const [positionOpen, setPositionOpen] = useState(false);
   const [error, setError] = useState("");
   const [creds, setCreds] = useState<AccountCredentials | null>(null);
   const teams = db.teams.filter((x) => x.pmId === pmId);
@@ -104,10 +104,35 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
 
   function openPositionDialog() {
     setPositionDraft(customPosition);
-    positionDialog.current?.showModal();
+    setPositionOpen(true);
   }
 
   if (creds) return <CredentialsDialog creds={creds} onClose={finish} />;
+
+  if (open && positionOpen) {
+    const title = positionDraft.trim();
+    const close = () => setPositionOpen(false);
+    return (
+      <Dialog key="custom-position" open title={customPosition ? "Edit position" : "Add position"} onClose={close}
+        footer={<>
+          <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
+          <Button type="submit" form="custom-position-form" disabled={!title}>Save position</Button>
+        </>}>
+        <form id="custom-position-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!title) return;
+          setCustomPosition(title);
+          setF((current) => ({ ...current, position: "OTHER" }));
+          close();
+        }}>
+          <Field label="Position" htmlFor="custom-position" required>
+            <Input id="custom-position" required maxLength={100} value={positionDraft}
+              onChange={(event) => setPositionDraft(event.target.value)} />
+          </Field>
+        </form>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -234,30 +259,6 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
           </Field>
         </Section>
       </div>
-      {!editUserId && (
-        <dialog ref={positionDialog} aria-labelledby="position-dialog-title"
-          onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
-          className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-line bg-white p-5 shadow-xl backdrop:bg-transparent">
-          <form className="space-y-4" onSubmit={(event) => {
-            event.preventDefault();
-            const position = positionDraft.trim();
-            if (!position) return;
-            setCustomPosition(position);
-            setF((current) => ({ ...current, position: "OTHER" }));
-            positionDialog.current?.close();
-          }}>
-            <h3 id="position-dialog-title" className="text-lg font-semibold">Add position</h3>
-            <Field label="Position" htmlFor="custom-position" required>
-              <Textarea id="custom-position" rows={3} required maxLength={100} value={positionDraft}
-                onChange={(event) => setPositionDraft(event.target.value)} />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => positionDialog.current?.close()}>Cancel</Button>
-              <Button type="submit" disabled={!positionDraft.trim()}>Save position</Button>
-            </div>
-          </form>
-        </dialog>
-      )}
     </Dialog>
   );
 }

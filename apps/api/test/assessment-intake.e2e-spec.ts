@@ -114,6 +114,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
         await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
         await prisma.questionOption.deleteMany({ where: { workspaceId } });
         await prisma.question.deleteMany({ where: { workspaceId } });
+        await prisma.expertiseTechnologyResult.deleteMany({ where: { workspaceId } });
+        await prisma.skill.deleteMany({ where: { workspaceId } });
         await prisma.expertiseVersion.deleteMany({ where: { workspaceId } });
         await prisma.user.deleteMany({ where: { workspaceId } });
         await prisma.pm.deleteMany({ where: { workspaceId } });
@@ -209,6 +211,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
 
     const ready = await call('post', '/intake', trainee).send(form).expect(200);
     const path = `/intakes/${ready.body.id}`;
+    await prisma.skill.create({ data: { workspaceId: workspaceId!, name: 'SQL' } });
     for (const [method, route] of [
       ['get', '/question-set'], ['post', '/question-set'], ['post', '/start'], ['get', '/timer'],
     ] as const) {
@@ -294,6 +297,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('delete', writtenPath, trainee).expect(200);
     const cleared = await call('get', path + '/answers', trainee).expect(200);
     expect(cleared.body.answers).toContainEqual({ questionId: written.id, answer: null });
+    await call('put', writtenPath, trainee).send({ text: 'A written answer.' }).expect(200);
 
     const event = { eventId: 'away-once', rule: 'AWAY' };
     await call('post', path + '/proctoring', trainee).send({
@@ -328,7 +332,39 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     });
     expect(answerRows).toHaveLength(generated.body.questionCount);
     expect(answerRows).toContainEqual({ questionId: selected.id, selectedOptionId: option, skipped: false });
-    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: true });
+    expect(answerRows).toContainEqual({ questionId: written.id, selectedOptionId: null, skipped: false });
+    expect(answerRows.some(({ skipped }) => skipped)).toBe(true);
+
+    await call('get', path + '/grade', trainee).expect(409);
+    await call('get', path + '/skill-analysis', pm).expect(409);
+    await call('post', path + '/grade', pm).expect(403);
+    await call('get', path + '/skill-results', otherPm).expect(404);
+    model.mockReset().mockImplementation(async (_key, messages) => {
+      const input = JSON.parse(messages[1].content);
+      if (input.questions) return { questions: input.questions.map(
+        ({ position, rubric }: { position: number; rubric: { marks: number }[] }) => ({
+          position, grades: [{ criterionIndex: 0, marks: rubric[0].marks, reason: 'Meets criterion.' }],
+        }),
+      ) };
+      return { observations: input.skills.map(
+        ({ reference, allowedComments }: { reference: number; allowedComments: { id: string }[] }) => ({
+          reference, commentId: allowedComments[0].id,
+        }),
+      ) };
+    });
+    const marks = questions.body.questions
+      .filter((item: { question: { id: string } }) => [selected.id, written.id].includes(item.question.id))
+      .reduce((sum: number, item: { marks: number }) => sum + item.marks, 0);
+    const grade = await call('post', path + '/grade', trainee).expect(200);
+    expect(grade.body).toMatchObject({ marksObtained: marks, totalMarks: configuration.totalMarks });
+    expect((await call('get', path + '/grade', trainee).expect(200)).body).toEqual(grade.body);
+    const skills = await call('get', path + '/skill-results', pm).expect(200);
+    expect(skills.body.skills).toContainEqual(expect.objectContaining({ name: 'SQL', percentage: expect.any(Number) }));
+    const analysis = await call('post', path + '/skill-analysis', pm).expect(200);
+    expect(analysis.body.analysis).toMatchObject({ marksObtained: marks, totalMarks: configuration.totalMarks });
+    expect((await call('get', path + '/skill-analysis', trainee).expect(200)).body).toEqual(analysis.body);
+    expect((await call('post', path + '/skill-analysis', pm).expect(200)).body).toEqual(analysis.body);
+    expect(model).toHaveBeenCalledTimes(2);
   });
 
   async function seedAttempts(

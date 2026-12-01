@@ -82,9 +82,12 @@ function BadgeTile({ badge }: { badge: UserBadgeView }) {
         </p>
       )}
       {earned && (
-        <Badge tone="green" className="mt-1">
-          Earned {formatDate(mine.awardedAt)}
-        </Badge>
+        <>
+          <p className="mt-1 break-words text-xs text-muted">Evidence: {mine.evidence}</p>
+          <Badge tone="green" className="mt-1">
+            Earned {formatDate(mine.awardedAt)}
+          </Badge>
+        </>
       )}
       {mine?.revokedAt && (
         <Badge tone="red" className="mt-1">

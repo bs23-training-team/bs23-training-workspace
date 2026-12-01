@@ -111,6 +111,13 @@ describe('BadgesQueryService (database)', () => {
       expect((await userBadge(U2, s.badgeId))?.mine).toBeNull(); // another user's award is not theirs
     });
 
+    it('sees the evidence of their own award only (FR-GRW-50)', async () => {
+      const s = await special();
+      await award(s.badgeId, U1);
+      expect((await userBadge(U1, s.badgeId))?.mine?.evidence).toBe('Led the demo');
+      expect(JSON.stringify(await reader.forUser(workspaceId, U2))).not.toContain('Led the demo');
+    });
+
     it('shows a revoked award as revoked, with no reason', async () => {
       const s = await special();
       const { awardId } = await award(s.badgeId, U1);
@@ -146,6 +153,19 @@ describe('BadgesQueryService (database)', () => {
       expect(page.badges.map((b) => b.badgeId)).toEqual([s.badgeId, gone.badgeId]);
       expect(page.badges[0]?.awards).toMatchObject([{ userId: U1, userName: `Name ${U1}`, managedByYou: true, source: 'MANUAL', awardedBy: 'PM001', revokedAt: null }]);
       expect(page.badges[1]?.retiredAt).not.toBeNull();
+    });
+
+    it('sees the evidence for their own users only (FR-GRW-50)', async () => {
+      const s = await special();
+      await award(s.badgeId, U1);
+      await award(s.badgeId, U3, 'PM002'); // another PM's user
+      const seenBy = async (pmId: string) =>
+        (await reader.forPm(workspaceId, pmId)).badges
+          .find((b) => b.badgeId === s.badgeId)
+          ?.awards.map((a) => [a.userId, a.evidence])
+          .sort();
+      expect(await seenBy('PM001')).toEqual([[U1, 'Led the demo'], [U3, null]]);
+      expect(await seenBy('PM002')).toEqual([[U1, null], [U3, 'Led the demo']]);
     });
 
     it('shows an automatic award as "System": no awarding PM', async () => {

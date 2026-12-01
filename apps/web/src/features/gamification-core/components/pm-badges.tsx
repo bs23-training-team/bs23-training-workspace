@@ -106,22 +106,28 @@ function RevokeDialog({ badgeName, award, onClose, onAnswer }: DialogProps & { b
 
 function Holders({ awards, onRevoke }: { awards: PmBadgeAward[]; onRevoke: (award: PmBadgeAward) => void }) {
   if (awards.length === 0) return "—";
-  return awards.map((a) => (
-    <span key={a.awardId} className="mr-3 inline-flex items-center gap-1">
-      <span className={a.revokedAt ? "line-through" : ""}>{a.userName}</span>
-      {a.revokedAt ? (
-        <span className="text-xs text-red-700" title={a.revokeReason ?? undefined}>
-          revoked
-        </span>
-      ) : (
-        a.managedByYou && (
-          <button type="button" aria-label={`Revoke from ${a.userName}`} className="text-xs font-medium text-red-700 hover:underline" onClick={() => onRevoke(a)}>
-            Revoke
-          </button>
-        )
-      )}
-    </span>
-  ));
+  return (
+    <ul className="space-y-1.5">
+      {awards.map((a) => (
+        <li key={a.awardId}>
+          <span className={a.revokedAt ? "line-through" : ""}>{a.userName}</span>{" "}
+          {a.revokedAt ? (
+            <span className="text-xs text-red-700" title={a.revokeReason ?? undefined}>
+              revoked
+            </span>
+          ) : (
+            a.managedByYou && (
+              <button type="button" aria-label={`Revoke from ${a.userName}`} className="text-xs font-medium text-red-700 hover:underline" onClick={() => onRevoke(a)}>
+                Revoke
+              </button>
+            )
+          )}
+          {/* The API sends the evidence only for this PM's own users. */}
+          {a.evidence !== null && <span className="block max-w-xs break-words text-xs text-muted">{a.evidence}</span>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 type Open = { change: "create" } | { change: "revoke"; badgeName: string; award: PmBadgeAward };

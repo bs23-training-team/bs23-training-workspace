@@ -44,7 +44,7 @@ growth-core/
 | `GET /levels` (any), `PUT /pm/levels` | any / PM |
 | `POST /pm/streak-freezes`, `GET /pm/streak-freezes?userId=` (any active user; each freeze says `managedByYou`) | PM |
 | `POST /pm/badges` (`kind` optional: a rule means Behavioral, no rule means Special), `POST /pm/badges/:id/retire`, `POST /pm/badges/:id/awards`, `POST /pm/badge-awards/:id/revoke` | PM |
-| `GET /badges?cursor=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM) | any |
+| `GET /badges?cursor=` (a user: own award and progress; a PM: every badge with who holds it, each award marked `managedByYou`; an automatic award shows no awarding PM. Evidence: a user gets it for their own awards; a PM for their own users' awards, `null` for the others) | any |
 | `GET /pm/growth-summary?cursor=` (one line per user: XP, level, streak, `managedByYou`; the users come from `visibility/pm-visible-users.ts`, the directory's rule) | PM |
 | `GET /me/growth` (level, `nextLevel` and `xpToNext`), `GET /me/xp-events` (no `flag`: "Suspicious exchange" is a PM's information), `GET /me/streak-freezes` | user |
 

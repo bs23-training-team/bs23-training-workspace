@@ -251,6 +251,8 @@ export interface BadgeBase {
 export interface MyBadgeAward {
   awardId: string;
   source: BadgeAwardSource;
+  /** What the badge was awarded for: the PM's words, or the system's for an automatic award. */
+  evidence: string;
   awardedAt: string;
   revokedAt: string | null;
 }
@@ -270,6 +272,8 @@ export interface PmBadgeAward {
   /** true when the asking PM manages the user: show Revoke only then. */
   managedByYou: boolean;
   source: BadgeAwardSource;
+  /** What the badge was awarded for. null unless `managedByYou`. */
+  evidence: string | null;
   awardedAt: string;
   /** The PM who awarded it by hand. null for an automatic award: show "System". */
   awardedBy: string | null;

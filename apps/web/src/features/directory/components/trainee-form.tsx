@@ -22,6 +22,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 function newUserProblem(f: TraineeInput): string | null {
   if (!f.traineeId.trim() || !f.name.trim() || !f.email.trim() || !f.onboardDate) return "Fill in every required field.";
+  if (!/^BS[0-9]{4}$/i.test(f.traineeId.trim())) return "User ID must be BS followed by four digits.";
   if (!isEmail(f.email.trim())) return "Enter a valid email address.";
   if (!f.tempPassword || f.tempPassword.length < 8) return "Temporary password must be at least 8 characters.";
   if (!f.teamIds.length) return "Choose at least one team.";
@@ -159,7 +160,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       <div className="space-y-5">
         <Section title="Account" note={editUserId ? "Leave the password empty to keep the current one." : "Minimum 8 characters. The user must change it on first login."}>
           <Field label="User ID" htmlFor="tid" required>
-            <Input id="tid" value={f.traineeId} onChange={(e) => setF({ ...f, traineeId: e.target.value })} placeholder="BS23008" />
+            <Input id="tid" value={f.traineeId} onChange={(e) => setF({ ...f, traineeId: e.target.value })} placeholder="BS2308" />
           </Field>
           <Field label="User name" htmlFor="tn" required>
             <Input id="tn" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />

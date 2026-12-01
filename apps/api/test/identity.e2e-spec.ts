@@ -56,6 +56,8 @@ const PASSWORD = 'Passw0rd!x1';
 const NEW_PASSWORD = 'N3wPassw0rd!y2';
 
 suite('identity against real PostgreSQL', () => {
+    let accountNumber = Math.floor(Math.random() * 8000) + 1000;
+    const accountId = () => `BS${accountNumber++}`;
     const run = randomBytes(3).toString('hex');
     const number = () => String(Math.floor(100000 + Math.random() * 899999));
     const pmId = `PM9${number()}`;
@@ -238,7 +240,7 @@ suite('identity against real PostgreSQL', () => {
         // Through the service, the same rule is a clean 409.
         const actor = { sub: pmId, role: 'PM' as const, workspaceId };
         await expect(
-            provisioning.createPm(actor, { pmId: `PM9${number()}`, name: 'x', email: `other-user-${run}@example.test`, password: PASSWORD }),
+            provisioning.createPm(actor, { pmId: accountId(), name: 'x', email: `other-user-${run}@example.test`, password: PASSWORD }),
         ).rejects.toThrow('Email is already in use.');
         // The IDs are primary keys: a second PM or User with an existing ID is refused whatever the workspace.
         await expect(newPm(pmId, otherWorkspaceId, `fresh-${run}@example.test`)).rejects.toSatisfy(isUniqueViolation);
@@ -260,7 +262,7 @@ suite('identity against real PostgreSQL', () => {
 
     it('Add PM creates a PM in the actor\'s workspace with a notification and an outbox event; an unrelated actor is refused', async () => {
         const actor = { sub: pmId, role: 'PM' as const, workspaceId };
-        const newId = `PM9${number()}`;
+        const newId = accountId();
         const email = `added-${run}@example.test`;
 
         const created = await provisioning.createPm(actor, { pmId: newId, name: 'Added PM', email, password: PASSWORD });
@@ -275,7 +277,7 @@ suite('identity against real PostgreSQL', () => {
         expect((await service.login({ identifier: email, password: PASSWORD })).user.mustChangePassword).toBe(true);
 
         await expect(
-            provisioning.createPm({ sub: userId, role: 'PM', workspaceId }, { pmId: `PM9${number()}`, name: 'x', email: `x-${run}@example.test`, password: PASSWORD }),
+            provisioning.createPm({ sub: userId, role: 'PM', workspaceId }, { pmId: accountId(), name: 'x', email: `x-${run}@example.test`, password: PASSWORD }),
         ).rejects.toThrow('Only a PM of this workspace');
     }, 30_000);
 
@@ -287,7 +289,7 @@ suite('identity against real PostgreSQL', () => {
             position: 'QA', attendanceMode: 'PHYSICAL', onboardDate: '2026-02-01', departureDate: '2099-01-01',
             skillAssessmentMinutes: 60, skillAssessmentMarks: 100, temporaryPassword: PASSWORD, teamIds: [team.id],
         };
-        const tempId = `BS239${number()}`;
+        const tempId = accountId();
 
         const temp = await provisioning.createTrainee(actor, {
             ...base, userId: tempId, name: 'Temp Trainee', email: `temp-${run}@example.test`,
@@ -305,13 +307,29 @@ suite('identity against real PostgreSQL', () => {
         // Isolation and rollback: a team of another workspace is refused, and a duplicate email creates nothing.
         const before = await prisma.user.count({ where: { workspaceId } });
         await expect(
-            provisioning.createTrainee(actor, { ...base, teamIds: [foreignTeam.id], userId: `BS239${number()}`, name: 'x', email: `x1-${run}@example.test` }),
+            provisioning.createTrainee(actor, { ...base, teamIds: [foreignTeam.id], userId: accountId(), name: 'x', email: `x1-${run}@example.test` }),
         ).rejects.toThrow('One or more teams were not found.');
         await expect(
-            provisioning.createTrainee(actor, { ...base, userId: `BS239${number()}`, name: 'x', email: userEmail }),
+            provisioning.createTrainee(actor, { ...base, userId: accountId(), name: 'x', email: userEmail }),
         ).rejects.toThrow('Email is already in use.');
         expect(await prisma.user.count({ where: { workspaceId } })).toBe(before);
     }, 60_000);
+
+    it('allows only one account when a PM and trainee are created concurrently with the same ID', async () => {
+        const actor = { sub: pmId, role: 'PM' as const, workspaceId };
+        const team = await prisma.team.create({ data: { workspaceId, name: `ID race ${run}`, pmId } });
+        const id = accountId();
+        const results = await Promise.allSettled([
+            provisioning.createPm(actor, { pmId: id, name: 'PM', email: `id-race-pm-${run}@example.test`, password: PASSWORD }),
+            provisioning.createTrainee(actor, {
+                userId: id, name: 'Trainee', email: `id-race-user-${run}@example.test`, temporaryPassword: PASSWORD,
+                position: 'QA', attendanceMode: 'PHYSICAL', onboardDate: '2026-02-01', departureDate: '2099-01-01',
+                skillAssessmentMinutes: 60, skillAssessmentMarks: 100, teamIds: [team.id],
+            }),
+        ]);
+        expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+        expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+    }, 30_000);
 
     it('PM scope: a PM cannot use another PM\'s team in the SAME workspace', async () => {
         const second = `PM9${number()}`;
@@ -323,7 +341,7 @@ suite('identity against real PostgreSQL', () => {
             provisioning.createTrainee(
                 { sub: pmId, role: 'PM', workspaceId },
                 {
-                    userId: `BS239${number()}`, name: 'x', email: `scope-${run}@example.test`, temporaryPassword: PASSWORD,
+                    userId: accountId(), name: 'x', email: `scope-${run}@example.test`, temporaryPassword: PASSWORD,
                     position: 'QA', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: '2099-01-01',
                     skillAssessmentMinutes: 30, skillAssessmentMarks: 50, teamIds: [theirs.id],
                 },
@@ -335,7 +353,7 @@ suite('identity against real PostgreSQL', () => {
     it('a Trainee and a PM of another workspace cannot create accounts', async () => {
         const team = await prisma.team.findFirstOrThrow({ where: { workspaceId, pmId } });
         const input = {
-            userId: `BS239${number()}`, name: 'x', email: `deny-${run}@example.test`, temporaryPassword: PASSWORD,
+            userId: accountId(), name: 'x', email: `deny-${run}@example.test`, temporaryPassword: PASSWORD,
             position: 'QA', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: '2099-01-01',
             skillAssessmentMinutes: 30, skillAssessmentMarks: 50, teamIds: [team.id],
         };

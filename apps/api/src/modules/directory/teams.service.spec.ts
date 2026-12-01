@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MAX_TEAM_NAME_LENGTH, TeamsService } from './teams.service.js';
 
@@ -28,6 +29,16 @@ describe('TeamsService', () => {
   });
 
   describe('deleteTeam', () => {
+    it('returns 409 when a sprint or meeting still references the team', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId });
+      prisma.team.deleteMany.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Foreign key constraint', { code: 'P2003', clientVersion: 'test' }),
+      );
+      const result = service.deleteTeam(PM, 'team-1');
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+      await expect(result).rejects.toMatchObject({ status: 409 });
+    });
+
     it('deletes the owned team and its membership links in one transaction', async () => {
       prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId });
       await service.deleteTeam(PM, 'team-1');
@@ -45,6 +56,16 @@ describe('TeamsService', () => {
   });
 
   describe('renameTeam', () => {
+    it('returns 409 when another rename takes the name after the availability check', async () => {
+      prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId }).mockResolvedValueOnce(null);
+      prisma.team.updateMany.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Duplicate team name', { code: 'P2002', clientVersion: 'test' }),
+      );
+      const result = service.renameTeam(PM, 'team-1', 'Taken');
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+      await expect(result).rejects.toMatchObject({ status: 409 });
+    });
+
     it('updates only the name of the owned team', async () => {
       prisma.team.findFirst.mockResolvedValueOnce({ pmId: PM.pmId });
       prisma.team.updateMany.mockResolvedValueOnce({ count: 1 });

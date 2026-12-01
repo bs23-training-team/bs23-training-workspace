@@ -13,16 +13,11 @@ import { nextPmId, slugify } from './account.js';
 import { normalizeEmail } from './email.js';
 import { hashPassword } from './password.js';
 
-/** ADR 0003: PM IDs are "PM" + number (PM001, PM002 ...). */
+/** Initial PM bootstrap retains its PM-number allocation (PM001, PM002, ...). */
 export const PM_ID_FORMAT = /^PM\d{3,}$/;
 export const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/**
- * Trainee IDs (User.userId, e.g. BS23001). The PRD fixes no format (open
- * question Q10), so this only guarantees what login needs: stored upper case,
- * no "@" (that would be read as an email at sign-in), no spaces, 3-32 chars.
- * A value that looks like a PM ID is refused so the two never get confused.
- */
-export const USER_ID_FORMAT = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
+/** IDs for PM and trainee accounts created through the dashboard. */
+export const NEW_ACCOUNT_ID_FORMAT = /^BS[0-9]{4}$/;
 
 // Mirrors the Prisma enums Position / AttendanceMode / UserResource.
 export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA', 'OTHER'] as const;

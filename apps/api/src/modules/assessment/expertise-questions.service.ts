@@ -1,8 +1,10 @@
 import {
   BadGatewayException,
   ConflictException,
-  ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -10,11 +12,12 @@ import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
+import { RateLimitStore } from '../identity/rate-limit.js';
 import { validateExpertiseQuestions } from './expertise-question-output.js';
 import { planExpertiseQuestions } from './expertise-question-plan.js';
 import { parseIntake } from './intake-input.js';
 import { openRouterJson } from './openrouter.js';
-import { ownedAssessment } from './expertise-timer.service.js';
+import { ownedAssessment, timing } from './expertise-timer.service.js';
 
 const publicQuestions = {
   orderBy: { position: 'asc' },
@@ -41,6 +44,10 @@ const publicQuestions = {
 
 @Injectable()
 export class ExpertiseQuestionsService {
+  private readonly logger = new Logger(ExpertiseQuestionsService.name);
+  private readonly requests = new RateLimitStore();
+  private readonly inFlight = new Map<string, Promise<{ questionCount: number }>>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
@@ -59,6 +66,8 @@ export class ExpertiseQuestionsService {
       },
     });
     if (!assessment) throw new NotFoundException('Assessment not found.');
+    if (timing(assessment).remainingMs === 0)
+      throw new ConflictException('The assessment time is over.');
     if (!assessment.allocatedQuestions.length)
       throw new ConflictException('Questions have not been generated.');
     const { allocatedQuestions: questions, ...summary } = assessment;
@@ -66,14 +75,21 @@ export class ExpertiseQuestionsService {
   }
 
   async generate(actor: AuthUserPayload, id: string) {
-    if (actor.role !== 'USER') throw new ForbiddenException();
-    const { sub: userId, workspaceId } = actor;
-    const scope = {
-      id,
-      userId,
-      workspaceId,
-      user: { workspaceId, archivedAt: null },
-    };
+    const scope = ownedAssessment(actor, id);
+    const key = JSON.stringify([scope.workspaceId, scope.userId, id]);
+    const existing = this.inFlight.get(key);
+    if (existing) return existing;
+    const request = this.generateOnce(scope);
+    this.inFlight.set(key, request);
+    try {
+      return await request;
+    } finally {
+      this.inFlight.delete(key);
+    }
+  }
+
+  private async generateOnce(scope: ReturnType<typeof ownedAssessment>) {
+    const { id, workspaceId, userId } = scope;
     const assessment = await this.prisma.expertiseVersion.findFirst({
       where: scope,
       select: {
@@ -82,7 +98,7 @@ export class ExpertiseQuestionsService {
         durationMin: true,
         totalMarks: true,
         startedAt: true,
-        allocatedQuestions: publicQuestions,
+        _count: { select: { allocatedQuestions: true } },
       },
     });
     if (!assessment) throw new NotFoundException('Assessment not found.');
@@ -101,15 +117,8 @@ export class ExpertiseQuestionsService {
         'Assessment is not ready for question generation.',
       );
     }
-    const response = (questions: typeof assessment.allocatedQuestions) => ({
-      id,
-      durationMin,
-      totalMarks,
-      startedAt,
-      questions,
-    });
-    if (assessment.allocatedQuestions.length)
-      return response(assessment.allocatedQuestions);
+    if (assessment._count.allocatedQuestions)
+      return { questionCount: assessment._count.allocatedQuestions };
     if (assessment.intake === null)
       throw new ConflictException('Assessment intake is missing.');
 
@@ -118,11 +127,13 @@ export class ExpertiseQuestionsService {
       durationMin,
       totalMarks,
     );
-    const apiKey = this.config.get<string>('E03_OPENROUTER_API_KEY')?.trim();
+    const apiKey = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
     if (!apiKey)
       throw new ServiceUnavailableException(
         'Question generation is unavailable.',
       );
+    if (!this.requests.hit(JSON.stringify([workspaceId, userId]), 5, 60_000).allowed)
+      throw new HttpException('Too many question-set requests. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
 
     const generated = await this.generateQuestions(apiKey, plan);
     return this.prisma.$transaction(
@@ -188,16 +199,16 @@ export class ExpertiseQuestionsService {
         }
         const saved = await tx.expertiseVersion.findFirst({
           where: ready,
-          select: { allocatedQuestions: publicQuestions },
+          select: { _count: { select: { allocatedQuestions: true } } },
         });
-        if (!saved?.allocatedQuestions.length) {
+        if (!saved?._count.allocatedQuestions) {
           throw new ConflictException(
             'Assessment is no longer ready for question generation.',
           );
         }
-        return response(saved.allocatedQuestions);
+        return { questionCount: saved._count.allocatedQuestions };
       },
-      { isolationLevel: 'ReadCommitted' },
+      { isolationLevel: 'ReadCommitted', timeout: 15_000 },
     );
   }
 
@@ -205,8 +216,9 @@ export class ExpertiseQuestionsService {
     apiKey: string,
     plan: ReturnType<typeof planExpertiseQuestions>,
   ) {
+    let result: unknown;
     try {
-      const result = await openRouterJson(
+      result = await openRouterJson(
         apiKey,
         [
           {
@@ -223,8 +235,16 @@ export class ExpertiseQuestionsService {
         ],
         45_000,
       );
-      return validateExpertiseQuestions(result, plan);
     } catch {
+      this.logger.warn('OpenRouter did not return a readable question set.');
+      throw new BadGatewayException(
+        'Could not generate a complete question set. Retry the request.',
+      );
+    }
+    try {
+      return validateExpertiseQuestions(result, plan);
+    } catch (error) {
+      this.logger.warn(error instanceof Error ? error.message : 'Question set failed validation.');
       throw new BadGatewayException(
         'Could not generate a complete question set. Retry the request.',
       );

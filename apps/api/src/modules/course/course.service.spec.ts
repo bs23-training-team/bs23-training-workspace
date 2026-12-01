@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { CourseService, type CreateCourseInput } from './course.service.js';
 
@@ -10,6 +10,14 @@ function setup() {
       findFirst: vi.fn(),
       create: vi.fn(),
     },
+    courseAssignment: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      deleteMany: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    user: { findFirst: vi.fn() },
     lessonContent: { findUnique: vi.fn(), findFirst: vi.fn() },
   };
   const youtube = { getByUrls: vi.fn().mockResolvedValue([]) };
@@ -21,10 +29,11 @@ describe('CourseService', () => {
   it('findAll returns the courses of the workspace, newest first', async () => {
     const { prisma, service } = setup();
     prisma.course.findMany.mockResolvedValue([{ id: 'c1' }]);
+    prisma.courseAssignment.groupBy.mockResolvedValue([]);
 
     const result = await service.findAll('w1');
 
-    expect(result).toEqual([{ id: 'c1' }]);
+    expect(result).toEqual([{ id: 'c1', assigneeCount: 0 }]);
     expect(prisma.course.findMany).toHaveBeenCalledWith({
       where: { workspaceId: 'w1' },
       orderBy: { createdAt: 'desc' },
@@ -177,5 +186,249 @@ describe('CourseService', () => {
         modules: [],
       }),
     ).rejects.toMatchObject({ code: 'P2002' });
+  });
+});
+
+describe('CourseService.findAll assignee counts', () => {
+  it('counts the assignees of every course with one grouped query', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findMany.mockResolvedValue([
+      { id: 'c1' },
+      { id: 'c2' },
+      { id: 'c3' },
+    ]);
+    prisma.courseAssignment.groupBy.mockResolvedValue([
+      { courseId: 'c1', _count: { _all: 2 } },
+      { courseId: 'c2', _count: { _all: 1 } },
+    ]);
+
+    const result = await service.findAll('w1');
+
+    expect(result).toEqual([
+      { id: 'c1', assigneeCount: 2 },
+      { id: 'c2', assigneeCount: 1 },
+      { id: 'c3', assigneeCount: 0 },
+    ]);
+    // One grouped query for all the courses, not one query per course.
+    expect(prisma.courseAssignment.groupBy).toHaveBeenCalledTimes(1);
+    expect(prisma.courseAssignment.groupBy).toHaveBeenCalledWith({
+      by: ['courseId'],
+      where: { workspaceId: 'w1' },
+      _count: { _all: true },
+    });
+  });
+
+  it('counts only the assignments of the workspace', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findMany.mockResolvedValue([{ id: 'c1' }]);
+    prisma.courseAssignment.groupBy.mockResolvedValue([]);
+
+    await service.findAll('w1');
+
+    expect(prisma.courseAssignment.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { workspaceId: 'w1' } }),
+    );
+  });
+});
+
+describe('CourseService.assignCourse', () => {
+  /** A course of the workspace and an active user of the workspace. */
+  function ready(prisma: ReturnType<typeof setup>['prisma']) {
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.user.findFirst.mockResolvedValue({
+      userId: 'BS23001',
+      archivedAt: null,
+    });
+    prisma.courseAssignment.findUnique.mockResolvedValue(null);
+  }
+
+  /** The assignment row the API answers with. */
+  const row = {
+    id: 'a1',
+    userId: 'BS23001',
+    courseId: 'c1',
+    dueDate: null,
+    assignedAt: new Date('2026-06-15T12:00:00Z'),
+  };
+
+  it('assigns a course of the workspace to a user of the workspace', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockResolvedValue(row);
+
+    const result = await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(result).toEqual(row);
+    expect(prisma.courseAssignment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workspaceId: 'w1',
+          courseId: 'c1',
+          userId: 'BS23001',
+          assignedById: 'PM001',
+          source: 'DIRECT',
+        }),
+      }),
+    );
+  });
+
+  it('throws a NotFoundException for a course of another workspace', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.assignCourse('w2', 'c1', 'BS23001', 'PM001'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('throws a NotFoundException for a user of another workspace', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('throws a BadRequestException for an archived user', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.user.findFirst.mockResolvedValue({
+      userId: 'BS23001',
+      archivedAt: new Date('2026-06-01T00:00:00Z'),
+    });
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('does not create a duplicate when the same pair is assigned twice', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.findUnique.mockResolvedValue(row);
+
+    const result = await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(result).toEqual(row);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('answers with the same shape for an existing assignment and for a new one', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.findUnique.mockResolvedValue(row);
+    prisma.courseAssignment.create.mockResolvedValue(row);
+
+    const existing = await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    prisma.courseAssignment.findUnique.mockResolvedValue(null);
+    const created = await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(Object.keys(existing).sort()).toEqual(Object.keys(created).sort());
+    expect(existing).toEqual(created);
+  });
+
+  it('returns the existing row when the unique index caught a race (P2002)', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockRejectedValue({ code: 'P2002' });
+    // The second read finds the row the other PM created a moment ago.
+    prisma.courseAssignment.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(row);
+
+    const result = await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(result).toEqual(row);
+  });
+
+  it('throws the Prisma error when the race leaves no row behind', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockRejectedValue({ code: 'P2002' });
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001'),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('accepts a due date in the format YYYY-MM-DD', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockResolvedValue(row);
+
+    await service.assignCourse('w1', 'c1', 'BS23001', 'PM001', '2099-01-31');
+
+    const arg = prisma.courseAssignment.create.mock.calls[0]?.[0];
+    expect(arg.data.dueDate).toEqual(new Date('2099-01-31T00:00:00.000Z'));
+  });
+
+  it('rejects a due date that is not a date as YYYY-MM-DD', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001', '31/01/2099'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a due date that is not a real calendar day', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001', '2099-02-30'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a due date in the past', async () => {
+    const { prisma, service } = setup();
+    ready(prisma);
+
+    await expect(
+      service.assignCourse('w1', 'c1', 'BS23001', 'PM001', '2000-01-01'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.courseAssignment.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('CourseService.unassignCourse', () => {
+  it('removes the assignment of the course to the trainee', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.courseAssignment.deleteMany.mockResolvedValue({ count: 1 });
+
+    await service.unassignCourse('w1', 'c1', 'BS23001');
+
+    expect(prisma.courseAssignment.deleteMany).toHaveBeenCalledWith({
+      where: { workspaceId: 'w1', courseId: 'c1', userId: 'BS23001' },
+    });
+  });
+
+  it('throws a NotFoundException when the pair is not assigned', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.courseAssignment.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.unassignCourse('w1', 'c1', 'BS23001'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('throws a NotFoundException for a course of another workspace', async () => {
+    const { prisma, service } = setup();
+    prisma.course.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.unassignCourse('w2', 'c1', 'BS23001'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.courseAssignment.deleteMany).not.toHaveBeenCalled();
   });
 });

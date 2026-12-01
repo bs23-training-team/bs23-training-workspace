@@ -1,17 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, EmptyState, ErrorState, PageHeader } from "@/components/ui/ui";
+import { EmptyState, ErrorState, PageHeader } from "@/components/ui/ui";
 import { useMe } from "@/features/shell";
-import { CourseCard, errorMessage, fetchCourse, type Course, type CourseWithModules } from "@/features/course-roadmap";
-import { getAssignedCourseIds } from "@/features/course-roadmap/dev-assignments";
+import {
+  CourseCard,
+  errorMessage,
+  fetchCourse,
+  fetchMyAssignedCourseIds,
+  type Course,
+  type CourseWithModules,
+} from "@/features/course-roadmap";
 import { ApiError } from "@/lib/api-client";
 
 /**
  * The trainee's learning roadmap: the courses assigned to them.
  *
- * The assignment ids come from the temporary dev layer (localStorage) until the assignment backend
- * lands. The courses themselves come from the real API, one call per course.
+ * The assignment ids come from the assignment backend. The courses themselves come from the real
+ * API, one call per course.
  */
 export default function TraineeRoadmapPage() {
   const { user } = useMe();
@@ -33,7 +39,7 @@ export default function TraineeRoadmapPage() {
       setError(null);
       setLoading(true);
       try {
-        const ids = await getAssignedCourseIds(userId);
+        const ids = await fetchMyAssignedCourseIds();
         // One course may fail (deleted meanwhile); the others should still show.
         const results = await Promise.all(
           ids.map((id) =>
@@ -83,13 +89,6 @@ export default function TraineeRoadmapPage() {
         title="Learning Roadmap"
         description="The courses assigned to you. Open one to see its roadmap: the modules to work through, in order."
       />
-
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-slate-50 px-3 py-2">
-        <Badge tone="amber">Preview only</Badge>
-        <p className="text-xs text-muted">
-          The assignments are sample data kept in this browser&apos;s localStorage. They are not saved on the server yet.
-        </p>
-      </div>
 
       {loading ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy>

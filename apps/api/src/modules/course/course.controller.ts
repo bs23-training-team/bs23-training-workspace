@@ -2,7 +2,9 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Logger,
   NotFoundException,
   Param,
@@ -15,6 +17,7 @@ import {
 import { CourseService } from './course.service.js';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { GenerateCourseDto } from './dto/generate-course.dto.js';
+import { AssignCourseDto } from './dto/assign-course.dto.js';
 import { AiCourseService } from './ai-course.service.js';
 import { SupabaseStorageService } from './supabase-storage.service.js';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard.js';
@@ -121,6 +124,55 @@ export class CourseController {
     @Param('slug') slug: string,
   ) {
     return await this.courseService.findBySlug(req.user.workspaceId, slug);
+  }
+
+  /** The ids of the courses assigned to the signed-in trainee. */
+  @Roles('USER')
+  @Get('assigned/ids')
+  async findMyAssignedCourseIds(@Req() req: AuthenticatedRequest) {
+    return await this.courseService.findAssignedCourseIds(
+      req.user.workspaceId,
+      req.user.sub,
+    );
+  }
+
+  /** The trainees a course is assigned to. PM only: a trainee never sees the list. */
+  @Roles('PM')
+  @Get(':id/assignments')
+  async listAssignees(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return await this.courseService.listAssignees(req.user.workspaceId, id);
+  }
+
+  /** Assigns a course to a trainee. The workspace and the PM come from the signed-in PM. */
+  @Roles('PM')
+  @Post(':id/assignments')
+  async assignCourse(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: AssignCourseDto,
+  ) {
+    return await this.courseService.assignCourse(
+      req.user.workspaceId,
+      id,
+      body.userId,
+      req.user.sub,
+      body.dueDate,
+    );
+  }
+
+  /** Removes the assignment of a course to a trainee. */
+  @Roles('PM')
+  @Delete(':id/assignments/:userId')
+  @HttpCode(204)
+  async unassignCourse(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+  ): Promise<void> {
+    await this.courseService.unassignCourse(req.user.workspaceId, id, userId);
   }
 
   /** The roadmap of a course: the course, its modules and their lessons. */

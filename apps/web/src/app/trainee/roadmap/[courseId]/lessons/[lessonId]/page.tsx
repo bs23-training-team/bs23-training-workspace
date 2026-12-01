@@ -2,16 +2,14 @@
 
 import { useParams } from "next/navigation";
 import { EmptyState, Loading } from "@/components/ui/ui";
-import { useMe } from "@/features/shell";
 import { LessonView } from "@/features/course-roadmap";
 import { useAssignedCourse } from "../../useAssignedCourse";
 
 export default function TraineeLessonPage() {
   const params = useParams<{ courseId: string; lessonId: string }>();
   const { courseId, lessonId } = params;
-  const { user } = useMe();
 
-  const { assigned, loading } = useAssignedCourse(courseId, user.id);
+  const { assigned, loading } = useAssignedCourse(courseId);
 
   if (loading) return <Loading label="Loading the lesson…" />;
 

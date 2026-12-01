@@ -54,6 +54,14 @@ function CoursesList() {
   // The generation takes minutes, so a second click must not start it again.
   const runningRef = useRef(false);
 
+  // The number of assignees of a course, as the list reported it. The cards send the new number
+  // after an assign or an unassign, so the header follows without reading the list again.
+  const setAssigneeCount = useCallback((courseId: string, count: number) => {
+    setCourses((current) =>
+      current.map((course) => (course.id === courseId ? { ...course, assigneeCount: count } : course)),
+    );
+  }, []);
+
   const runGenerate = useCallback(
     async (title: string) => {
       if (runningRef.current) return;
@@ -165,7 +173,12 @@ function CoursesList() {
 
           {courses.map((course) => (
             <li key={course.id}>
-              <CourseCard course={course} basePath="/pm/courses" />
+              <CourseCard
+                course={course}
+                basePath="/pm/courses"
+                assignable
+                onAssigneeCountChange={setAssigneeCount}
+              />
             </li>
           ))}
         </ul>

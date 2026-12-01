@@ -28,3 +28,36 @@ export async function generateCourse(title: string): Promise<CourseWithModules> 
     body: { title },
   });
 }
+
+/** One trainee a course is assigned to. */
+export type CourseAssignee = {
+  userId: string;
+  name: string;
+  assignedAt: string;
+  dueDate: string | null;
+};
+
+/** GET /courses/:id/assignments - the trainees the course is assigned to. */
+export async function fetchCourseAssignees(courseId: string): Promise<CourseAssignee[]> {
+  return request<CourseAssignee[]>(`/courses/${encodeURIComponent(courseId)}/assignments`);
+}
+
+/** POST /courses/:id/assignments - assigns the course to a trainee. */
+export async function assignCourseToUser(courseId: string, userId: string): Promise<void> {
+  await request(`/courses/${encodeURIComponent(courseId)}/assignments`, {
+    method: "POST",
+    body: { userId },
+  });
+}
+
+/** DELETE /courses/:id/assignments/:userId - removes the assignment of the course to a trainee. */
+export async function unassignCourseFromUser(courseId: string, userId: string): Promise<void> {
+  await request(`/courses/${encodeURIComponent(courseId)}/assignments/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+}
+
+/** GET /courses/assigned/ids - the ids of the courses assigned to the signed-in trainee. */
+export async function fetchMyAssignedCourseIds(): Promise<string[]> {
+  return request<string[]>("/courses/assigned/ids");
+}

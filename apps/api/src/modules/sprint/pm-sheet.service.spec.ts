@@ -106,14 +106,14 @@ const makeRepository = () => ({
     (tx: unknown, cellId: string, expectedVersion: number, data: unknown) => Promise<unknown>
   >(),
   createSheetCell: vi.fn<(args: unknown) => Promise<unknown>>(),
-  createSheetCellVersion: vi.fn<(args: unknown) => Promise<unknown>>(),
+  createSheetCellVersion: vi.fn(async (_tx: unknown, payload: unknown) => payload),
   transaction: vi.fn<(work: (tx: never) => Promise<unknown>) => Promise<unknown>>(),
 });
 
 const makeService = (options: { now?: Date } = {}) => {
   const repository = makeRepository();
   const clock: ClockPort = { now: () => options.now ?? NOW };
-  const tx = {} as never;
+  const tx = { dsSheetCellVersion: { create: vi.fn() } } as never;
   repository.transaction.mockImplementation(async (work: (tx: never) => Promise<unknown>) =>
     work(tx),
   );
@@ -537,9 +537,9 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
     const { service, repository } = makeService();
     repository.findSprintWeek.mockResolvedValue(week());
     repository.findTeamMembers.mockResolvedValue([membership()]);
-    repository.findSheetCell.mockResolvedValue(storedCell());
+    repository.findSheetCell.mockResolvedValue(storedCell({ updatedAt: NOW }));
     repository.saveSheetCellIfVersion.mockResolvedValue({ count: 1 });
-    repository.findSheetCell.mockResolvedValueOnce(storedCell()).mockResolvedValueOnce(
+    repository.findSheetCell.mockResolvedValueOnce(storedCell({ updatedAt: NOW })).mockResolvedValueOnce(
       storedCell({ value: 'Finish the auth module', version: 4 }),
     );
 
@@ -552,9 +552,9 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
     const { service, repository } = makeService();
     repository.findSprintWeek.mockResolvedValue(week());
     repository.findTeamMembers.mockResolvedValue([membership()]);
-    repository.findSheetCell.mockResolvedValue(storedCell());
+    repository.findSheetCell.mockResolvedValue(storedCell({ updatedAt: NOW }));
     repository.saveSheetCellIfVersion.mockResolvedValue({ count: 1 });
-    repository.findSheetCell.mockResolvedValueOnce(storedCell()).mockResolvedValueOnce(
+    repository.findSheetCell.mockResolvedValueOnce(storedCell({ updatedAt: NOW })).mockResolvedValueOnce(
       storedCell({ value: 'Finish the auth module', version: 4 }),
     );
 
@@ -598,7 +598,7 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
     const { service, repository } = makeService();
     repository.findSprintWeek.mockResolvedValue(week());
     repository.findTeamMembers.mockResolvedValue([membership()]);
-    repository.findSheetCell.mockResolvedValue(storedCell());
+    repository.findSheetCell.mockResolvedValue(storedCell({ updatedAt: NOW }));
     repository.saveSheetCellIfVersion.mockResolvedValue({ count: 0 });
 
     await expect(service.saveCell(PM, cellInput())).rejects.toMatchObject({
@@ -610,9 +610,9 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
     const { service, repository, tx } = makeService();
     repository.findSprintWeek.mockResolvedValue(week());
     repository.findTeamMembers.mockResolvedValue([membership()]);
-    repository.findSheetCell.mockResolvedValue(storedCell());
+    repository.findSheetCell.mockResolvedValue(storedCell({ updatedAt: NOW }));
     repository.saveSheetCellIfVersion.mockResolvedValue({ count: 1 });
-    repository.findSheetCell.mockResolvedValueOnce(storedCell()).mockResolvedValueOnce(
+    repository.findSheetCell.mockResolvedValueOnce(storedCell({ updatedAt: NOW })).mockResolvedValueOnce(
       storedCell({ version: 4 }),
     );
 
@@ -620,7 +620,7 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
 
     const versionCall = repository.createSheetCellVersion.mock.calls[0];
     if (!versionCall) throw new Error('the history was never written');
-    expect(versionCall[0]).toMatchObject({
+    expect(versionCall[1]).toMatchObject({
       cellId: 'cell-1',
       version: 3,
       value: 'Finish the auth module',
@@ -639,9 +639,9 @@ describe('PmSheetService.saveCell (P4) — the optimistic lock', () => {
     const { service, repository } = makeService();
     repository.findSprintWeek.mockResolvedValue(week());
     repository.findTeamMembers.mockResolvedValue([membership()]);
-    repository.findSheetCell.mockResolvedValue(storedCell());
+    repository.findSheetCell.mockResolvedValue(storedCell({ updatedAt: NOW }));
     repository.saveSheetCellIfVersion.mockResolvedValue({ count: 1 });
-    repository.findSheetCell.mockResolvedValueOnce(storedCell()).mockResolvedValueOnce(
+    repository.findSheetCell.mockResolvedValueOnce(storedCell({ updatedAt: NOW })).mockResolvedValueOnce(
       storedCell({ version: 4 }),
     );
 

@@ -19,6 +19,7 @@ import { RolesGuard } from '../identity/guards/roles.guard.js';
 import type { AuthenticatedRequest } from '../identity/types.js';
 import { intakeFormOptions } from './intake-input.js';
 import { AssessmentService } from './assessment.service.js';
+import { ExpertiseRecommendationsService } from './expertise-recommendations.service.js';
 import { ExpertiseSkillResultsService } from './expertise-skill-results.service.js';
 import { ExpertiseSkillAnalysisService } from './expertise-skill-analysis.service.js';
 import { ExpertiseGradingService } from './expertise-grading.service.js';
@@ -34,6 +35,7 @@ import { ExpertiseTimerService } from './expertise-timer.service.js';
 export class AssessmentController {
   constructor(
     private readonly assessment: AssessmentService,
+    private readonly expertiseRecommendations: ExpertiseRecommendationsService,
     private readonly expertiseSkillResults: ExpertiseSkillResultsService,
     private readonly expertiseSkillAnalysis: ExpertiseSkillAnalysisService,
     private readonly expertiseGrading: ExpertiseGradingService,
@@ -259,5 +261,27 @@ export class AssessmentController {
   ) {
     if (!request.user) throw new UnauthorizedException();
     return this.expertiseGrading.read(request.user, id);
+  }
+
+  @Post('intakes/:id/recommendations')
+  @HttpCode(200)
+  @Roles('USER', 'PM')
+  generateRecommendations(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseRecommendations.generate(request.user, id);
+  }
+
+  @Get('intakes/:id/recommendations')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
+  readRecommendations(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.expertiseRecommendations.read(request.user, id);
   }
 }

@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import { useMe } from "@/features/shell";
-import { requestLeave, requestReconciliation } from "../mock-api";
-import type { LeaveRequest } from "@/lib/mock/types";
-import { ErpAttendance, dmy, reconDates, reconRef } from "../components/erp-attendance-table";
+import { createLeaveRequest, createReconciliation, errorText, getMyLeave, getMyReconciliations } from "../api";
+import { useLoad } from "../hooks";
+import type { LeaveInput } from "../types";
+import { ErpAttendance, dmy } from "../components/erp-attendance-api-table";
 import { DateMultiPicker } from "../components/date-multi-picker";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
+import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, formatDateTime, todayISO } from "@/lib/utils";
 
+const blankLeave: LeaveInput = { start: "", end: "", type: "Personal", reason: "" };
+
+/** Trainee page "ERP": leave requests, the own ERP attendance and reconciliation requests. All data comes from the API. */
 export default function ERPPage() {
-  const { db, user } = useMe();
   const toast = useToast();
   type Tab = "leave" | "erp" | "reconciliation";
   // `?tab=erp` (View Attendance History on the dashboard) opens the ERP attendance tab directly.
@@ -20,31 +22,52 @@ export default function ERPPage() {
     const q = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
     return q === "erp" || q === "reconciliation" ? q : "leave";
   });
-  const [leave, setLeave] = useState({ start: "", end: "", type: "Personal" as LeaveRequest["type"], reason: "" });
+  const [leave, setLeave] = useState<LeaveInput>(blankLeave);
   const [leaveError, setLeaveError] = useState("");
+  const [leaveBusy, setLeaveBusy] = useState(false);
   const [dates, setDates] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [reconError, setReconError] = useState("");
+  const [reconBusy, setReconBusy] = useState(false);
   const today = todayISO();
-  const myLeave = db.leaveRequests.filter((l) => l.traineeUserId === user.id);
-  const myRecon = db.reconciliations.filter((r) => r.traineeUserId === user.id);
 
-  const submitLeave = () => {
-    const r = requestLeave(user.id, leave);
-    if (!r.ok) return setLeaveError(r.error);
+  const myLeave = useLoad("my-leave", getMyLeave);
+  const myRecon = useLoad("my-recon", getMyReconciliations);
+
+  const submitLeave = async () => {
+    // Light checks for fast feedback only. The API decides every rule and its message is shown as it is.
+    if (!leave.start || !leave.end) return setLeaveError("Choose a start and end date.");
+    if (!leave.reason.trim()) return setLeaveError("Give a reason for your leave.");
+    setLeaveBusy(true);
     setLeaveError("");
-    setLeave({ start: "", end: "", type: "Personal", reason: "" });
-    toast("Leave request sent to your PM.");
+    try {
+      await createLeaveRequest({ ...leave, reason: leave.reason.trim() });
+      setLeave(blankLeave);
+      toast("Leave request sent to your PM.");
+      myLeave.reload();
+    } catch (e) {
+      setLeaveError(errorText(e));
+    } finally {
+      setLeaveBusy(false);
+    }
   };
 
-  const submitRecon = () => {
+  const submitRecon = async () => {
     if (dates.length === 0) return setReconError("Select at least one date on the calendar.");
-    const r = requestReconciliation(user.id, reconRef(dates), reason);
-    if (!r.ok) return setReconError(r.error);
+    if (!reason.trim()) return setReconError("Give a reason for the correction.");
+    setReconBusy(true);
     setReconError("");
-    setDates([]);
-    setReason("");
-    toast("Reconciliation request sent to your PM. The ERP records stay unchanged.");
+    try {
+      await createReconciliation(dates, reason.trim());
+      setDates([]);
+      setReason("");
+      toast("Reconciliation request sent to your PM. The ERP records stay unchanged.");
+      myRecon.reload();
+    } catch (e) {
+      setReconError(errorText(e));
+    } finally {
+      setReconBusy(false);
+    }
   };
 
   return (
@@ -55,7 +78,7 @@ export default function ERPPage() {
       {tab === "erp" && (
         <div className="space-y-4">
           <Alert tone="blue">Attendance is fetched from the Brain Station 23 ERP API. Absent is a working day with no record and no approved leave, once the ERP data for that day is in. A day that is not synced yet is not counted. If something is wrong, send a reconciliation request.</Alert>
-          <ErpAttendance db={db} traineeIds={[user.id]} />
+          <ErpAttendance />
         </div>
       )}
 
@@ -72,12 +95,12 @@ export default function ERPPage() {
                 <Field label="From" htmlFor="lf" required>
                   <Input id="lf" type="date" value={leave.start} onChange={(e) => setLeave({ ...leave, start: e.target.value })} />
                 </Field>
-                <Field label="To" htmlFor="lt" required error={leave.start && leave.end && leave.end < leave.start ? "End date cannot precede start date" : undefined}>
+                <Field label="To" htmlFor="lt" required>
                   <Input id="lt" type="date" value={leave.end} onChange={(e) => setLeave({ ...leave, end: e.target.value })} />
                 </Field>
               </div>
               <Field label="Type" htmlFor="ltp">
-                <Select id="ltp" value={leave.type} onChange={(e) => setLeave({ ...leave, type: e.target.value as LeaveRequest["type"] })}>
+                <Select id="ltp" value={leave.type} onChange={(e) => setLeave({ ...leave, type: e.target.value as LeaveInput["type"] })}>
                   <option>Personal</option>
                   <option>Annual</option>
                   <option>Other approved</option>
@@ -86,31 +109,34 @@ export default function ERPPage() {
               <Field label="Reason" htmlFor="lr" required hint="Visible only to your PM.">
                 <Textarea id="lr" value={leave.reason} onChange={(e) => setLeave({ ...leave, reason: e.target.value })} />
               </Field>
-              <Button className="w-full" onClick={submitLeave}>
+              <Button className="w-full" loading={leaveBusy} onClick={submitLeave}>
                 Send request
               </Button>
             </div>
           </Card>
           <Card className="lg:col-span-2" title="My leave requests">
-            {myLeave.length === 0 ? (
-              <p className="text-sm text-muted">No leave requests yet.</p>
-            ) : (
-              <Table head={["Dates", "Type", "Reason", "Status", "PM note"]}>
-                {myLeave.map((l) => (
-                  <tr key={l.id}>
-                    <Td>
-                      {formatDate(l.start)} → {formatDate(l.end)}
-                    </Td>
-                    <Td>{l.type}</Td>
-                    <Td className="max-w-xs whitespace-normal">{l.reason}</Td>
-                    <Td>
-                      <StatusBadge status={l.status === "PENDING" ? "Pending" : l.status === "APPROVED" ? "Approved" : "Declined"} />
-                    </Td>
-                    <Td className="max-w-xs whitespace-normal text-muted">{l.review ?? "—"}</Td>
-                  </tr>
-                ))}
-              </Table>
-            )}
+            {myLeave.loading && <Loading label="Loading your leave requests…" />}
+            {myLeave.error && <ErrorState message={myLeave.error} onRetry={myLeave.reload} />}
+            {myLeave.data &&
+              (myLeave.data.length === 0 ? (
+                <p className="text-sm text-muted">No leave requests yet.</p>
+              ) : (
+                <Table head={["Dates", "Type", "Reason", "Status", "PM note"]}>
+                  {myLeave.data.map((l) => (
+                    <tr key={l.id}>
+                      <Td>
+                        {formatDate(l.start)} → {formatDate(l.end)}
+                      </Td>
+                      <Td>{l.type}</Td>
+                      <Td className="max-w-xs whitespace-normal">{l.reason}</Td>
+                      <Td>
+                        <StatusBadge status={l.status === "PENDING" ? "Pending" : l.status === "APPROVED" ? "Approved" : "Declined"} />
+                      </Td>
+                      <Td className="max-w-xs whitespace-normal text-muted">{l.review ?? "—"}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              ))}
           </Card>
         </div>
       )}
@@ -144,30 +170,27 @@ export default function ERPPage() {
               <Field label="What is wrong?" htmlFor="rcr" required hint="Briefly explain the problem or wrong information.">
                 <Textarea id="rcr" value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
-              <Button className="w-full" onClick={submitRecon}>
+              <Button className="w-full" loading={reconBusy} onClick={submitRecon}>
                 Submit request
               </Button>
             </div>
           </Card>
           <Card className="lg:col-span-2" title="My reconciliation requests">
-            {myRecon.length === 0 ? (
-              <p className="text-sm text-muted">No reconciliation requests yet.</p>
-            ) : (
-              <Table head={["Dates", "What is wrong", "Requested", "Status"]}>
-                {myRecon.map((r) => {
-                  const ds = reconDates(r.recordRef);
-                  return (
+            {myRecon.loading && <Loading label="Loading your reconciliation requests…" />}
+            {myRecon.error && <ErrorState message={myRecon.error} onRetry={myRecon.reload} />}
+            {myRecon.data &&
+              (myRecon.data.length === 0 ? (
+                <EmptyState title="No reconciliation requests yet." />
+              ) : (
+                <Table head={["Dates", "What is wrong", "Requested", "Status"]}>
+                  {myRecon.data.map((r) => (
                     <tr key={r.id}>
                       <Td className="max-w-xs whitespace-normal">
-                        {ds ? (
-                          <span className="flex flex-wrap gap-1">
-                            {ds.map((d) => (
-                              <Badge key={d}>{dmy(d)}</Badge>
-                            ))}
-                          </span>
-                        ) : (
-                          r.recordRef
-                        )}
+                        <span className="flex flex-wrap gap-1">
+                          {r.dates.map((d) => (
+                            <Badge key={d}>{dmy(d)}</Badge>
+                          ))}
+                        </span>
                       </Td>
                       <Td className="max-w-sm whitespace-normal">{r.reason}</Td>
                       <Td>{formatDateTime(r.createdAt)}</Td>
@@ -175,10 +198,9 @@ export default function ERPPage() {
                         <StatusBadge status={r.status === "OPEN" ? "Pending" : "Resolved"} />
                       </Td>
                     </tr>
-                  );
-                })}
-              </Table>
-            )}
+                  ))}
+                </Table>
+              ))}
           </Card>
         </div>
       )}

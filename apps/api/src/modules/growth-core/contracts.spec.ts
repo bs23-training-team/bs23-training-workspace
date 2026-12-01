@@ -31,11 +31,12 @@ const checks: [
   // The read side for the screens: GET /badges (user and PM) and GET /pm/growth-summary.
   Same<Awaited<ReturnType<BadgesQueryService['forUser']>>, Extract<C.BadgePage, { viewer: 'USER' }>>,
   Same<Awaited<ReturnType<BadgesQueryService['forPm']>>, Extract<C.BadgePage, { viewer: 'PM' }>>,
+  Same<Awaited<ReturnType<BadgesQueryService['holders']>>, C.PmBadgeAwardPage>,
   Same<Awaited<ReturnType<PmGrowthSummaryService['page']>>, C.PmGrowthSummaryPage>,
   // Privacy: a user's own XP events carry no flag ("Suspicious exchange" is a PM's information).
   Same<MyXpEventView, C.MyXpEventView>,
   Same<Awaited<ReturnType<XpQueryService['ownEvents']>>, C.MyXpEventPage>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 
 describe('growth-core contract types match the services', () => {
   it('every response type in packages/contracts equals or fits the service result (compile-time)', () => {

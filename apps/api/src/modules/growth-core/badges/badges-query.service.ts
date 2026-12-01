@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { BadgeAwardSource, BadgeKind, BadgeRuleType } from '../../../generated/prisma/enums.js';
-import { MAX_PAGE, parseCursor } from '../paging.js';
+import { DEFAULT_PAGE, pageSize, parseCursor } from '../paging.js';
+import { GrowthError } from '../errors.js';
 import { KUDOS, type KudosPort } from '../ports/kudos.port.js';
 import { StreakService } from '../streak/streak.service.js';
 import { CLOCK, type ClockPort } from '../time/clock.port.js';
@@ -58,7 +59,10 @@ export interface PmBadgeAwardView {
 }
 
 export interface PmBadgeView extends BadgeBase {
+  /** The first page of holders, oldest award first. */
   awards: PmBadgeAwardView[];
+  /** The cursor for GET /pm/badges/:id/awards when there are more holders; otherwise null. */
+  awardsNextCursor: string | null;
 }
 
 export interface PageInput {
@@ -82,7 +86,7 @@ export class BadgesQueryService {
   /** The catalogue for a user: active badges, plus a retired badge the user holds. Oldest badge first. */
   async forUser(workspaceId: string, userId: string, input: PageInput = {}) {
     const skip = parseCursor(input.cursor);
-    const take = Math.min(input.limit ?? MAX_PAGE, MAX_PAGE);
+    const take = pageSize(input.limit);
     const awards = await this.prisma.badgeAward.findMany({ where: { workspaceId, userId } });
     const held = new Map(awards.map((a) => [a.badgeId, a]));
     const rows = await this.prisma.badge.findMany({
@@ -113,41 +117,55 @@ export class BadgesQueryService {
     return { viewer: 'USER' as const, badges, nextCursor: rows.length > take ? String(skip + take) : null };
   }
 
-  /** The catalogue for a PM: every badge, retired ones too, with the awards of the users the PM can see. */
+  /**
+   * The catalogue for a PM: every badge, retired ones too, each with the first page of its holders among the users the
+   * PM can see.
+   */
   async forPm(workspaceId: string, pmId: string, input: PageInput = {}) {
     const skip = parseCursor(input.cursor);
-    const take = Math.min(input.limit ?? MAX_PAGE, MAX_PAGE);
+    const take = pageSize(input.limit);
     const rows = await this.prisma.badge.findMany({
       where: { workspaceId },
+      include: {
+        badgeAwards: {
+          where: { workspaceId, user: pmVisibleUsers(workspaceId) },
+          include: HOLDER,
+          orderBy: [...OLDEST_AWARD_FIRST],
+          take: DEFAULT_PAGE + 1,
+        },
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip,
       take: take + 1,
     });
-    const page = rows.slice(0, take);
-    const awards = await this.prisma.badgeAward.findMany({
-      where: { workspaceId, badgeId: { in: page.map((b) => b.id) }, user: pmVisibleUsers(workspaceId) },
-      include: { user: { select: { name: true, pmId: true } } },
-      orderBy: [{ awardedAt: 'asc' }, { id: 'asc' }],
-    });
 
-    const badges: PmBadgeView[] = page.map((b) => ({
+    const badges: PmBadgeView[] = rows.slice(0, take).map((b) => ({
       ...baseOf(b),
-      awards: awards
-        .filter((a) => a.badgeId === b.id)
-        .map((a) => ({
-          awardId: a.id,
-          userId: a.userId,
-          userName: a.user.name,
-          managedByYou: a.user.pmId === pmId,
-          source: a.source,
-          evidence: a.user.pmId === pmId ? a.evidence : null,
-          awardedAt: a.awardedAt.toISOString(),
-          awardedBy: a.source === 'AUTOMATIC' ? null : a.awardedById,
-          revokedAt: a.revokedAt ? a.revokedAt.toISOString() : null,
-          revokeReason: a.revokeReason,
-        })),
+      awards: b.badgeAwards.slice(0, DEFAULT_PAGE).map((a) => awardView(a, pmId)),
+      awardsNextCursor: b.badgeAwards.length > DEFAULT_PAGE ? String(DEFAULT_PAGE) : null,
     }));
     return { viewer: 'PM' as const, badges, nextCursor: rows.length > take ? String(skip + take) : null };
+  }
+
+  /** One page of the holders of one badge, for a PM: what follows the first page in the catalogue. */
+  async holders(workspaceId: string, pmId: string, badgeId: string, input: PageInput = {}) {
+    const badge = await this.prisma.badge.findFirst({ where: { id: badgeId, workspaceId }, select: { id: true } });
+    if (!badge) {
+      throw new GrowthError('NOT_FOUND', 'Badge not found');
+    }
+    const skip = parseCursor(input.cursor);
+    const take = pageSize(input.limit);
+    const rows = await this.prisma.badgeAward.findMany({
+      where: { workspaceId, badgeId, user: pmVisibleUsers(workspaceId) },
+      include: HOLDER,
+      orderBy: [...OLDEST_AWARD_FIRST],
+      skip,
+      take: take + 1,
+    });
+    return {
+      awards: rows.slice(0, take).map((a) => awardView(a, pmId)),
+      nextCursor: rows.length > take ? String(skip + take) : null,
+    };
   }
 
   /** The numbers the rules read, for one user, only as far as the badges on this page need them. */
@@ -167,6 +185,39 @@ export class BadgesQueryService {
     }
     return measures;
   }
+}
+
+const HOLDER = { user: { select: { name: true, pmId: true } } } as const;
+const OLDEST_AWARD_FIRST = [{ awardedAt: 'asc' }, { id: 'asc' }] as const;
+
+/** One holder as a PM sees them. The evidence is only for the PM who manages the user (FR-GRW-50). */
+function awardView(
+  a: {
+    id: string;
+    userId: string;
+    source: BadgeAwardSource;
+    evidence: string;
+    awardedAt: Date;
+    awardedById: string;
+    revokedAt: Date | null;
+    revokeReason: string | null;
+    user: { name: string; pmId: string };
+  },
+  pmId: string,
+): PmBadgeAwardView {
+  const managedByYou = a.user.pmId === pmId;
+  return {
+    awardId: a.id,
+    userId: a.userId,
+    userName: a.user.name,
+    managedByYou,
+    source: a.source,
+    evidence: managedByYou ? a.evidence : null,
+    awardedAt: a.awardedAt.toISOString(),
+    awardedBy: a.source === 'AUTOMATIC' ? null : a.awardedById,
+    revokedAt: a.revokedAt ? a.revokedAt.toISOString() : null,
+    revokeReason: a.revokeReason,
+  };
 }
 
 /** A badge counts as held while its award is not revoked. */

@@ -3,7 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { XpSource, XpStatus } from '../../../generated/prisma/enums.js';
 import { GrowthError } from '../errors.js';
 import { levelFor } from '../levels/level-set.js';
-import { MAX_PAGE, parseCursor } from '../paging.js';
+import { pageSize, parseCursor } from '../paging.js';
 import { LEVELS, type LevelsPort } from '../ports/levels.port.js';
 import { pmMayRead, pmReadableUsers } from '../visibility/pm-visible-users.js';
 
@@ -172,7 +172,7 @@ export class XpQueryService {
     view: (row: XpRow) => V,
   ): Promise<{ events: V[]; nextCursor: string | null }> {
     const skip = parseCursor(cursor);
-    const take = Math.min(limit ?? MAX_PAGE, MAX_PAGE);
+    const take = pageSize(limit);
     const rows = await this.prisma.xpEvent.findMany({
       where,
       include: { user: { select: { name: true, pmId: true } } },

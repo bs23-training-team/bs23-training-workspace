@@ -20,6 +20,7 @@ const RULE_LABELS: [RuleName, string][] = [
   ["kudosCooldownDays", "Same-recipient cooldown (days)"],
   ["kudosReceivedCapPerWeek", "Kudos received cap (XP / week)"],
   ["streakMilestone", "Streak milestone XP"],
+  ["streakMilestoneDays", "Streak milestone (days)"],
   ["pmReviewMultiplier", "PM review multiplier"],
   ["engagementDropAlertPct", "Engagement-drop alert (%)"],
   ["sprintCutoff", "Sprint cutoff (HH:MM)"],

@@ -6,6 +6,7 @@ import { GrowthError } from './errors.js';
 import { CurrentActor, GamificationHttp, Roles } from './http/actor.guard.js';
 import { pmIdOf, userIdOf, type Actor } from './http/actor.js';
 import { bodyOf, oneOf, optNum, optStr, query, str } from './http/parse.js';
+import { parseLimit } from './paging.js';
 import { StreakService } from './streak/streak.service.js';
 import { GrowthTriggersService } from './triggers/growth-triggers.service.js';
 
@@ -29,8 +30,8 @@ export class StreakBadgesController {
    * progress; a PM sees every badge with who holds it. Newest last, paged.
    */
   @Get('badges')
-  badgeCatalogue(@CurrentActor() actor: Actor, @Query('cursor') cursor?: unknown) {
-    const page = { cursor: query(cursor) ?? null };
+  badgeCatalogue(@CurrentActor() actor: Actor, @Query('cursor') cursor?: unknown, @Query('limit') limit?: unknown) {
+    const page = { cursor: query(cursor) ?? null, limit: parseLimit(query(limit)) };
     return actor.role === 'PM'
       ? this.badgeReader.forPm(actor.workspaceId, pmIdOf(actor), page)
       : this.badgeReader.forUser(actor.workspaceId, userIdOf(actor), page);
@@ -106,6 +107,19 @@ export class StreakBadgesController {
   async retireBadge(@CurrentActor() actor: Actor, @Param('id') id: string) {
     await this.badges.retire({ workspaceId: actor.workspaceId, badgeId: id, pmId: pmIdOf(actor) });
     return { retired: true };
+  }
+
+  /** The holders of one badge, paged: the catalogue carries the first page (FR-GRW-53). */
+  @Get('pm/badges/:id/awards')
+  @Roles('PM')
+  badgeHolders(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Query('cursor') cursor?: unknown,
+    @Query('limit') limit?: unknown,
+  ) {
+    const page = { cursor: query(cursor) ?? null, limit: parseLimit(query(limit)) };
+    return this.badgeReader.holders(actor.workspaceId, pmIdOf(actor), id, page);
   }
 
   /** A PM awards a Special badge to one of their users, with evidence. */

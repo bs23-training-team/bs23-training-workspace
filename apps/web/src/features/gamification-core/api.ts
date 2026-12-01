@@ -24,6 +24,7 @@ import type {
   MyStreakFreeze,
   MyXpEventPage,
   MyXpEventView,
+  PmBadgeAwardPage,
   PmBadgeView,
   PmGrowthSummaryPage,
   PmGrowthSummaryRow,
@@ -71,38 +72,60 @@ async function change<T>(path: string, method: "POST" | "PUT", body?: unknown): 
 
 const id = encodeURIComponent;
 
+/** The largest page the API gives: a list shown whole then needs the fewest requests. */
+const FULL_PAGE = "100";
+
 // ---------- A user's own records ----------
 
 export const getMyGrowth = () => request<MyGrowth>("/me/growth");
 
-export const getMyXpEvents = (cursor?: string | null) => request<MyXpEventPage>(withQuery("/me/xp-events", { cursor }));
+export const getMyXpEvents = (cursor?: string | null, limit?: string) => request<MyXpEventPage>(withQuery("/me/xp-events", { cursor, limit }));
 
 /** The whole history, newest first. */
-export const getAllMyXpEvents = (): Promise<MyXpEventView[]> => allPages(getMyXpEvents, (page) => page.events);
+export const getAllMyXpEvents = (): Promise<MyXpEventView[]> => allPages((cursor) => getMyXpEvents(cursor, FULL_PAGE), (page) => page.events);
 
 export const getMyStreakFreezes = () => request<MyStreakFreeze[]>("/me/streak-freezes");
 
 // ---------- Badges and levels ----------
 
 /** GET /badges answers differently for a user and for a PM: `viewer` says which one this is. */
-export const getBadgePage = (cursor?: string | null) => request<BadgePage>(withQuery("/badges", { cursor }));
+export const getBadgePage = (cursor?: string | null, limit?: string) => request<BadgePage>(withQuery("/badges", { cursor, limit }));
+
+const getFullBadgePage = (cursor: string | null) => getBadgePage(cursor, FULL_PAGE);
 
 /** Every badge with the signed-in user's own award and progress. For a user's screens only. */
-export const getMyBadges = (): Promise<UserBadgeView[]> => allPages(getBadgePage, (page) => (page.viewer === "USER" ? page.badges : []));
+export const getMyBadges = (): Promise<UserBadgeView[]> => allPages(getFullBadgePage, (page) => (page.viewer === "USER" ? page.badges : []));
 
-/** Every badge with who holds it. For a PM's screens only. */
-export const getPmBadges = (): Promise<PmBadgeView[]> => allPages(getBadgePage, (page) => (page.viewer === "PM" ? page.badges : []));
+/** One page of the holders of one badge: what follows `awardsNextCursor` in the catalogue. */
+export const getPmBadgeAwards = (badgeId: string, cursor: string) =>
+  request<PmBadgeAwardPage>(withQuery(`/pm/badges/${id(badgeId)}/awards`, { cursor, limit: FULL_PAGE }));
+
+/** Adds the holders the catalogue left out, for the card that shows them all. */
+async function withAllHolders(badge: PmBadgeView): Promise<PmBadgeView> {
+  const next = badge.awardsNextCursor;
+  if (next === null) return badge;
+  const rest = await allPages(
+    (cursor) => getPmBadgeAwards(badge.badgeId, cursor ?? next),
+    (page) => page.awards,
+  );
+  return { ...badge, awards: [...badge.awards, ...rest], awardsNextCursor: null };
+}
+
+/** Every badge with everyone who holds it. For a PM's screens only. */
+export const getPmBadges = async (): Promise<PmBadgeView[]> =>
+  Promise.all((await allPages(getFullBadgePage, (page) => (page.viewer === "PM" ? page.badges : []))).map(withAllHolders));
 
 export const getLevels = () => request<Level[]>("/levels");
 
 // ---------- PM reads ----------
 
-export const getXpEvents = ({ status, userId, cursor }: XpQueueQuery = {}) => request<XpEventPage>(withQuery("/pm/xp-events", { status, userId, cursor }));
+export const getXpEvents = ({ status, userId, cursor, limit }: XpQueueQuery = {}) =>
+  request<XpEventPage>(withQuery("/pm/xp-events", { status, userId, cursor, limit: limit?.toString() }));
 
 /** Every event that matches, newest first. */
-export const getAllXpEvents = (query: Omit<XpQueueQuery, "cursor"> = {}): Promise<XpEventView[]> =>
+export const getAllXpEvents = (query: Omit<XpQueueQuery, "cursor" | "limit"> = {}): Promise<XpEventView[]> =>
   allPages(
-    (cursor) => getXpEvents({ ...query, cursor: cursor ?? undefined }),
+    (cursor) => getXpEvents({ ...query, cursor: cursor ?? undefined, limit: Number(FULL_PAGE) }),
     (page) => page.events,
   );
 

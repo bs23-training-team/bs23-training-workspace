@@ -59,6 +59,8 @@ export interface XpQueueQuery {
   status?: string;
   userId?: string;
   cursor?: string;
+  /** Rows on one page: 20 when not sent, 100 at most. */
+  limit?: number;
 }
 
 /** Answer of GET /me/growth. */
@@ -283,7 +285,16 @@ export interface PmBadgeAward {
 
 /** A badge as a PM sees it in GET /badges: with who holds it. */
 export interface PmBadgeView extends BadgeBase {
+  /** The first page of holders (20), oldest award first. */
   awards: PmBadgeAward[];
+  /** Send as `cursor` to GET /pm/badges/:id/awards for more holders; null when there are none. */
+  awardsNextCursor: string | null;
+}
+
+/** Answer of GET /pm/badges/:id/awards?cursor=&limit=. */
+export interface PmBadgeAwardPage {
+  awards: PmBadgeAward[];
+  nextCursor: string | null;
 }
 
 /** Answer of GET /badges?cursor=. What it holds depends on who is asking. */

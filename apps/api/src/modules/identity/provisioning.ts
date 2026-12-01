@@ -25,7 +25,7 @@ export const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const USER_ID_FORMAT = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
 
 // Mirrors the Prisma enums Position / AttendanceMode / UserResource.
-export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA'] as const;
+export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA', 'OTHER'] as const;
 export const ATTENDANCE_MODES = ['PHYSICAL', 'ONLINE'] as const;
 export const USER_RESOURCE_VALUES = [
     'TRAINEE',

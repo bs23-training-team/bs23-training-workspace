@@ -1,0 +1,3 @@
+ALTER TYPE "Position" ADD VALUE 'OTHER';
+
+ALTER TABLE "User" ADD COLUMN "customPosition" VARCHAR(100);

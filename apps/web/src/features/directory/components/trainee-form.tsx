@@ -5,7 +5,7 @@ import type { DB, Position, AttendanceMode, Resource } from "@/lib/mock/types";
 import { assessmentSettingsError, updateTrainee, type TraineeInput } from "../mock-api";
 import { createTrainee, listMyTeams, type AccountCredentials, type ApiTeam } from "../api";
 import { CredentialsDialog } from "./credentials-dialog";
-import { Button, Checkbox, Field, Input, Select } from "@/components/ui/ui";
+import { Button, Checkbox, Field, Input, Select, Textarea } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
 import { POSITION_LABEL, MODE_LABEL, RESOURCE_LABEL, addDays, addMonths, isEmail, todayISO } from "@/lib/utils";
 
@@ -42,6 +42,9 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       ? { traineeId: t.traineeId, name: u.name, email: u.email, tempPassword: "", position: t.position, attendanceMode: t.attendanceMode, resource: t.resource, onboardDate: t.onboardDate, periodEnd: t.periodEnd, skillAssessmentMinutes: t.skillAssessmentMinutes ?? 20, skillAssessmentMarks: t.skillAssessmentMarks ?? 20, teamIds: t.teamIds }
       : { traineeId: "", name: "", email: "", tempPassword: "", position: "FRONTEND", attendanceMode: "PHYSICAL", resource: "TRAINEE", onboardDate: todayISO(), periodEnd: addMonths(todayISO(), 3), skillAssessmentMinutes: 20, skillAssessmentMarks: 20, teamIds: [] },
   );
+  const [customPosition, setCustomPosition] = useState("");
+  const [positionDraft, setPositionDraft] = useState("");
+  const positionDialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [creds, setCreds] = useState<AccountCredentials | null>(null);
   const teams = db.teams.filter((x) => x.pmId === pmId);
@@ -63,7 +66,11 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       if (result.ok) setApiTeams(result.data!);
       else setTeamError(result.error);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      setTeamError("");
+      setApiTeams(null);
+    };
   }, [open, editUserId]);
   const availableTeams = editUserId ? teams : apiTeams;
   const departureNote = t?.archivedAt
@@ -82,8 +89,9 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     }
     const problem = newUserProblem(f);
     if (problem) return showError(problem);
+    if (f.position === "OTHER" && !customPosition) return showError("Enter a position name.");
     setSaving(true);
-    const r = await createTrainee(f);
+    const r = await createTrainee({ ...f, customPosition });
     setSaving(false);
     if (!r.ok) return showError(r.error);
     setCreds(r.data!);
@@ -93,6 +101,11 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     onSaved(`User account created for ${creds?.name ?? f.name}.`);
     onClose();
   };
+
+  function openPositionDialog() {
+    setPositionDraft(customPosition);
+    positionDialog.current?.showModal();
+  }
 
   if (creds) return <CredentialsDialog creds={creds} onClose={finish} />;
 
@@ -136,13 +149,21 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
 
         <Section title="Role and team">
           <Field label="Position" htmlFor="tpos" required>
-            <Select id="tpos" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value as Position })}>
-              {Object.entries(POSITION_LABEL).map(([k, v]) => (
+            <Select id="tpos" value={!editUserId && f.position === "OTHER" && customPosition ? "CUSTOM_POSITION" : f.position} onChange={(event) => {
+              const position = event.target.value;
+              if (position === "OTHER" && !editUserId) openPositionDialog();
+              else setF((current) => ({ ...current, position: position === "CUSTOM_POSITION" ? "OTHER" : position as Position }));
+            }}>
+              {!editUserId && customPosition && <option value="CUSTOM_POSITION">{customPosition}</option>}
+              {Object.entries(POSITION_LABEL).filter(([key]) => !editUserId || key !== "OTHER" || f.position === "OTHER").map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </Select>
+            {!editUserId && f.position === "OTHER" && (
+              <Button type="button" variant="ghost" size="sm" onClick={openPositionDialog}>Edit position</Button>
+            )}
           </Field>
           <Field label="Resources" htmlFor="tres" required>
             <Select id="tres" value={f.resource} onChange={(e) => setF({ ...f, resource: e.target.value as Resource })}>
@@ -213,6 +234,30 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
           </Field>
         </Section>
       </div>
+      {!editUserId && (
+        <dialog ref={positionDialog} aria-labelledby="position-dialog-title"
+          onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
+          className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-line bg-white p-5 shadow-xl backdrop:bg-transparent">
+          <form className="space-y-4" onSubmit={(event) => {
+            event.preventDefault();
+            const position = positionDraft.trim();
+            if (!position) return;
+            setCustomPosition(position);
+            setF((current) => ({ ...current, position: "OTHER" }));
+            positionDialog.current?.close();
+          }}>
+            <h3 id="position-dialog-title" className="text-lg font-semibold">Add position</h3>
+            <Field label="Position" htmlFor="custom-position" required>
+              <Textarea id="custom-position" rows={3} required maxLength={100} value={positionDraft}
+                onChange={(event) => setPositionDraft(event.target.value)} />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => positionDialog.current?.close()}>Cancel</Button>
+              <Button type="submit" disabled={!positionDraft.trim()}>Save position</Button>
+            </div>
+          </form>
+        </dialog>
+      )}
     </Dialog>
   );
 }

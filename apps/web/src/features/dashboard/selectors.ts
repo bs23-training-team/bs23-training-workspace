@@ -10,6 +10,7 @@ import { suggestedCourses } from "@/features/catalog/mock-api";
 
 
 export const SECTORS: { key: Sector; label: string; color: string }[] = [
+  { key: "other", label: "Other", color: "#64748b" },
   { key: "frontend", label: "Frontend", color: "#2f6fed" },
   { key: "backend", label: "Backend", color: "#8b5cf6" },
   { key: "fullstack", label: "Full-Stack", color: "#10b981" },
@@ -20,7 +21,7 @@ export const SECTOR_LABEL = Object.fromEntries(SECTORS.map((s) => [s.key, s.labe
 
 export const SECTOR_COLOR = Object.fromEntries(SECTORS.map((s) => [s.key, s.color])) as Record<Sector, string>;
 
-const POSITION_SECTOR: Record<Position, Sector> = { FRONTEND: "frontend", BACKEND: "backend", FULLSTACK: "fullstack", QA: "sqa" };
+const POSITION_SECTOR: Record<Position, Sector> = { FRONTEND: "frontend", BACKEND: "backend", FULLSTACK: "fullstack", QA: "sqa", OTHER: "other" };
 
 export const sectorOf = (p: Position): Sector => POSITION_SECTOR[p];
 

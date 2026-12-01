@@ -59,6 +59,7 @@ export type CreateTraineeInput = {
     email: string;
     temporaryPassword: string;
     position: string;
+    customPosition?: string;
     attendanceMode: string;
     /** YYYY-MM-DD */
     onboardDate: string;
@@ -325,7 +326,11 @@ export class AccountProvisioningService {
         }
 
         if (!POSITIONS.includes(input.position as (typeof POSITIONS)[number])) {
-            throw new BadRequestException('Position must be FRONTEND, BACKEND, FULLSTACK or QA.');
+            throw new BadRequestException('Choose a valid position.');
+        }
+        const customPosition = input.position === 'OTHER' ? input.customPosition?.trim() : undefined;
+        if (input.position === 'OTHER' && (!customPosition || customPosition.length > 100)) {
+            throw new BadRequestException('Enter a position name of up to 100 characters.');
         }
 
         if (!ATTENDANCE_MODES.includes(input.attendanceMode as (typeof ATTENDANCE_MODES)[number])) {
@@ -401,6 +406,7 @@ export class AccountProvisioningService {
                         resource: resource as UserResource,
                         pmId: actorPm.pmId,
                         position: input.position as Position,
+                        ...(customPosition ? { customPosition } : {}),
                         attendanceMode: input.attendanceMode as AttendanceMode,
                         onboardDate,
                         departureDate,

@@ -11,7 +11,7 @@ export * from './search.js';
 export * from './skills.js';
 export * from './peers.js';
 
-export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA'] as const;
+export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA', 'OTHER'] as const;
 export type Position = (typeof POSITIONS)[number];
 
 export const USER_RESOURCES = ['TRAINEE', 'CENTRAL_RND', 'INDUSTRIAL_ATTACHMENT', 'SBU'] as const;

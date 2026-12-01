@@ -6,18 +6,16 @@
 import { Result, fail, ok } from "@/lib/mock/core";
 import { getDB, mutate } from "@/lib/mock/store";
 import { userById } from "@/lib/mock/selectors";
-import { latestEvaluation } from "@/features/assessment/mock-api";
 import { logout as apiLogout } from "./api";
 
 
-/** The page a signed-in user starts on. Reads the mock store (the compatibility mirror and the mock assessment). */
+/** The page a signed-in user starts on. The trainee shell checks assessment progress. */
 export function homeFor(userId: string) {
   const db = getDB();
   const u = userById(db, userId);
   if (!u) return "/login";
   if (u.role === "PM") return "/pm/dashboard";
   if (u.mustChangePassword) return "/change-password";
-  if (!latestEvaluation(db, u.id)) return "/trainee/onboarding";
   return "/trainee/dashboard";
 }
 

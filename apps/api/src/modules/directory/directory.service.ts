@@ -46,7 +46,7 @@ export class DirectoryService {
 
     const rows = await this.prisma.user.findMany({
       where,
-      orderBy: { userId: 'asc' },
+      orderBy: [{ name: 'asc' }, { userId: 'asc' }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {

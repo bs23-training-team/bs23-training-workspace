@@ -21,6 +21,8 @@ export type LeaderboardPanelProps = {
   refreshKey?: number;
 };
 
+const YOU_NAME = "You";
+
 const WINDOWS: { id: LeaderboardWindow; label: string }[] = [
   { id: "weekly", label: "Weekly" },
   { id: "monthly", label: "Monthly" },
@@ -64,7 +66,8 @@ export function LeaderboardPanel({ variant, refreshKey }: LeaderboardPanelProps)
                         <Td className="font-semibold">#{r.rank}</Td>
                         <Td>
                           {r.name === HIDDEN_USER_NAME ? <span className="text-muted">{HIDDEN_USER_NAME}</span> : r.name}
-                          {me && <Badge tone="blue" className="ml-2">You</Badge>}
+                          {/* The API already names the viewer's own row "You": add the badge only when it does not. */}
+                          {me && r.name !== YOU_NAME && <Badge tone="blue" className="ml-2">You</Badge>}
                         </Td>
                         <Td>{"level" in r ? (r.level ?? "—") : "—"}</Td>
                         <Td className="font-medium">{r.xp}</Td>
@@ -103,11 +106,12 @@ function HideSetting({ refreshKey, onChanged }: { refreshKey?: number; onChanged
         disabled={preference.data === undefined || saving}
         onChange={change}
       />
-      {(error || preference.error) && (
+      {error && (
         <p role="alert" className="mt-1 text-xs text-red-700">
-          {error || preference.error}
+          {error}
         </p>
       )}
+      {preference.error && <ErrorState message={preference.error} onRetry={preference.reload} />}
     </div>
   );
 }

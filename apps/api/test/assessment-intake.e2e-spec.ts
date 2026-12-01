@@ -109,6 +109,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       if (workspaceId) {
         await prisma.session.deleteMany({ where: { workspaceId } });
         await prisma.notification.deleteMany({ where: { workspaceId } });
+        await prisma.recommendation.deleteMany({ where: { workspaceId } });
+        await prisma.course.deleteMany({ where: { workspaceId } });
         await prisma.proctoringViolation.deleteMany({ where: { workspaceId } });
         await prisma.expertiseAnswer.deleteMany({ where: { workspaceId } });
         await prisma.expertiseQuestion.deleteMany({ where: { expertiseVersion: { workspaceId } } });
@@ -404,6 +406,42 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect((await call('get', path + '/skill-analysis', trainee).expect(200)).body).toEqual(analysis.body);
     expect((await call('post', path + '/skill-analysis', pm).expect(200)).body).toEqual(analysis.body);
     expect(model).toHaveBeenCalledTimes(4);
+    const recommendationsPath = path + '/recommendations';
+    await call('get', recommendationsPath, trainee).expect(409);
+    await call('get', recommendationsPath, otherPm).expect(404);
+    await call('post', recommendationsPath, otherTrainee).expect(404);
+    model.mockReset().mockResolvedValueOnce({
+      recommendations: [{ title: 'Invalid course', skillReference: 999, reason: 'Invalid reference.' }],
+    });
+    await call('post', recommendationsPath, pm).expect(502);
+    expect(await prisma.recommendation.count({ where: { expertiseVersionId: ready.body.id } })).toBe(0);
+    expect(await prisma.expertiseVersion.findUniqueOrThrow({
+      where: { id: ready.body.id }, select: { recommendationsGeneratedAt: true },
+    })).toEqual({ recommendationsGeneratedAt: null });
+
+    const course = await prisma.course.create({ data: {
+      workspaceId: workspaceId!, title: 'SQL Practice', slug: 'sql-practice',
+      description: 'Practise SQL fundamentals.', targetSkills: ['SQL'], isApproved: true,
+    } });
+    model.mockImplementation(async (_key, messages) => {
+      const input = JSON.parse(messages[1].content) as { skills: { reference: number; skill: string }[] };
+      const sql = input.skills.find(skill => skill.skill === 'SQL')!;
+      return { recommendations: ['SQL Practice', 'SQL Workshop'].map(title => ({
+        title, skillReference: sql.reference, reason: 'Practise SQL with examples.',
+      })) };
+    });
+    const [suggestions, concurrentSuggestions] = await Promise.all([
+      call('post', recommendationsPath, pm).expect(200),
+      call('post', recommendationsPath, pm).expect(200),
+    ]);
+    expect(concurrentSuggestions.body).toEqual(suggestions.body);
+    expect(suggestions.body.recommendations).toEqual([
+      expect.objectContaining({ title: 'SQL Practice', courseId: course.id, skill: 'SQL' }),
+      expect.objectContaining({ title: 'SQL Workshop', courseId: null, skill: 'SQL' }),
+    ]);
+    expect((await call('get', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
+    expect((await call('post', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
+    expect(model).toHaveBeenCalledTimes(2);
   });
 
   async function seedAttempts(

@@ -15,8 +15,9 @@ export function formatClock(seconds: number) {
 
 type EventRule = "AWAY" | "QUESTION_COPY" | "ANSWER_PASTE";
 
-export function SkillQuiz({ id, questions, answers, timer, onSubmitted }: {
-  id: string; questions: Question[]; answers: Record<string, Answer>; timer: Timer; onSubmitted: () => Promise<void>;
+export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManualSubmit }: {
+  id: string; questions: Question[]; answers: Record<string, Answer>; timer: Timer;
+  onSubmitted: () => Promise<void>; onManualSubmit: () => void;
 }) {
   const pageKey = "e03-question:" + id;
   const [page, setPage] = useState(() => {
@@ -83,7 +84,11 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted }: {
   }
   async function submit() {
     setBusy(true); setError("");
-    try { await api(base + "/submit", "POST"); await onSubmitted(); }
+    try {
+      await api(base + "/submit", "POST");
+      onManualSubmit();
+      await onSubmitted();
+    }
     catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); setConfirm(false); }
   }
@@ -91,6 +96,9 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted }: {
   if (!item) return <Alert tone="amber">Questions are unavailable.</Alert>;
   const q = item.question;
   const written = drafts[q.id] ?? saved[q.id]?.text ?? "";
+  const unsavedDrafts = Object.entries(drafts).filter(([questionId, draft]) =>
+    draft !== (saved[questionId]?.text ?? ""),
+  ).length;
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-100">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -158,6 +166,10 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted }: {
       <Dialog open={confirm} onClose={() => setConfirm(false)} title="Finish the attempt?"
         footer={<><Button variant="secondary" onClick={() => setConfirm(false)}>Keep working</Button><Button loading={busy} onClick={() => void submit()}>Submit all and finish</Button></>}>
         <p>Only saved answers are included. Unanswered questions score zero.</p>
+        {unsavedDrafts > 0 && <Alert tone="amber">
+          {unsavedDrafts} written {unsavedDrafts === 1 ? "answer has" : "answers have"} unsaved changes.
+          Choose Keep working, then Save answer before submitting.
+        </Alert>}
       </Dialog>
     </div>
   );

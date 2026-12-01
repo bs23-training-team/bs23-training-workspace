@@ -12,6 +12,10 @@ import { emptyIntake, toIntake } from "../intake-adapter";
 
 const steps = ["About you", "Skills assessment", "Skill analysis"];
 
+function notifySubmission() {
+  window.dispatchEvent(new Event("assessment:submitted"));
+}
+
 export default function OnboardingPage() {
   const [assessment, setAssessment] = useState<Assessment | null>();
   const [intake, setIntake] = useState(emptyIntake);
@@ -33,6 +37,7 @@ export default function OnboardingPage() {
         const timer = await api<Timer>(path + "/timer");
         if (timer.remainingMs <= 0) {
           await api(path + "/submit", "POST");
+          notifySubmission();
           setAssessment(await currentAssessment());
           return;
         }
@@ -48,9 +53,11 @@ export default function OnboardingPage() {
           const timer = await api<Timer>(path + "/timer");
           if (timer.remainingMs > 0) throw cause;
           await api(path + "/submit", "POST");
+          notifySubmission();
           setAssessment(await currentAssessment());
           return;
         }
+        if (latest?.status === "SUBMITTED") notifySubmission();
         setAssessment(latest);
         return;
       }
@@ -77,7 +84,7 @@ export default function OnboardingPage() {
   ) : null;
   if (assessment === undefined) return errorAlert ?? <Loading label="Loading assessment…" />;
   if (assessment?.status === "IN_PROGRESS" && exam) {
-    return <SkillQuiz key={assessment.id} id={assessment.id} {...exam} onSubmitted={refresh} />;
+    return <SkillQuiz key={assessment.id} id={assessment.id} {...exam} onSubmitted={refresh} onManualSubmit={notifySubmission} />;
   }
   const step = assessment?.status === "SUBMITTED" ? 2 : assessment ? 1 : 0;
   return <div className="mx-auto max-w-4xl">

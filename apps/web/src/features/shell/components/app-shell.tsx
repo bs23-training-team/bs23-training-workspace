@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -33,7 +33,7 @@ import { currentAssessment } from "@/features/assessment/api";
 import type { Role } from "@/lib/mock/types";
 import { NotificationBell } from "@/features/notifications";
 import { cn, RESOURCE_LABEL } from "@/lib/utils";
-import { Avatar, Loading } from "@/components/ui/ui";
+import { Alert, Avatar, Button, Loading } from "@/components/ui/ui";
 import { ConfirmDialog } from "@/components/ui/dialog";
 
 const PM_NAV = [
@@ -77,31 +77,57 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   const archivedTrainee = !!user && user.role === "TRAINEE" && db.trainees.some((t) => t.userId === user.id && !!t.archivedAt);
   const traineeId = role === "TRAINEE" && session === "signed-in" &&
     user?.role === "TRAINEE" && !user.mustChangePassword ? user.id : null;
-  const [assessmentGate, setAssessmentGate] = useState<{
-    userId: string; pathname: string; gated: boolean;
-  }>();
+  const assessmentPage = pathname === "/trainee/onboarding" || pathname === "/trainee/skill-analysis";
+  const assessmentRoute = assessmentPage ? pathname : null;
+  const assessmentSession = useRef<{ userId: string; checking: boolean; recheck: boolean } | null>(null);
+  const [assessmentGate, setAssessmentGate] = useState<{ userId: string; gated?: boolean; failed: boolean }>();
+  const refreshAssessment = useCallback(function refresh(afterSubmit = false) {
+    const current = assessmentSession.current;
+    if (!current) return;
+    if (current.checking) {
+      if (afterSubmit) current.recheck = true;
+      return;
+    }
+    current.checking = true;
+    void currentAssessment().then((attempt) => {
+      if (assessmentSession.current === current) setAssessmentGate({
+        userId: current.userId, gated: !attempt || (attempt.version === 1 && attempt.status !== "SUBMITTED"), failed: false,
+      });
+    }).catch(() => {
+      if (assessmentSession.current === current) setAssessmentGate(previous => ({
+        userId: current.userId, gated: previous?.userId === current.userId ? previous.gated : undefined, failed: true,
+      }));
+    }).finally(() => {
+      current.checking = false;
+      if (assessmentSession.current === current && current.recheck) {
+        current.recheck = false;
+        refresh();
+      }
+    });
+  }, []);
   useEffect(() => {
     if (!traineeId) return;
-    let active = true;
-    const update = (gated: boolean) => {
-      if (active) setAssessmentGate({ userId: traineeId, pathname, gated });
+    assessmentSession.current = { userId: traineeId, checking: false, recheck: false };
+    refreshAssessment();
+    const afterSubmit = () => refreshAssessment(true);
+    window.addEventListener("assessment:submitted", afterSubmit);
+    return () => {
+      assessmentSession.current = null;
+      window.removeEventListener("assessment:submitted", afterSubmit);
     };
-    void currentAssessment().then((attempt) => {
-      update(!attempt || (attempt.version === 1 && attempt.status !== "SUBMITTED"));
-    }).catch(() => update(true));
-    return () => { active = false; };
-  }, [traineeId, pathname]);
-  const checkingAssessment = !!traineeId &&
-    (assessmentGate?.userId !== traineeId || assessmentGate.pathname !== pathname);
-  const gated = !!traineeId && !checkingAssessment && assessmentGate?.gated;
-  const assessmentPage = pathname === "/trainee/onboarding" || pathname === "/trainee/skill-analysis";
+  }, [traineeId, refreshAssessment]);
+  useEffect(() => {
+    if (assessmentRoute) refreshAssessment();
+  }, [assessmentRoute, refreshAssessment]);
+  const gate = traineeId && assessmentGate?.userId === traineeId ? assessmentGate : undefined;
+  const gated = gate?.gated === true;
   const hideNav = gated;
   let redirect: string | null = null;
   if (session === "checking") redirect = null;
   else if (session === "signed-out" || !user) redirect = "/login";
   else if (user.role !== role) redirect = homeFor(user.id);
   else if (user.mustChangePassword) redirect = "/change-password";
-  else if (gated && !assessmentPage) redirect = "/trainee/onboarding";
+  else if (gated && !gate?.failed && !assessmentPage) redirect = "/trainee/onboarding";
 
   useEffect(() => {
     if (redirect) router.replace(redirect);
@@ -127,7 +153,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   }, [menu]);
 
   if (session === "checking") return <Loading label="Checking your session…" />;
-  if (checkingAssessment && !assessmentPage) return <Loading label="Checking assessment progress…" />;
+  if (traineeId && !gate && !assessmentPage) return <Loading label="Checking assessment progress…" />;
   if (redirect || !user) return <Loading label="Redirecting…" />;
 
   const nav = role === "PM" ? PM_NAV : TRAINEE_NAV;
@@ -225,7 +251,15 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
             )}
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {gate?.failed && <div className="mb-4">
+            <Alert tone="amber">
+              <p>Could not check your assessment progress.</p>
+              <Button className="mt-2" variant="secondary" onClick={() => refreshAssessment()}>Retry</Button>
+            </Alert>
+          </div>}
+          {children}
+        </main>
         <ConfirmDialog open={confirmReset} danger title="Reset demo data?" message="Every change made in this browser (users, sprints, reports, XP and more) is replaced with the original demo data. This cannot be undone." confirmLabel="Reset demo data" onConfirm={resetDemoData} onClose={() => setConfirmReset(false)} />
       </div>
     </div>

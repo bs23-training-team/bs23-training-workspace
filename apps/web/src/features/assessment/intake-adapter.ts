@@ -26,10 +26,12 @@ export function toIntake(value: IntakeFormAnswers): Intake {
     q3Other: !value.rolesNotSure && value.roles.includes("Other") ? value.otherRole.trim() : undefined,
     q4: value.noSkills ? ["I have not learned any of these yet"] : value.skills,
     q4Other: !value.noSkills && value.skills.includes("Other") ? value.otherSkills.trim() : undefined,
+    // Display labels include commas that the API's Q6 and Q7 enum strings omit.
     skillAnswers: Object.fromEntries(Object.entries(value.perSkill).map(([skill, answer]) => [
       skill, { q5: answer.ability, q6: answer.duration.replace(",", ""), q7: answer.lastUsed.replace(",", "") },
     ])),
     q8: value.projectKind ? [value.projectKind] : [],
+    // The form collects project details separately but the API stores Q9 as one text answer.
     q9: [value.contribution.trim(), value.projectDescription.trim(), value.contributionSkills
       .map((skill) => skill === "Other" ? value.otherProjectSkills.trim() : skill).join(", ")].filter(Boolean).join("\n"),
     q10: value.lessConfidentNotSure ? "Not sure yet" : {

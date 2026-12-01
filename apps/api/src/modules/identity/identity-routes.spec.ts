@@ -189,7 +189,7 @@ describe('auth routes through the real controller and guards', () => {
         const trainee = await login('BS23001');
         const addPm = { pmId: 'PM800001', name: 'X', email: 'x1@example.test', password: TEMP };
         const addTrainee = {
-            userId: 'BS238001', name: 'X', email: 'x2@example.test', temporaryPassword: TEMP,
+            userId: 'BS8001', name: 'X', email: 'x2@example.test', temporaryPassword: TEMP,
             position: 'QA', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: isoDay(300),
             skillAssessmentMinutes: 30, skillAssessmentMarks: 50, teamIds: [team.id],
         };
@@ -225,26 +225,26 @@ describe('auth routes through the real controller and guards', () => {
 
         const created = await send('post', '/auth/accounts/pms', {
             token: pm.accessToken,
-            body: { pmId: 'PM800002', name: 'Added PM', email: 'Added.PM@Example.test', password: TEMP, workspaceId: other.id, role: 'USER' },
+            body: { pmId: 'BS8002', name: 'Added PM', email: 'Added.PM@Example.test', password: TEMP, workspaceId: other.id, role: 'USER' },
         });
         expect(created.status).toBe(201);
-        expect(created.body).toMatchObject({ pmId: 'PM800002', workspaceId: workspace.id, mustChangePassword: true, emailSent: false });
+        expect(created.body).toMatchObject({ pmId: 'BS8002', workspaceId: workspace.id, mustChangePassword: true, emailSent: false });
         expect(created.body).not.toHaveProperty('verificationToken');
         expect(JSON.stringify(created.body)).not.toMatch(new RegExp(`${TEMP}|passwordHash`));
 
-        const dup = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'PM800003', name: 'D', email: 'added.pm@example.test', password: TEMP } });
+        const dup = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'BS8003', name: 'D', email: 'added.pm@example.test', password: TEMP } });
         expect(dup.status).toBe(409);
-        const weak = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'PM800004', name: 'W', email: 'w@example.test', password: 'short' } });
+        const weak = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'BS8004', name: 'W', email: 'w@example.test', password: 'short' } });
         expect(weak.status).toBe(400);
         // There is no invitation mode: a missing password is a 400, not an invitation.
-        const none = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'PM800006', name: 'N', email: 'n@example.test' } });
+        const none = await send('post', '/auth/accounts/pms', { token: pm.accessToken, body: { pmId: 'BS8006', name: 'N', email: 'n@example.test' } });
         expect(none.status).toBe(400);
 
         // The new PM signs in at once, and is limited to the password change.
         const newPm = await login('added.pm@example.test', TEMP);
         const blocked = await send('post', '/auth/accounts/pms', {
             token: newPm.accessToken,
-            body: { pmId: 'PM800005', name: 'Z', email: 'z@example.test', password: TEMP },
+            body: { pmId: 'BS8005', name: 'Z', email: 'z@example.test', password: TEMP },
         });
         expect(blocked.status).toBe(403);
     });
@@ -253,7 +253,7 @@ describe('auth routes through the real controller and guards', () => {
         const { send, login, h, team, workspace, pm } = ctx;
         const caller = await login('pm001@bs23.test');
         const body = {
-            userId: 'bs238010', name: 'New Trainee', email: 'new.trainee@example.test', temporaryPassword: TEMP,
+            userId: 'bs8010', name: 'New Trainee', email: 'new.trainee@example.test', temporaryPassword: TEMP,
             position: 'BACKEND', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: isoDay(300),
             skillAssessmentMinutes: 60, skillAssessmentMarks: 100, teamIds: [team.id],
         };
@@ -261,7 +261,7 @@ describe('auth routes through the real controller and guards', () => {
 
         const created = await send('post', '/auth/accounts/trainees', { token: caller.accessToken, body });
         expect(created.status).toBe(201);
-        expect(created.body).toMatchObject({ userId: 'BS238010', workspaceId: workspace.id, pmId: pm.pmId, active: true, mustChangePassword: true, teamIds: [team.id] });
+        expect(created.body).toMatchObject({ userId: 'BS8010', workspaceId: workspace.id, pmId: pm.pmId, active: true, mustChangePassword: true, teamIds: [team.id] });
         expect(JSON.stringify(created.body)).not.toContain(TEMP);
         // The credentials email goes out (best effort); the HTTP answer itself never carries the password.
         expect(created.body.emailSent).toBe(false);
@@ -269,7 +269,7 @@ describe('auth routes through the real controller and guards', () => {
         expect(h.mail.send.mock.calls[0][0].text).toContain(TEMP);
 
         // First login: signs in with the Trainee ID and the temporary password ...
-        const signedIn = await send('post', '/auth/login', { body: { identifier: 'BS238010', password: TEMP } });
+        const signedIn = await send('post', '/auth/login', { body: { identifier: 'BS8010', password: TEMP } });
         expect(signedIn.status).toBe(200);
         expect(signedIn.body.user).toMatchObject({ role: 'USER', mustChangePassword: true });
         expect((await send('post', '/auth/login', { body: { identifier: 'new.trainee@example.test', password: TEMP } })).status).toBe(401);
@@ -285,11 +285,11 @@ describe('auth routes through the real controller and guards', () => {
         const changed = await send('post', '/auth/password/change', { token, body: { currentPassword: TEMP, newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD } });
         expect(changed.status).toBe(200);
         expect((await send('get', '/guard-probe/trainee-only', { token })).status).toBe(200);
-        expect((await send('post', '/auth/login', { body: { identifier: 'BS238010', password: TEMP } })).status).toBe(401);
-        expect((await send('post', '/auth/login', { body: { identifier: 'BS238010', password: NEW_PASSWORD } })).body.user.mustChangePassword).toBe(false);
+        expect((await send('post', '/auth/login', { body: { identifier: 'BS8010', password: TEMP } })).status).toBe(401);
+        expect((await send('post', '/auth/login', { body: { identifier: 'BS8010', password: NEW_PASSWORD } })).body.user.mustChangePassword).toBe(false);
 
         const bad = async (patch: object, status: number) =>
-            expect((await send('post', '/auth/accounts/trainees', { token: caller.accessToken, body: { ...body, userId: 'BS238011', email: 'b@example.test', ...patch } })).status).toBe(status);
+            expect((await send('post', '/auth/accounts/trainees', { token: caller.accessToken, body: { ...body, userId: 'BS8011', email: 'b@example.test', ...patch } })).status).toBe(status);
         await bad({ position: 'DESIGNER' }, 400);
         await bad({ attendanceMode: 'HYBRID' }, 400);
         await bad({ teamIds: [] }, 400);
@@ -300,7 +300,7 @@ describe('auth routes through the real controller and guards', () => {
         await bad({ skillAssessmentMarks: undefined }, 400);
         await bad({ temporaryPassword: 'short' }, 400);
         await bad({ temporaryPassword: undefined }, 400);
-        await bad({ userId: 'BS238010' }, 409);
+        await bad({ userId: 'BS8010' }, 409);
         await bad({ email: 'new.trainee@example.test' }, 409);
 
         const other = h.db.addWorkspace({ slug: 'foreign-ws' });
@@ -313,7 +313,7 @@ describe('auth routes through the real controller and guards', () => {
         h.db.addPm(h.passwordHash, { pmId: 'PM002', workspaceId: workspace.id, email: 'pm002@bs23.test' });
         const second = await login('pm002@bs23.test');
         const body = {
-            userId: 'BS238030', name: 'Scoped', email: 'scoped@example.test', temporaryPassword: TEMP,
+            userId: 'BS8030', name: 'Scoped', email: 'scoped@example.test', temporaryPassword: TEMP,
             position: 'QA', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: isoDay(300),
             skillAssessmentMinutes: 30, skillAssessmentMarks: 50,
         };
@@ -331,7 +331,7 @@ describe('auth routes through the real controller and guards', () => {
         });
         expect(ok.status).toBe(201);
         expect(ok.body.pmId).toBe('PM002');
-        expect(h.db.rows('user').find((row) => row.userId === 'BS238030')?.pmId).toBe('PM002');
+        expect(h.db.rows('user').find((row) => row.userId === 'BS8030')?.pmId).toBe('PM002');
     });
 
     it('invitation routes do not exist (404): the approved schema cannot separate them from password reset', async () => {

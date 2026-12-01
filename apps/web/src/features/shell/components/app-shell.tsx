@@ -85,7 +85,7 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   else if (session === "signed-out" || !user) redirect = "/login";
   else if (user.role !== role) redirect = homeFor(user.id);
   else if (user.mustChangePassword) redirect = "/change-password";
-  else if (gated && pathname !== "/trainee/onboarding") redirect = "/trainee/onboarding";
+  else if (gated && pathname !== "/trainee/onboarding" && pathname !== "/trainee/skill-analysis") redirect = "/trainee/onboarding";
 
   useEffect(() => {
     if (redirect) router.replace(redirect);

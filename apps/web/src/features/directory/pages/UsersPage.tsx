@@ -11,7 +11,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, POSITION_LABEL, RESOURCE_LABEL, tenureLabel, todayISO } from "@/lib/utils";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 20;
 
 // The "Users" table shows what the directory API owns. Assigned course, progress, attendance and the last two weeks of
 // sprint tasks belong to other modules: they come back as columns when those modules have an API for them.

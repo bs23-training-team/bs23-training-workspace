@@ -83,7 +83,7 @@ suite('directory All Users list against real PostgreSQL', () => {
 
     await newUser(id(1), 'Alice Brisbane', workspaceId, { position: 'FRONTEND' });
     await newUser(id(2), 'BRIS Brown', workspaceId);
-    await newUser(id(3), 'Carol Green', workspaceId);
+    await newUser(id(3), 'Aaron Green', workspaceId);
     await newUser(id(4), 'Dan Archived', workspaceId, { archivedAt: new Date('2026-02-01T00:00:00Z') });
     await prisma.pm.create({
       data: { pmId: otherPmId, workspaceId: otherWorkspaceId, name: 'Other PM', email: `e2e-dir-other-pm-${run}@example.test`, emailVerified: true },
@@ -120,7 +120,7 @@ suite('directory All Users list against real PostgreSQL', () => {
 
   it('lists only active users of the PM\'s own workspace', async () => {
     const res = await service.listUsers(actor, {});
-    expect(res.items.map((u) => u.userId)).toEqual([id(1), id(2), id(3), id(6)]);
+    expect(res.items.map((u) => u.userId)).toEqual([id(3), id(1), id(2), id(6)]);
     expect(res.total).toBe(4);
   });
 
@@ -152,13 +152,13 @@ suite('directory All Users list against real PostgreSQL', () => {
     expect(byPosition.items.map((u) => u.userId)).toEqual([id(1)]);
   });
 
-  it('pages the result and shows the last page when the page number is too high', async () => {
+  it('orders by name before paging and clamps an out-of-range page to the last page', async () => {
     const first = await service.listUsers(actor, { pageSize: 2, page: 1 });
-    expect(first.items.map((u) => u.userId)).toEqual([id(1), id(2)]);
+    expect(first.items.map((u) => u.userId)).toEqual([id(3), id(1)]);
     expect(first).toMatchObject({ total: 4, totalPages: 2, page: 1 });
 
     const beyond = await service.listUsers(actor, { pageSize: 2, page: 99 });
-    expect(beyond.items.map((u) => u.userId)).toEqual([id(3), id(6)]);
+    expect(beyond.items.map((u) => u.userId)).toEqual([id(2), id(6)]);
     expect(beyond.page).toBe(2);
   });
 });

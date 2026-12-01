@@ -119,6 +119,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
         await prisma.expertiseTechnologyResult.deleteMany({ where: { workspaceId } });
         await prisma.skill.deleteMany({ where: { workspaceId } });
         await prisma.expertiseVersion.deleteMany({ where: { workspaceId } });
+        await prisma.retakeRequest.deleteMany({ where: { workspaceId } });
         await prisma.user.deleteMany({ where: { workspaceId } });
         await prisma.pm.deleteMany({ where: { workspaceId } });
         await prisma.workspace.delete({ where: { id: workspaceId } });
@@ -198,6 +199,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       },
     });
     await call('patch', `/intakes/${legacy.id}/configuration`, pm).send(configuration).expect(404);
+    await prisma.expertiseVersion.delete({ where: { id: legacy.id } });
   });
 
   it('limits repeated question generation by the authenticated trainee', async () => {
@@ -442,6 +444,43 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect((await call('get', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
     expect((await call('post', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
     expect(model).toHaveBeenCalledTimes(2);
+
+    await call('post', path + '/retake', pm).expect(403);
+    await call('post', path + '/retake', otherTrainee).expect(404);
+    const [requestOne, requestTwo] = await Promise.all([
+      call('post', path + '/retake', trainee).expect(200),
+      call('post', path + '/retake', trainee).expect(200),
+    ]);
+    expect(requestOne.body.status).toBe('PENDING');
+    expect(requestTwo.body).toEqual(requestOne.body);
+    const requestPath = `/retakes/${requestOne.body.id}`;
+    await call('patch', requestPath, trainee).send({ approve: false }).expect(403);
+    await call('patch', requestPath, otherPm).send({ approve: false }).expect(404);
+    expect((await call('get', '/retakes', otherPm).expect(200)).body).toEqual([]);
+    expect((await call('get', '/retakes', pm).expect(200)).body).toEqual([
+      expect.objectContaining(requestOne.body),
+    ]);
+    const rejected = await call('patch', requestPath, pm).send({ approve: false }).expect(200);
+    expect(rejected.body).toMatchObject({ status: 'REJECTED', expertiseVersion: null });
+    const next = await call('post', path + '/retake', trainee).expect(200);
+    expect(next.body.id).not.toBe(requestOne.body.id);
+    const nextPath = `/retakes/${next.body.id}`;
+    await call('patch', nextPath, pm).send({ approve: true, durationMin: 0, totalMarks: 1 }).expect(400);
+    const newConfiguration = { durationMin: 5, totalMarks: 12 };
+    const approved = await call('patch', nextPath, pm).send({ approve: true, ...newConfiguration }).expect(200);
+    expect(approved.body).toMatchObject({ status: 'USED', expertiseVersion: { id: expect.any(String) } });
+    const repeatedDecision = await call('patch', nextPath, pm).send({ approve: true, ...newConfiguration }).expect(200);
+    expect(repeatedDecision.body).toEqual(approved.body);
+    const retakeId = approved.body.expertiseVersion.id;
+    expect((await call('get', '/current', trainee).expect(200)).body).toMatchObject({
+      id: retakeId, version: 2, status: 'READY_TO_START', startedAt: null, ...newConfiguration,
+    });
+    await call('patch', `/intakes/${retakeId}/configuration`, pm).send(configuration).expect(409);
+    await call('post', `/intakes/${retakeId}/retake`, trainee).expect(409);
+    for (const actor of [trainee, pm]) {
+      expect((await call('get', `/intakes/${retakeId}/latest-result`, actor).expect(200)).body)
+        .toEqual({ id: ready.body.id, version: 1 });
+    }
   });
 
   async function seedAttempts(

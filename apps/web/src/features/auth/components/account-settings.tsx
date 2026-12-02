@@ -4,9 +4,7 @@ import { useRef, useState } from "react";
 import type { DB, User } from "@/lib/mock/types";
 import { changePassword } from "../api";
 import { endSession, setPhoto, validatePhoto } from "../mock-api";
-import { setNotificationPref } from "@/features/notifications";
-import { ALWAYS_SHOWN_CATEGORIES, NOTIFICATION_CATEGORIES } from "@/lib/mock/content";
-import { Avatar, Badge, Button, Card, Checkbox, Field, Input, Select } from "@/components/ui/ui";
+import { Avatar, Badge, Button, Card, Field, Input, Select } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/utils";
 
@@ -89,28 +87,6 @@ export function PasswordCard() {
           Update password
         </Button>
       </div>
-    </Card>
-  );
-}
-
-export function NotificationPrefsCard({ db, userId }: { db: DB; userId: string }) {
-  return (
-    <Card title="Notification preferences" description="Choose which notifications appear in your bell.">
-      <ul className="divide-y divide-line">
-        {NOTIFICATION_CATEGORIES.map((c) => {
-          const p = db.notificationPrefs.find((x) => x.userId === userId && x.category === c);
-          const locked = ALWAYS_SHOWN_CATEGORIES.includes(c);
-          return (
-            <li key={c} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <span>
-                {c}
-                {locked && <span className="block text-xs text-muted">Always shown — needs your decision</span>}
-              </span>
-              <Checkbox label={<span className="sr-only">Show {c} in the bell</span>} checked={locked || p?.showInBell !== false} disabled={locked} onChange={(v) => setNotificationPref(userId, c, v)} />
-            </li>
-          );
-        })}
-      </ul>
     </Card>
   );
 }

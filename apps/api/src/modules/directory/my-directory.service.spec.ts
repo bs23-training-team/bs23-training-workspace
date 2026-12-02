@@ -105,4 +105,32 @@ describe('MyDirectoryService', () => {
       expect((await service.updateMine('BS23001', 'New Name', '')).name).toBe('New Name');
     });
   });
+
+  describe('photo', () => {
+    const url = 'data:image/jpeg;base64,' + Buffer.from('tiny').toString('base64');
+
+    it('stores a small picture and changes only photoPath', async () => {
+      await service.setPhoto('BS23001', url);
+      const arg = prisma.user.update.mock.calls[0][0];
+      expect(arg.where).toEqual({ userId: 'BS23001' });
+      expect(arg.data).toEqual({ photoPath: url });
+    });
+
+    it('removes the picture', async () => {
+      await service.removePhoto('BS23001');
+      expect(prisma.user.update.mock.calls[0][0].data).toEqual({ photoPath: null });
+    });
+
+    it('refuses a bad picture before touching the database', async () => {
+      await expect(service.setPhoto('BS23001', 'https://x.com/a.png')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('answers not found for an archived or unknown user', async () => {
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.setPhoto('BS23001', url)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.removePhoto('BS23001')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
 });

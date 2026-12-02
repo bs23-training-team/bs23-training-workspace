@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { MyDirectoryResponse } from '@bs23/contracts';
+import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, type MyDirectoryResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { checkPhotoDataUrl } from './photo-data-url.js';
 
-export const MAX_NAME_LENGTH = 100;
-export const MAX_BIO_LENGTH = 1000;
+export const MAX_NAME_LENGTH = PROFILE_NAME_MAX;
+export const MAX_BIO_LENGTH = PROFILE_BIO_MAX;
 
 const MY_SELECT = {
   userId: true,
@@ -55,6 +56,23 @@ export class MyDirectoryService {
       data: { name, bio: bio || null },
       select: MY_SELECT,
     });
+    return toResponse(user);
+  }
+
+  /** Replaces the picture. Only a JPG, PNG or WebP data URL of at most MAX_PHOTO_BYTES is accepted. */
+  async setPhoto(userId: string, dataUrl: string): Promise<MyDirectoryResponse> {
+    checkPhotoDataUrl(dataUrl);
+    return this.savePhoto(userId, dataUrl);
+  }
+
+  async removePhoto(userId: string): Promise<MyDirectoryResponse> {
+    return this.savePhoto(userId, null);
+  }
+
+  private async savePhoto(userId: string, photoPath: string | null): Promise<MyDirectoryResponse> {
+    const current = await this.prisma.user.findFirst({ where: { userId, archivedAt: null }, select: { userId: true } });
+    if (!current) throw new NotFoundException('User not found.');
+    const user = await this.prisma.user.update({ where: { userId }, data: { photoPath }, select: MY_SELECT });
     return toResponse(user);
   }
 }

@@ -57,7 +57,7 @@ export default function ArchivePage() {
             <tr key={u.userId} className={loading ? "opacity-60" : undefined}>
               <Td>
                 <Link href={`/pm/trainees/${u.userId}`} className="flex items-center gap-2 font-medium hover:text-brand-700">
-                  <Avatar name={u.name} size={28} />
+                  <Avatar name={u.name} src={u.photoPath ?? undefined} size={28} />
                   <span>
                     {u.name}
                     <span className="block text-xs font-normal text-muted">{u.userId}</span>

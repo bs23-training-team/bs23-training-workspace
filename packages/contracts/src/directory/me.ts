@@ -3,6 +3,10 @@
 import type { Position } from './index.js';
 import type { AttendanceMode, ProfileTeam } from './profile.js';
 
+/** Longest display name and bio of an own profile (user and PM). The API refuses more; the web form uses the same numbers. */
+export const PROFILE_NAME_MAX = 100;
+export const PROFILE_BIO_MAX = 1000;
+
 /**
  * What a user sees about themself on Profile & settings (FR-PRF-01..03).
  * The user can change only `name` and `bio` (and later the photo). Everything else is managed by the PM

@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { useDB, resetDemoData } from "@/lib/mock/store";
 import { alertStaleOwnerApprovals } from "@/features/sprint";
-import { archiveExpiredTrainees, PmSearch, usePmProfile } from "@/features/directory";
+import { archiveExpiredTrainees, PmSearch, useOwnProfile } from "@/features/directory";
 import { currentUser } from "@/lib/mock/selectors";
 import { homeFor, logout, useApiSession } from "@/features/auth";
 import { currentAssessment } from "@/features/assessment/api";
@@ -70,8 +70,8 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   // used for display.
   const session = useApiSession();
   const user = currentUser(db);
-  // A PM's own name and picture come from the API (they are saved there); the mock mirror has neither picture.
-  const pmProfile = usePmProfile(role === "PM");
+  // The own name and picture come from the API (they are saved there); the mock mirror has no picture.
+  const pmProfile = useOwnProfile(role === "PM" ? "PM" : "USER");
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);

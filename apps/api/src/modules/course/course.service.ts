@@ -145,6 +145,11 @@ export class CourseService {
    * never taken from the caller, so a caller cannot reach a course of another
    * workspace.
    *
+   * `Course.isApproved` is **not** checked here: the lesson of an unapproved course
+   * is returned as well. That is intentional — the PM-side generation in E05 works on
+   * courses that are still in approval. A caller that only wants approved courses
+   * must read `isApproved` on the course itself.
+   *
    * A `null` means "not there": there is no such lesson in this workspace, or the
    * lesson has no file yet. It does not throw, because the caller wants to tell
    * "no such lesson" from "the storage is down" — a storage failure keeps its own

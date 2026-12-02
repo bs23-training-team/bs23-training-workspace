@@ -8,6 +8,7 @@ import {
   type UnreadCountResponse,
 } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { hiddenCategoriesOf, NotificationPreferenceService } from './notification-preference.service.js';
 
 /** The signed-in account, taken from `req.user`: a PM (`pmId`) or a user (`userId`). */
 export interface BellOwner {
@@ -20,26 +21,35 @@ export interface BellOwner {
  * The bell of one account (E01): its list of notices, the unread count and "mark as read". The `Notification` table holds the notices
  * of PMs and users; an account only ever reads and changes its own rows (`pmId` for a PM, `userId` for a user, in its own workspace).
  * Nobody creates, edits or deletes a notice here: notices come from the other modules through `NotificationsService`.
+ *
+ * A PM can switch groups off in Settings > Notifications: the notices of a switched-off group (always-shown types excepted) are left
+ * out of the list, the unread count and "mark all as read" (they stay unread, and come back if the PM switches the group on again).
+ * A user has no check boxes: nothing is left out.
  */
 @Injectable()
 export class NotificationBellService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly preferences: NotificationPreferenceService,
+  ) {}
 
   /** The newest notices first, with keyset paging. */
   async list(owner: BellOwner, query: NotificationListQuery): Promise<NotificationListResponse> {
     const limit = Math.min(Math.max(query.limit ?? DEFAULT_NOTIFICATIONS_PAGE_SIZE, 1), MAX_NOTIFICATIONS_PAGE_SIZE);
 
-    // The cursor is the id of the last row of the previous page. It must be one of this account's own rows.
+    const shown = await this.shownRows(owner);
+
+    // The cursor is the id of the last row of the previous page. It must be one of the rows this account sees.
     if (query.cursor) {
       const own = await this.prisma.notification.findFirst({
-        where: { ...ownRows(owner), id: query.cursor },
+        where: { ...shown, id: query.cursor },
         select: { id: true },
       });
       if (!own) return { items: [], nextCursor: null };
     }
 
     const rows = await this.prisma.notification.findMany({
-      where: ownRows(owner),
+      where: shown,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       ...(query.cursor && { cursor: { id: query.cursor }, skip: 1 }),
@@ -53,7 +63,14 @@ export class NotificationBellService {
 
   /** The red number on the bell: the unread notices of this account. */
   async unreadCount(owner: BellOwner): Promise<UnreadCountResponse> {
-    return { count: await this.prisma.notification.count({ where: { ...ownRows(owner), readAt: null } }) };
+    return { count: await this.prisma.notification.count({ where: { ...(await this.shownRows(owner)), readAt: null } }) };
+  }
+
+  /** The rows this account sees: its own rows, minus the groups a PM switched off (a user is never filtered). */
+  private async shownRows(owner: BellOwner) {
+    if (!owner.pmId) return ownRows(owner);
+    const hidden = hiddenCategoriesOf(await this.preferences.switchedOffGroups({ workspaceId: owner.workspaceId, pmId: owner.pmId }));
+    return { ...ownRows(owner), ...(hidden.length > 0 && { category: { notIn: hidden } }) };
   }
 
   /** Marks one notice read. Another account's notice is "not found". Marking a read notice again changes nothing. */
@@ -70,7 +87,7 @@ export class NotificationBellService {
   async markAllRead(owner: BellOwner): Promise<void> {
     await this.prisma.notification.updateMany({
       where: {
-        ...ownRows(owner),
+        ...(await this.shownRows(owner)),
         readAt: null,
         NOT: { retakeRequest: { is: { status: 'PENDING' } } },
       },

@@ -170,8 +170,8 @@ export class DashboardService {
         select: { id: true, courseId: true, title: true },
       }),
       this.prisma.attempt.findMany({
-        where: { workspaceId, userId, status: { not: 'PENDING_OFFLINE' } },
-        select: { questionSetId: true, finalScore: true, objectiveScore: true, objectiveTotal: true },
+        where: { workspaceId, userId },
+        select: { questionSetId: true, status: true, finalScore: true, objectiveScore: true, objectiveTotal: true },
       }),
     ]);
 
@@ -186,11 +186,13 @@ export class DashboardService {
       sets.filter((s) => s.courseId === course.id).map((set) => ({ set, course })),
     );
     const known = new Set(ordered.map((x) => x.set.id));
-    const scored = attempts.filter((a) => known.has(a.questionSetId));
-    const attemptedSets = new Set(scored.map((a) => a.questionSetId));
-    const scores = scored.map(
-      (a) => a.finalScore ?? (a.objectiveTotal > 0 ? Math.round((a.objectiveScore / a.objectiveTotal) * 100) : 0),
-    );
+    // One rule for both dashboards: every attempt counts as submitted, PENDING_OFFLINE included.
+    // Only the average leaves PENDING_OFFLINE out, because it has no score yet.
+    const made = attempts.filter((a) => known.has(a.questionSetId));
+    const attemptedSets = new Set(made.map((a) => a.questionSetId));
+    const scores = made
+      .filter((a) => a.status !== 'PENDING_OFFLINE')
+      .map((a) => a.finalScore ?? (a.objectiveTotal > 0 ? Math.round((a.objectiveScore / a.objectiveTotal) * 100) : 0));
     const nextSet = ordered.find((x) => !attemptedSets.has(x.set.id));
 
     const days = attendanceDays.get(userId) ?? [];
@@ -218,7 +220,7 @@ export class DashboardService {
         total: ordered.length,
         completed: attemptedSets.size,
         upcoming: ordered.length - attemptedSets.size,
-        attempts: scores.length,
+        attempts: made.length,
         average: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
         next: nextSet
           ? {

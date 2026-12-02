@@ -49,9 +49,20 @@ export interface PmDashboardResponse {
   topPerformers: { userId: string; name: string; sector: DashboardSector; marks: number; total: number }[];
   /** Course assignments of active users. Completed = every lesson done. */
   courses: { active: number; completed: number };
-  /** One per active user, assigned course and approved question set. */
+  /**
+   * One per active user, assigned course and approved question set.
+   * `submitted`: an attempt exists (PENDING_OFFLINE included).
+   * `overdue`: no attempt and the assignment's due date has passed.
+   * `inProgress`: no attempt, not overdue, and course progress is above zero. It does not mean that
+   * an attempt is running.
+   */
   exams: { submitted: number; inProgress: number; overdue: number };
+  /** Today's submissions. On a weekend or holiday (`isHoliday`) `notDone` is not a missed sprint. */
   sprint: { done: number; notDone: number; eligible: number };
+  /**
+   * The averages come from SectorSnapshot, which is stored per workspace, so every PM sees the same
+   * ones. `trainees` in a row counts only the signed-in PM's users (docs/architecture.md section 4.3).
+   */
   growth: { months: string[]; rows: DashboardSectorGrowthRow[] };
 }
 
@@ -66,6 +77,7 @@ export interface TraineeDashboardResponse {
     pct: number;
     nextUp: { moduleId: string; lessonId: string; title: string } | null;
   } | null;
+  /** `completed` and `attempts` include PENDING_OFFLINE attempts; `average` does not. */
   assessments: {
     total: number;
     completed: number;

@@ -141,6 +141,3 @@ export const NOTIFICATION_CATEGORIES = [
   "Retake request",
   "Retake decided",
 ];
-
-/** Categories a PM cannot hide from the bell: a retake request needs the PM's decision, so it is always shown. */
-export const ALWAYS_SHOWN_CATEGORIES = ["Retake request"];

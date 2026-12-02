@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useMe } from "../components/hooks";
-import { updateProfile, NotificationPrefsCard, PasswordCard, PhotoUpload } from "@/features/auth";
+import { updateProfile, PasswordCard, PhotoUpload } from "@/features/auth";
+import { NotificationPreferencesCard } from "@/features/notifications";
 import { XpRulesForm } from "@/features/gamification-core";
 import { Button, Card, Field, Input, PageHeader, Tabs } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
@@ -52,7 +53,7 @@ export default function PMSettingsPage() {
 
       {tab === "notifications" && (
         <div className="max-w-3xl">
-          <NotificationPrefsCard db={db} userId={user.id} />
+          <NotificationPreferencesCard />
         </div>
       )}
 

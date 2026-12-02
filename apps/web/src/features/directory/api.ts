@@ -4,7 +4,7 @@
 // the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
 // See docs/web-api-integration.md.
 
-import type { ArchivedUserListResponse, FeedbackVersionItem, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
+import type { ArchivedUserListResponse, FeedbackVersionItem, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -130,6 +130,25 @@ export function listArchivedUsers(): Promise<Result<ArchivedUserListResponse["it
 /** The header search of a PM: users (active and archived) found by name or User ID, at most a few. The email is not searched. */
 export function searchUsers(text: string): Promise<Result<UserSearchItem[]>> {
   return run(async () => (await request<UserSearchResponse>(`/directory/search?q=${encodeURIComponent(text)}`)).items);
+}
+
+/** The signed-in PM's own profile (Settings > Account). */
+export function getMyPmProfile(): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me"));
+}
+
+/** A PM changes only the display name and the bio. */
+export function saveMyPmProfile(name: string, bio: string): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me", { method: "PUT", body: { name, bio } }));
+}
+
+/** Replaces the PM's picture. `dataUrl` is a small JPG, PNG or WebP data URL (the API refuses more than 60 KB). */
+export function saveMyPmPhoto(dataUrl: string): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me/photo", { method: "PUT", body: { dataUrl } }));
+}
+
+export function removeMyPmPhoto(): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me/photo", { method: "DELETE" }));
 }
 
 /** Every user for "Export all user info". The page builds the XLSX file from these rows. */

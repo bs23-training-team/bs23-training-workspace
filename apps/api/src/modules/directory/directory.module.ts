@@ -10,6 +10,8 @@ import { FeedbackController } from './feedback.controller.js';
 import { FeedbackService } from './feedback.service.js';
 import { MyDirectoryController } from './my-directory.controller.js';
 import { MyDirectoryService } from './my-directory.service.js';
+import { MyPmProfileController } from './my-pm-profile.controller.js';
+import { MyPmProfileService } from './my-pm-profile.service.js';
 import { PeersController } from './peers.controller.js';
 import { PeersService } from './peers.service.js';
 import { SearchController } from './search.controller.js';
@@ -38,6 +40,7 @@ import { UserProfileService } from './user-profile.service.js';
     ArchiveController,
     ExportController,
     MyDirectoryController,
+    MyPmProfileController,
     SearchController,
     SkillsController,
     PeersController,
@@ -51,6 +54,7 @@ import { UserProfileService } from './user-profile.service.js';
     ArchiveService,
     ExportService,
     MyDirectoryService,
+    MyPmProfileService,
     SearchService,
     SkillsService,
     PeersService,

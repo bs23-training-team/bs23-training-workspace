@@ -3,6 +3,7 @@ import {
   buildReportPdfFilePath,
   evaluateTrainingPeriod,
   nextVersionString,
+  sectionsEqual,
   validateEmailAddress,
   validatePeriodType,
 } from './reports.validation.js';
@@ -117,5 +118,23 @@ describe('reports.validation', () => {
     expect(() => validatePeriodType('YEARLY')).toThrow(BadRequestException);
     expect(validateEmailAddress('lead@bs23.com')).toBe('lead@bs23.com');
     expect(() => validateEmailAddress('not-an-email')).toThrow(BadRequestException);
+  });
+
+  it('compares sections ignoring object key order from Postgres jsonb', () => {
+    const a = [
+      {
+        name: 'Skill analysis result' as const,
+        lines: [{ label: 'Score', value: '80%', source: 'connected' as const }],
+        pmNote: 'Good',
+      },
+    ];
+    const b = [
+      {
+        pmNote: 'Good',
+        lines: [{ source: 'connected' as const, value: '80%', label: 'Score' }],
+        name: 'Skill analysis result' as const,
+      },
+    ];
+    expect(sectionsEqual(a, b)).toBe(true);
   });
 });

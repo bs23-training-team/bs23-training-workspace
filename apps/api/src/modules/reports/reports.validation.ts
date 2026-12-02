@@ -201,5 +201,20 @@ export function buildReportPdfFilePath(
 }
 
 export function sectionsEqual(a: ReportSectionData[], b: ReportSectionData[]): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (a.length !== b.length) return false;
+  return a.every((secA, i) => {
+    const secB = b[i];
+    if (!secB || secA.name !== secB.name || secA.pmNote !== secB.pmNote) return false;
+    if (secA.lines.length !== secB.lines.length) return false;
+    return secA.lines.every((lineA, j) => {
+      const lineB = secB.lines[j];
+      if (!lineB) return false;
+      return (
+        lineA.label === lineB.label &&
+        lineA.value === lineB.value &&
+        lineA.source === lineB.source &&
+        (lineA.note ?? undefined) === (lineB.note ?? undefined)
+      );
+    });
+  });
 }

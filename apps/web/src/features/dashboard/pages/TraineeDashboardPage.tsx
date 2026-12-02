@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { TraineeDashboardResponse } from "@bs23/contracts";
 import { Award, BookOpen, CalendarCheck, ClipboardCheck, Info, Play } from "lucide-react";
 import { useMe } from "@/features/shell";
 import { traineeOf } from "@/lib/mock/selectors";
-import { traineeDashboard } from "../selectors";
+import { fetchTraineeDashboard } from "../api";
 import { MeetingBanner, fetchMeeting, useSprintData } from "@/features/sprint";
-import { Badge, EmptyState } from "@/components/ui/ui";
+import { Badge, EmptyState, ErrorState } from "@/components/ui/ui";
 import { cn, parseISODate, RESOURCE_LABEL, todayISO } from "@/lib/utils";
 
 /* Tinted tiles are used on this dashboard only. */
@@ -93,15 +94,13 @@ function Donut({ segments, label, center }: { segments: { value: number; color: 
 }
 
 export default function TraineeDashboard() {
+  // `db` and `user` carry the signed-in profile that the sign-in step read from the API.
   const { db, user } = useMe();
   const today = todayISO();
-  const d = traineeDashboard(db, user.id);
   const profile = traineeOf(db, user.id);
-  const { courses: c, assessments: s, attendance: a, current } = d;
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const rate = a.rate == null ? "No data" : `${a.rate}%`;
-  const attPct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
+  const dashboard = useSprintData(() => fetchTraineeDashboard(), "Could not load your dashboard.");
   // The next DS meeting comes from the sprint API (E06). When the call fails the banner is
   // simply not shown: the rest of the dashboard does not depend on it.
   const meeting = useSprintData(() => fetchMeeting(), "Could not load the next meeting.");
@@ -118,7 +117,22 @@ export default function TraineeDashboard() {
         </div>
       </div>
       <MeetingBanner meeting={meeting.data?.meeting ?? null} />
+      {dashboard.error && <ErrorState message={dashboard.error} onRetry={() => void dashboard.reload()} />}
+      {dashboard.loading && <p className="text-sm text-muted">Loading your dashboard…</p>}
+      {dashboard.data && <Figures d={dashboard.data} />}
+    </div>
+  );
+}
 
+function Figures({ d }: { d: TraineeDashboardResponse }) {
+  const { courses: c, assessments: s, attendance: a, current } = d;
+  const rate = a.rate == null ? "No data" : `${a.rate}%`;
+  const attPct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
+  const month = parseISODate(a.from).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const currentHref = current ? `/trainee/roadmap/${current.courseId}${current.nextUp ? `/lessons/${current.nextUp.lessonId}` : ""}` : "";
+
+  return (
+    <>
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Courses & Learning Progress" subtitle="From your learning roadmap" icon={<BookOpen className="h-5 w-5" />} tag={c.total ? `${c.overall}% overall` : undefined}>
           {c.total === 0 ? (
@@ -150,7 +164,7 @@ export default function TraineeDashboard() {
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-brand-600">Current active course</p>
                     <h4 className="mt-0.5 truncate text-[17px] font-semibold">{current.title}</h4>
-                    <p className="mb-2.5 mt-0.5 text-[13px] text-muted">{current.nextUp ? `Next up: ${current.nextUp}` : "Pick up where you left off"}</p>
+                    <p className="mb-2.5 mt-0.5 text-[13px] text-muted">{current.nextUp ? `Next up: ${current.nextUp.title}` : "Pick up where you left off"}</p>
                     <div className="flex items-center gap-3">
                       <div className="flex-1">
                         <Bar value={current.pct} label={`${current.title} progress`} thin />
@@ -158,7 +172,7 @@ export default function TraineeDashboard() {
                       <b className="text-[13px] tabular-nums">{current.pct}%</b>
                     </div>
                   </div>
-                  <Link href={current.href} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-700">
+                  <Link href={currentHref} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-700">
                     <Play className="h-4 w-4" aria-hidden /> Continue Learning
                   </Link>
                 </div>
@@ -199,10 +213,7 @@ export default function TraineeDashboard() {
                 <span className="min-w-0">
                   {s.next ? (
                     <>
-                      Next:{" "}
-                      <Link href={s.next.href} className="font-semibold hover:text-brand-700">
-                        {s.next.title}
-                      </Link>
+                      Next: <b className="font-semibold">{s.next.title}</b>
                     </>
                   ) : (
                     "All assessments attempted"
@@ -215,7 +226,7 @@ export default function TraineeDashboard() {
         </Panel>
       </div>
 
-      <Panel className="mt-6" title="Attendance Overview" subtitle={a.month} icon={<CalendarCheck className="h-5 w-5" />}>
+      <Panel className="mt-6" title="Attendance Overview" subtitle={month} icon={<CalendarCheck className="h-5 w-5" />}>
         {a.present + a.late + a.wfh + a.absent + a.leave === 0 ? (
           <EmptyState title="No attendance data for this month yet" description="ERP attendance is synced after each working day. Days that are not synced yet are not counted." />
         ) : (
@@ -261,7 +272,7 @@ export default function TraineeDashboard() {
               <p className="mt-2 text-xs text-muted">Absent is worked out, never entered: a working day with no record and no approved leave, once the ERP data for that day is in.</p>
               {a.notSyncedDays.length > 0 && (
                 <p className="mt-1 text-xs text-muted">
-                  Not synced yet (not counted): {a.notSyncedDays.map((d) => parseISODate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })).join(", ")}. Send a reconciliation request if this is wrong.
+                  Not synced yet (not counted): {a.notSyncedDays.map((day) => parseISODate(day).toLocaleDateString("en-GB", { day: "numeric", month: "short" })).join(", ")}. Send a reconciliation request if this is wrong.
                 </p>
               )}
             </div>
@@ -273,6 +284,6 @@ export default function TraineeDashboard() {
           </div>
         )}
       </Panel>
-    </div>
+    </>
   );
 }

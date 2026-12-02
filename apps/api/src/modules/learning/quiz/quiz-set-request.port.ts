@@ -184,6 +184,14 @@ export const QUIZ_SET_REQUEST_PORT = Symbol('E05_QUIZ_SET_REQUEST_PORT');
  */
 @Injectable()
 export class InMemoryQuizSetRequestPort implements QuizSetRequestPort {
+    /**
+     * The requests that were made.
+     *
+     * The key is the workspace **and** the content version. The content version is the SHA-256 of
+     * the lesson the questions were written from, and two lessons may well hash to the same value
+     * — the same lesson in two workspaces, for instance — so the workspace is part of the key.
+     * Without it, one workspace's request would overwrite another's.
+     */
     private readonly requests = new Map<string, QuizSetRequest>();
 
     private counter = 0;
@@ -198,7 +206,7 @@ export class InMemoryQuizSetRequestPort implements QuizSetRequestPort {
         request: QuizSetRequest,
     ): Promise<QuizSetReceipt> {
         this.counter += 1;
-        this.requests.set(request.contentVersion, request);
+        this.requests.set(this.requestKey(actor.workspaceId, request.contentVersion), request);
 
         return {
             questionSetId: `qs_${this.counter.toString(36).padStart(6, '0')}`,
@@ -206,5 +214,10 @@ export class InMemoryQuizSetRequestPort implements QuizSetRequestPort {
             questionCount: request.questions.length,
             createdAt: new Date().toISOString(),
         };
+    }
+
+    /** The key a request is stored under. */
+    private requestKey(workspaceId: string, contentVersion: string): string {
+        return `${workspaceId}::${contentVersion}`;
     }
 }

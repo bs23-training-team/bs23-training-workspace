@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     Body,
     Controller,
     Get,
@@ -15,6 +16,8 @@ import { RolesGuard } from '../../identity/guards/roles.guard.js';
 
 import { traineeActor, type AssignmentRequest } from '../assignment/assignment.actor.js';
 import { toQuizActor } from '../assignment/assignment.service.js';
+import { learningValidation } from '../dto/base.dto.js';
+import { SubmitQuizDto } from './dto/quiz.dto.js';
 import { QuizService, type TopicQuizResult } from './quiz.service.js';
 
 /**
@@ -59,12 +62,12 @@ export class QuizController {
     submitAttempt(
         @Req() req: AssignmentRequest,
         @Param('attemptId') attemptId: string,
-        @Body() body: { answers?: unknown },
+        @Body(learningValidation(SubmitQuizDto)) dto: SubmitQuizDto,
     ): Promise<unknown> {
         return this.quiz.submitAttempt(
             toQuizActor(traineeActor(req)),
             attemptId,
-            QuizController.readAnswers(body),
+            QuizController.readAnswers(dto),
         );
     }
 
@@ -80,35 +83,37 @@ export class QuizController {
     /**
      * The answers of a submit body.
      *
-     * The body is read here and checked, rather than trusted: an answer names a question and
-     * either an option or some text. Anything else is refused before E03 is called.
+     * The body has already been checked by the validation pipe: the answers are an array of at
+     * most a hundred, and every one of them names a question. What is checked **here** is the
+     * rule the pipe cannot know: an answer carries either an option or some text, and one that
+     * carries neither — or both — is refused before E03 is asked to grade it.
      */
-    private static readAnswers(body: { answers?: unknown }): {
+    private static readAnswers(dto: SubmitQuizDto): {
         questionId: string;
         selectedOptionId?: string;
         answerText?: string;
     }[] {
-        const raw = body?.answers;
-        if (!Array.isArray(raw)) {
-            throw new Error('The answers are required.');
+        const answers = dto?.answers;
+        if (!Array.isArray(answers)) {
+            throw new BadRequestException('The answers are required.');
         }
-        return raw.map((value) => {
-            const answer = value as {
-                questionId?: unknown;
-                selectedOptionId?: unknown;
-                answerText?: unknown;
-            };
-            if (typeof answer.questionId !== 'string' || !answer.questionId) {
-                throw new Error('Each answer must name a question.');
+        return answers.map((answer) => {
+            const hasOption = typeof answer.selectedOptionId === 'string' && answer.selectedOptionId !== '';
+            const hasText = typeof answer.answerText === 'string' && answer.answerText !== '';
+            if (!hasOption && !hasText) {
+                throw new BadRequestException(
+                    'Each answer must choose an option or carry some text.',
+                );
+            }
+            if (hasOption && hasText) {
+                throw new BadRequestException(
+                    'Each answer must either choose an option or carry some text, not both.',
+                );
             }
             return {
                 questionId: answer.questionId,
-                selectedOptionId:
-                    typeof answer.selectedOptionId === 'string'
-                        ? answer.selectedOptionId
-                        : undefined,
-                answerText:
-                    typeof answer.answerText === 'string' ? answer.answerText : undefined,
+                selectedOptionId: hasOption ? answer.selectedOptionId : undefined,
+                answerText: hasText ? answer.answerText : undefined,
             };
         });
     }

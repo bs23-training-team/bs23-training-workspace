@@ -38,7 +38,7 @@ describe('QuizService', () => {
     // ------------------------------------------------------------------
 
     it('returns the quiz of a topic with the attempts of the trainee', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
         const result = await service.getTopicQuiz(TRAINEE, 'module-1');
@@ -66,7 +66,7 @@ describe('QuizService', () => {
     // ------------------------------------------------------------------
 
     it('starts an attempt for the trainee', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
 
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
@@ -78,7 +78,7 @@ describe('QuizService', () => {
     });
 
     it('does not let a trainee exceed the attempt limit', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         await service.startAttempt(TRAINEE, 'module-1');
         await service.startAttempt(TRAINEE, 'module-1');
 
@@ -88,7 +88,7 @@ describe('QuizService', () => {
     });
 
     it('counts the attempts of each trainee separately', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         await service.startAttempt(TRAINEE, 'module-1');
         await service.startAttempt(TRAINEE, 'module-1');
 
@@ -98,7 +98,7 @@ describe('QuizService', () => {
     });
 
     it('hands in the answers of an attempt', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
         const submitted = await service.submitAttempt(TRAINEE, attempt.id, [
@@ -111,7 +111,7 @@ describe('QuizService', () => {
     });
 
     it('does not let a trainee hand in the answers of another attempt', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
         await expect(
@@ -122,7 +122,7 @@ describe('QuizService', () => {
     });
 
     it('does not hand in an attempt twice', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
         await service.submitAttempt(TRAINEE, attempt.id, [
             { questionId: 'q1', selectedOptionId: 'o1' },
@@ -136,7 +136,7 @@ describe('QuizService', () => {
     });
 
     it('reads the status of an attempt of the trainee', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
         const found = await service.getAttempt(TRAINEE, attempt.id);
@@ -144,14 +144,19 @@ describe('QuizService', () => {
     });
 
     it('does not read the attempt of another trainee', async () => {
-        gateway.registerQuiz(QUIZ);
+        gateway.registerQuiz(QUIZ, TRAINEE.workspaceId);
         const attempt = await service.startAttempt(TRAINEE, 'module-1');
 
-        const found = await service.getAttempt(OTHER, attempt.id);
-        expect(found).toBeNull();
+        // The attempt is not this trainee's, so it does not exist as far as this trainee is
+        // concerned: a 404, and never the attempt itself.
+        await expect(service.getAttempt(OTHER, attempt.id)).rejects.toMatchObject({
+            status: 404,
+        });
     });
 
     it('reports a missing attempt as a failure rather than an empty result', async () => {
-        await expect(service.getAttempt(TRAINEE, 'attempt-missing')).resolves.toBeNull();
+        await expect(service.getAttempt(TRAINEE, 'attempt-missing')).rejects.toMatchObject({
+            status: 404,
+        });
     });
 });

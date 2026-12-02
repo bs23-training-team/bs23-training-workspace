@@ -12,14 +12,25 @@ import { normalize, type QuizContent } from './quiz-output.js';
  *
  * ## What it can and cannot decide
  *
- * The check is a **lexical overlap** check, and it is deliberately modest: it asks whether each
- * question shares enough significant words with the lesson to be recognisably about it. It cannot
- * decide whether an answer is *correct* — only a human, or a separate adjudication step, can do
- * that. It can decide whether a question is **grounded**.
+ * The check is a **lexical overlap heuristic**, and it is deliberately modest: it asks whether each
+ * question shares enough significant words with the lesson to be recognisably about it.
  *
- * So the rule is a floor, not a proof: a question that passes this check is on-topic; a question
- * that fails it is not, and is rejected. That asymmetry is the point — the check must not reject
- * a good question, and it must reject an off-topic one.
+ * It is a heuristic and not a proof, and it is worth being exact about what that means:
+ *
+ * - A question that **fails** this check is very likely not grounded in the lesson, and is
+ *   rejected.
+ * - A question that **passes** this check is *probably* on-topic, but it is **not** proof. A
+ *   question can share a word with the lesson and still be wrong about it, or answerable without
+ *   the lesson at all.
+ *
+ * So the rule is a floor, not a certificate. It is the cheapest check that catches the common
+ * failure — a batch written about something else entirely — and it is **not** the quality check.
+ *
+ * ## The quality check is the PM's review
+ *
+ * Whether a question is *correct*, and whether its answer key is right, is decided by the PM who
+ * reviews the batch before it is offered to trainees. Nothing here decides that, and a question
+ * that passes this check has not been shown to be correct.
  *
  * ## The threshold
  *

@@ -25,6 +25,15 @@ import { buildQuizPlan, type QuizPlan } from './quiz-plan.js';
 export const MAX_QUIZ_GENERATION_ATTEMPTS = 3;
 
 /**
+ * The most lesson content that is sent to the provider.
+ *
+ * A training lesson is a few thousand characters, so 20,000 characters is well past what an
+ * ordinary lesson needs and well within what a provider will accept in one request. It is a
+ * bound on the **request**, not on the lesson: the grounding check still sees the whole lesson.
+ */
+export const MAX_QUIZ_LESSON_CONTENT = 20_000;
+
+/**
  * What a quiz generation produced.
  *
  * It is the **content** of a batch, not a question set: no `QuestionSet`, `Question` or
@@ -184,7 +193,7 @@ export class QuizGenerationService {
     }): Promise<QuizGenerationResult> {
         const built = this.prompts.build({
             lessonTitle: request.lessonTitle,
-            lessonContent: request.lessonContent,
+            lessonContent: this.boundedContent(request.lessonContent),
         });
 
         const contentHash = this.contentHash(request);
@@ -307,6 +316,25 @@ export class QuizGenerationService {
         if (typeof workspaceId !== 'string' || !workspaceId.trim()) {
             throw new BadRequestException('A workspace is required.');
         }
+    }
+
+    /**
+     * The lesson content as it is sent to the provider.
+     *
+     * The content is cut to a length that a training lesson fits inside comfortably, so that a
+     * lesson that is far too long — or a caller who sends a megabyte of text as "a lesson" — does
+     * not turn into an unbounded request to the provider.
+     *
+     * The cut is made **here**, and not in the prompt service, because this is where the provider
+     * is called: the grounding check still runs against the **full** content, so a question is
+     * still judged against the whole lesson rather than against its first few thousand
+     * characters.
+     */
+    private boundedContent(lessonContent: string): string {
+        if (lessonContent.length <= MAX_QUIZ_LESSON_CONTENT) {
+            return lessonContent;
+        }
+        return `${lessonContent.slice(0, MAX_QUIZ_LESSON_CONTENT)}\n\n[the lesson was cut here]`;
     }
 
     /**

@@ -190,6 +190,23 @@ describe('QuizAdminService', () => {
         expect(outcome.request.type).toBe('FULL_TOPIC');
     });
 
+    it('keeps the requests of two workspaces apart', async () => {
+        const { service, lessons, quizSets } = build();
+        // The same lesson exists in the second workspace as well.
+        lessons.registerLesson({ ...LESSON_CONTENT, workspaceId: 'ws2' });
+
+        await service.generateQuizForLesson(PM, { lessonId: 'lesson-1' });
+        await service.generateQuizForLesson(
+            { ...PM, workspaceId: 'ws2' },
+            { lessonId: 'lesson-1' },
+        );
+
+        // The same lesson, the same content version, two workspaces: neither request replaces the
+        // other.
+        const requests = quizSets.recordedRequests();
+        expect(requests).toHaveLength(2);
+    });
+
     it('reports what E03 said it did', async () => {
         const { service } = build();
 

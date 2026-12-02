@@ -213,7 +213,9 @@ export function PmQuizGenerator({ lessonId, moduleId }: { lessonId: string; modu
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setOutcome(result.data!);
-    toast("Quiz generated.");
+    // "Offered", not "generated": the batch is held in memory and is not stored, so it is not a
+    // quiz that exists until E03 creates a question set from it.
+    toast("Quiz offered.");
   };
 
   return (
@@ -260,6 +262,10 @@ export function PmQuizGenerator({ lessonId, moduleId }: { lessonId: string; modu
             title="The request to E03"
             description="E05 offers the batch to E03 as a request. E03 creates the question set."
           >
+            <p className="mb-3 text-sm text-muted">
+              This batch is held in memory only. It is not stored, and it is not a quiz a trainee
+              can take until E03 has created a question set from it.
+            </p>
             <dl className="grid gap-2 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-muted">Question set</dt>

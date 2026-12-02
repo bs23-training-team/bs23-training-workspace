@@ -1,3 +1,5 @@
+import { HttpException } from '@nestjs/common';
+
 /**
  * The E05 boundary over E03's quiz engine.
  *
@@ -86,6 +88,8 @@ export interface QuizAttemptView {
     id: string;
     questionSetId: string;
     userId: string;
+    /** The workspace the attempt belongs to. */
+    workspaceId: string;
     /** The attempt number for this `(userId, questionSetId)`. */
     attemptNo: number;
     /** The status, as E03 reports it. */
@@ -137,14 +141,25 @@ export interface QuizGateway {
  * The quiz interface failed.
  *
  * The message is safe to show: it says what could not be done, not what E03's internals said.
+ *
+ * ## Why it is an `HttpException`
+ *
+ * The failures E05 expects are **domain** failures, not crashes: a topic has no quiz, the attempt
+ * limit is reached, an attempt belongs to someone else. Each of them has a meaning in HTTP — 404,
+ * 409, 400 — and each of them must reach the caller as that status. A plain `Error` would leave
+ * NestJS's exception filter with nothing but a 500, which says "the server broke" for what are
+ * in fact ordinary, expected outcomes.
+ *
+ * So the error carries its status, and it *is* an `HttpException`: NestJS maps it to that status
+ * without any further wiring, and the message reaches the client unchanged.
  */
-export class QuizGatewayError extends Error {
+export class QuizGatewayError extends HttpException {
     constructor(
         message: string,
         /** The HTTP status the failure maps to. */
-        readonly status: number = 502,
+        readonly httpStatus: number = 502,
     ) {
-        super(message);
+        super(message, httpStatus);
         this.name = 'QuizGatewayError';
     }
 }

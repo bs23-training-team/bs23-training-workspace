@@ -280,6 +280,21 @@ function validateQuestion(
         );
     }
 
+    // The model names the correct option twice: once by its label in `correctOption`, and once by
+    // setting `isCorrect` on the option itself. The two must agree.
+    //
+    // They can disagree — a model that marks option "B" correct in `isCorrect` while writing
+    // `correctOption: "C"`. That is not a formatting quirk: it means the answer key E05 would
+    // record and the explanation E05 would show point at different options, and no later step
+    // would notice. So the batch is rejected when the two disagree.
+    const named = question.correctOption;
+    if (typeof named !== 'string' || named.trim() !== correct.label) {
+        throw new QuizValidationError(
+            `${field}.correctOption`,
+            `must name the option marked correct (${correct.label})`,
+        );
+    }
+
     const explanation = text(question.explanation, `${field}.explanation`, MAX_EXPLANATION);
 
     return {

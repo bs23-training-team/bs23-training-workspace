@@ -72,9 +72,20 @@ export class QuizService {
         return this.gateway.submitAttempt(actor, attemptId, answers);
     }
 
-    /** The status of one attempt of the trainee. */
-    async getAttempt(actor: QuizActor, attemptId: string): Promise<QuizAttemptView | null> {
-        return this.gateway.findAttempt(actor, attemptId);
+    /**
+     * The status of one attempt of the trainee.
+     *
+     * An attempt that does not exist, or that belongs to another trainee, is a **404** and not an
+     * empty answer: "there is no such attempt of yours" is what the caller is told. Answering
+     * `200 null` would say the same thing more weakly, and would make a client that forgets to
+     * check for `null` look as though the attempt had no status at all.
+     */
+    async getAttempt(actor: QuizActor, attemptId: string): Promise<QuizAttemptView> {
+        const attempt = await this.gateway.findAttempt(actor, attemptId);
+        if (!attempt) {
+            throw new QuizGatewayError('This attempt does not exist.', 404);
+        }
+        return attempt;
     }
 
     /** The attempts of the trainee for a quiz, newest first. */

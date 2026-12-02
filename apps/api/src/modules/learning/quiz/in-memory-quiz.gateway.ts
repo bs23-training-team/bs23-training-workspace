@@ -28,8 +28,23 @@ import {
  * creates no table, no migration and no duplicate model. When E03 exports its service, the
  * adapter swaps to it and this file goes away.
  */
+/**
+ * The workspace a quiz is registered under when the caller does not say.
+ *
+ * A test that registers a quiz without naming a workspace puts it in this one. Every other
+ * workspace is then a different workspace, and sees nothing of it.
+ */
+export const DEFAULT_WORKSPACE = 'default-workspace';
+
 @Injectable()
 export class InMemoryQuizGateway implements QuizGateway {
+    /**
+     * The quizzes, by their id.
+     *
+     * The key is the workspace **and** the question set id, because two workspaces may hold
+     * question sets with the same id — E03's ids are only unique within a workspace — and one
+     * workspace must never see another's quiz.
+     */
     private readonly quizzes = new Map<string, QuizView>();
     private readonly attempts = new Map<string, QuizAttemptView>();
     private readonly answers = new Map<string, QuizAnswer[]>();
@@ -37,18 +52,18 @@ export class InMemoryQuizGateway implements QuizGateway {
     private counter = 0;
 
     /** Register a quiz. A test uses it to set up a topic with a quiz. */
-    registerQuiz(quiz: QuizView): void {
-        this.quizzes.set(quiz.questionSetId, quiz);
+    registerQuiz(quiz: QuizView, workspaceId = DEFAULT_WORKSPACE): void {
+        this.quizzes.set(this.quizKey(workspaceId, quiz.questionSetId), quiz);
     }
 
     /** The quizzes that are registered. A test uses it to check the setup. */
     registeredQuizIds(): string[] {
-        return [...this.quizzes.keys()];
+        return [...this.quizzes.values()].map((quiz) => quiz.questionSetId);
     }
 
     async findQuizForModule(actor: QuizActor, moduleId: string): Promise<QuizView | null> {
         for (const quiz of this.quizzes.values()) {
-            if (quiz.moduleId === moduleId) {
+            if (quiz.moduleId === moduleId && this.belongsTo(quiz, actor.workspaceId)) {
                 return quiz;
             }
         }
@@ -56,14 +71,16 @@ export class InMemoryQuizGateway implements QuizGateway {
     }
 
     async startAttempt(actor: QuizActor, questionSetId: string): Promise<QuizAttemptView> {
-        const quiz = this.quizzes.get(questionSetId);
+        const quiz = this.quizzes.get(this.quizKey(actor.workspaceId, questionSetId));
         if (!quiz) {
             throw new QuizGatewayError('This quiz is not available.', 404);
         }
 
         const existing = [...this.attempts.values()].filter(
             (attempt) =>
-                attempt.questionSetId === questionSetId && attempt.userId === actor.userId,
+                attempt.questionSetId === questionSetId &&
+                attempt.userId === actor.userId &&
+                attempt.workspaceId === actor.workspaceId,
         );
 
         if (existing.length >= quiz.attemptLimit) {
@@ -79,6 +96,7 @@ export class InMemoryQuizGateway implements QuizGateway {
             id: `attempt_${this.counter.toString(36).padStart(6, '0')}`,
             questionSetId,
             userId: actor.userId,
+            workspaceId: actor.workspaceId,
             attemptNo: existing.length + 1,
             status: 'IN_PROGRESS',
             finalScore: null,
@@ -119,7 +137,11 @@ export class InMemoryQuizGateway implements QuizGateway {
 
     async findAttempt(actor: QuizActor, attemptId: string): Promise<QuizAttemptView | null> {
         const attempt = this.attempts.get(attemptId);
-        if (!attempt || attempt.userId !== actor.userId) {
+        if (
+            !attempt ||
+            attempt.userId !== actor.userId ||
+            attempt.workspaceId !== actor.workspaceId
+        ) {
             return null;
         }
         return attempt;
@@ -129,7 +151,9 @@ export class InMemoryQuizGateway implements QuizGateway {
         return [...this.attempts.values()]
             .filter(
                 (attempt) =>
-                    attempt.questionSetId === questionSetId && attempt.userId === actor.userId,
+                    attempt.questionSetId === questionSetId &&
+                    attempt.userId === actor.userId &&
+                    attempt.workspaceId === actor.workspaceId,
             )
             .sort((left, right) => right.attemptNo - left.attemptNo);
     }
@@ -140,17 +164,32 @@ export class InMemoryQuizGateway implements QuizGateway {
     }
 
     /**
+     * The key a quiz is stored under.
+     *
+     * Two workspaces may hold question sets with the same id, so the workspace is part of the key.
+     */
+    private quizKey(workspaceId: string, questionSetId: string): string {
+        return `${workspaceId}::${questionSetId}`;
+    }
+
+    /** Whether a quiz belongs to a workspace. */
+    private belongsTo(quiz: QuizView, workspaceId: string): boolean {
+        return this.quizzes.get(this.quizKey(workspaceId, quiz.questionSetId)) === quiz;
+    }
+
+    /**
      * An attempt must belong to the trainee who asks for it, and to no one else.
      *
      * This is the ownership check E03's own service would apply. E05 applies it again on its own
-     * side because the rule is about the trainee, not about E03's storage.
+     * side because the rule is about the trainee, not about E03's storage. The workspace is
+     * checked as well: an attempt of another workspace is not this trainee's attempt either.
      */
     private requireOwnAttempt(actor: QuizActor, attemptId: string): QuizAttemptView {
         const attempt = this.attempts.get(attemptId);
         if (!attempt) {
             throw new QuizGatewayError('This attempt does not exist.', 404);
         }
-        if (attempt.userId !== actor.userId) {
+        if (attempt.userId !== actor.userId || attempt.workspaceId !== actor.workspaceId) {
             throw new QuizGatewayError('This attempt does not exist.', 404);
         }
         return attempt;

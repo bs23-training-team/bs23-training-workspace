@@ -15,8 +15,10 @@ import { useAssignmentProgress, useMyAssignments } from "@/features/learning/hoo
  * The API decides what is listed: only a published assignment is the learner's to read.
  */
 export default function TraineeAssignmentsPage() {
-  const assignments = useMyAssignments();
-  const progress = useAssignmentProgress();
+  // The reads are switched off with the flag: a screen that is not offered must not ask the API
+  // for the assignments either, not even when the route is reached directly.
+  const assignments = useMyAssignments(ASSIGNMENTS_ENABLED);
+  const progress = useAssignmentProgress(ASSIGNMENTS_ENABLED);
 
   if (assignments.loading) return <Loading label="Loading your assignments…" />;
 

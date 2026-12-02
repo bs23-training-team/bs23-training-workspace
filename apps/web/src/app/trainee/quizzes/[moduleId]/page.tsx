@@ -15,7 +15,9 @@ import { useTopicQuiz } from "@/features/learning/hooks";
  */
 export default function TraineeQuizPage() {
   const params = useParams<{ moduleId: string }>();
-  const quiz = useTopicQuiz(params.moduleId);
+  // The read is switched off with the flag: a screen that is not offered must not ask the API for
+  // the quiz either, not even when the route is reached directly.
+  const quiz = useTopicQuiz(params.moduleId, QUIZZES_ENABLED);
 
   if (quiz.loading) return <Loading label="Loading the quiz…" />;
 

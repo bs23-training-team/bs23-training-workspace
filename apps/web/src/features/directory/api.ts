@@ -4,7 +4,7 @@
 // the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
 // See docs/web-api-integration.md.
 
-import type { ArchivedUserListResponse, FeedbackVersionItem, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse } from "@bs23/contracts";
+import type { ArchivedUserListResponse, FeedbackVersionItem, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -127,6 +127,11 @@ export function updateUser(userId: string, input: UpdateUserRequest): Promise<Re
 /** The Archive: users whose departure date has passed. The API says `managedByYou` for each one. */
 export function listArchivedUsers(): Promise<Result<ArchivedUserListResponse["items"]>> {
   return run(async () => (await request<ArchivedUserListResponse>("/directory/archive")).items);
+}
+
+/** The header search of a PM: users (active and archived) found by name or User ID, at most a few. The email is not searched. */
+export function searchUsers(text: string): Promise<Result<UserSearchItem[]>> {
+  return run(async () => (await request<UserSearchResponse>(`/directory/search?q=${encodeURIComponent(text)}`)).items);
 }
 
 /** Every user for "Export all user info". The page builds the XLSX file from these rows. */

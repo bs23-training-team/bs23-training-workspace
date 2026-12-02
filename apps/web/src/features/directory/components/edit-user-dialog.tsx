@@ -32,8 +32,6 @@ export function EditUserDialog({ profile, onClose, onSaved }: { profile: UserPro
   const [attendanceMode, setAttendanceMode] = useState<AttendanceMode>(profile.attendanceMode);
   const [onboardDate, setOnboardDate] = useState(profile.onboardDate);
   const [departureDate, setDepartureDate] = useState(profile.departureDate ?? "");
-  const [minutes, setMinutes] = useState<number>(profile.skillAssessmentMinutes ?? 20);
-  const [marks, setMarks] = useState<number>(profile.skillAssessmentMarks ?? 20);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   // The teams of the signed-in PM. Teams of another PM the user already belongs to are kept as they are.
@@ -71,8 +69,6 @@ export function EditUserDialog({ profile, onClose, onSaved }: { profile: UserPro
       attendanceMode,
       onboardDate,
       departureDate: departureDate || null,
-      ...(Number.isInteger(minutes) && { skillAssessmentMinutes: minutes }),
-      ...(Number.isInteger(marks) && { skillAssessmentMarks: marks }),
       teamIds,
     };
     setSaving(true);
@@ -185,20 +181,6 @@ export function EditUserDialog({ profile, onClose, onSaved }: { profile: UserPro
           </Field>
         </Section>
 
-        <Section title="First-login skill assessment" note="Marks are shared equally across the questions.">
-          <Field label="Time allowed" htmlFor="emin" required>
-            <div className="relative">
-              <Input id="emin" type="number" min={1} max={180} step={1} className="pr-14" value={Number.isNaN(minutes) ? "" : minutes} onChange={(e) => setMinutes(e.target.valueAsNumber)} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">min</span>
-            </div>
-          </Field>
-          <Field label="Total marks" htmlFor="emarks" required>
-            <div className="relative">
-              <Input id="emarks" type="number" min={1} max={1000} step={1} className="pr-16" value={Number.isNaN(marks) ? "" : marks} onChange={(e) => setMarks(e.target.valueAsNumber)} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">marks</span>
-            </div>
-          </Field>
-        </Section>
       </div>
     </Dialog>
   );

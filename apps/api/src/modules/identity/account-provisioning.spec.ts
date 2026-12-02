@@ -473,12 +473,12 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         });
     });
 
-    it('requires every PRD field (no field is optional except resource)', async () => {
+    it('requires account fields while assessment settings are optional', async () => {
         const { h, actor, input } = await withTeam();
 
         for (const field of [
             'userId', 'name', 'email', 'temporaryPassword', 'position', 'attendanceMode',
-            'onboardDate', 'departureDate', 'skillAssessmentMinutes', 'skillAssessmentMarks', 'teamIds',
+            'onboardDate', 'departureDate', 'teamIds',
         ]) {
             await expect(
                 h.provisioning.createTrainee(actor, input({ [field]: undefined }) as never),

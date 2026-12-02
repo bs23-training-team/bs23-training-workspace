@@ -60,8 +60,6 @@ export function createTrainee(input: TraineeInput & { customPosition?: string })
         onboardDate: input.onboardDate,
         departureDate: input.periodEnd,
         teamIds: input.teamIds,
-        skillAssessmentMinutes: input.skillAssessmentMinutes,
-        skillAssessmentMarks: input.skillAssessmentMarks,
       },
     });
     return { name: r.name, accountId: r.userId, email: r.email, tempPassword, emailSent: r.emailSent };

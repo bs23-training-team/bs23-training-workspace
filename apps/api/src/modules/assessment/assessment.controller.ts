@@ -59,7 +59,8 @@ export class AssessmentController {
   }
 
   @Get('notifications')
-  @Roles('PM')
+  @Roles('USER', 'PM')
+  @Header('Cache-Control', 'no-store')
   inbox(@Req() request: Partial<AuthenticatedRequest>) {
     if (!request.user) throw new UnauthorizedException();
     return this.assessment.inbox(request.user);
@@ -301,6 +302,16 @@ export class AssessmentController {
   retakes(@Req() request: Partial<AuthenticatedRequest>) {
     if (!request.user) throw new UnauthorizedException();
     return this.assessment.retakes(request.user);
+  }
+
+  @Put('intakes/:id/retake-intake')
+  submitRetakeIntake(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.submitRetakeIntake(request.user, id, body);
   }
 
   @Post('intakes/:id/retake')

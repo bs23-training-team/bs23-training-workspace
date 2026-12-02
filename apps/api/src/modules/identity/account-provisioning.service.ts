@@ -68,9 +68,9 @@ export type CreateTraineeInput = {
     /** One or more teams owned by the acting PM. */
     teamIds: string[];
     /** 1-180 */
-    skillAssessmentMinutes: number;
+    skillAssessmentMinutes?: number;
     /** 1-1000 */
-    skillAssessmentMarks: number;
+    skillAssessmentMarks?: number;
 };
 
 export type CreatedPm = {
@@ -94,8 +94,8 @@ export type CreatedTrainee = {
     attendanceMode: string;
     onboardDate: string;
     departureDate: string;
-    skillAssessmentMinutes: number;
-    skillAssessmentMarks: number;
+    skillAssessmentMinutes: number | null;
+    skillAssessmentMarks: number | null;
     teamIds: string[];
     /** The account is active immediately; nothing depends on the email. */
     active: true;
@@ -365,8 +365,8 @@ export class AccountProvisioningService {
             throw new BadRequestException('Departure date must be in the future.');
         }
 
-        const minutes = this.requiredInt(input.skillAssessmentMinutes, 'Skill assessment time', 1, 180);
-        const marks = this.requiredInt(input.skillAssessmentMarks, 'Skill assessment marks', 1, 1000);
+        const minutes = input.skillAssessmentMinutes === undefined ? null : this.requiredInt(input.skillAssessmentMinutes, 'Skill assessment time', 1, 180);
+        const marks = input.skillAssessmentMarks === undefined ? null : this.requiredInt(input.skillAssessmentMarks, 'Skill assessment marks', 1, 1000);
 
         const teamIds = Array.isArray(input.teamIds)
             ? [...new Set(input.teamIds.filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))]

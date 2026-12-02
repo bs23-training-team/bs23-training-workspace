@@ -255,13 +255,14 @@ describe('auth routes through the real controller and guards', () => {
         const body = {
             userId: 'bs8010', name: 'New Trainee', email: 'new.trainee@example.test', temporaryPassword: TEMP,
             position: 'BACKEND', attendanceMode: 'ONLINE', onboardDate: '2026-02-01', departureDate: isoDay(300),
-            skillAssessmentMinutes: 60, skillAssessmentMarks: 100, teamIds: [team.id],
+            teamIds: [team.id],
         };
         h.mail.send.mockClear();
 
         const created = await send('post', '/auth/accounts/trainees', { token: caller.accessToken, body });
         expect(created.status).toBe(201);
         expect(created.body).toMatchObject({ userId: 'BS8010', workspaceId: workspace.id, pmId: pm.pmId, active: true, mustChangePassword: true, teamIds: [team.id] });
+        expect(created.body).toMatchObject({ skillAssessmentMinutes: null, skillAssessmentMarks: null });
         expect(JSON.stringify(created.body)).not.toContain(TEMP);
         // The credentials email goes out (best effort); the HTTP answer itself never carries the password.
         expect(created.body.emailSent).toBe(false);
@@ -296,8 +297,7 @@ describe('auth routes through the real controller and guards', () => {
         await bad({ onboardDate: '2026-13-01' }, 400);
         await bad({ departureDate: undefined }, 400);
         await bad({ skillAssessmentMinutes: 500 }, 400);
-        await bad({ skillAssessmentMinutes: undefined }, 400);
-        await bad({ skillAssessmentMarks: undefined }, 400);
+        await bad({ skillAssessmentMarks: 1001 }, 400);
         await bad({ temporaryPassword: 'short' }, 400);
         await bad({ temporaryPassword: undefined }, 400);
         await bad({ userId: 'BS8010' }, 409);

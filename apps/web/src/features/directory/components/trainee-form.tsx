@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { DB, Position, AttendanceMode, Resource } from "@/lib/mock/types";
-import { assessmentSettingsError, updateTrainee, type TraineeInput } from "../mock-api";
+import type { Position, AttendanceMode, Resource } from "@/lib/mock/types";
+import type { TraineeInput } from "../mock-api";
 import { createTrainee, listMyTeams, type AccountCredentials, type ApiTeam } from "../api";
 import { CredentialsDialog } from "./credentials-dialog";
 import { Button, Checkbox, Field, Input, Select } from "@/components/ui/ui";
@@ -28,27 +28,21 @@ function newUserProblem(f: TraineeInput): string | null {
   if (!f.teamIds.length) return "Choose at least one team.";
   if (!f.periodEnd) return "Choose a departure date.";
   if (f.periodEnd <= f.onboardDate) return "The departure date must be after the onboarding date.";
-  return assessmentSettingsError(f);
+  return null;
 }
 
-/**
- * Create/edit trainee (FR-DIR-03). ID and email must be unique; new accounts get a temporary password.
- * Create uses the API. Edit is not connected yet and still changes the mock store.
- */
-export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved }: { db: DB; pmId: string; editUserId?: string; open: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
-  const t = editUserId ? db.trainees.find((x) => x.userId === editUserId) : undefined;
-  const u = editUserId ? db.users.find((x) => x.id === editUserId) : undefined;
-  const [f, setF] = useState<TraineeInput>(() =>
-    t && u
-      ? { traineeId: t.traineeId, name: u.name, email: u.email, tempPassword: "", position: t.position, attendanceMode: t.attendanceMode, resource: t.resource, onboardDate: t.onboardDate, periodEnd: t.periodEnd, skillAssessmentMinutes: t.skillAssessmentMinutes ?? 20, skillAssessmentMarks: t.skillAssessmentMarks ?? 20, teamIds: t.teamIds }
-      : { traineeId: "", name: "", email: "", tempPassword: "", position: "FRONTEND", attendanceMode: "PHYSICAL", resource: "TRAINEE", onboardDate: todayISO(), periodEnd: addMonths(todayISO(), 3), skillAssessmentMinutes: 20, skillAssessmentMarks: 20, teamIds: [] },
-  );
+/** Create a user with a temporary password. */
+export function TraineeFormDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [f, setF] = useState<TraineeInput>(() => ({
+    traineeId: "", name: "", email: "", tempPassword: "", position: "FRONTEND",
+    attendanceMode: "PHYSICAL", resource: "TRAINEE", onboardDate: todayISO(), periodEnd: addMonths(todayISO(), 3),
+    teamIds: [],
+  }));
   const [customPosition, setCustomPosition] = useState("");
   const [positionDraft, setPositionDraft] = useState("");
   const [positionOpen, setPositionOpen] = useState(false);
   const [error, setError] = useState("");
   const [creds, setCreds] = useState<AccountCredentials | null>(null);
-  const teams = db.teams.filter((x) => x.pmId === pmId);
   const [saving, setSaving] = useState(false);
   // The form is long: bring the error into view, so a failed "Create account" is never silent.
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -60,7 +54,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
   const [apiTeams, setApiTeams] = useState<ApiTeam[] | null>(null);
   const [teamError, setTeamError] = useState("");
   useEffect(() => {
-    if (!open || editUserId) return;
+    if (!open) return;
     let active = true;
     void listMyTeams().then((result) => {
       if (!active) return;
@@ -72,22 +66,11 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
       setTeamError("");
       setApiTeams(null);
     };
-  }, [open, editUserId]);
-  const availableTeams = editUserId ? teams : apiTeams;
-  const departureNote = t?.archivedAt
-    ? "Pick a date after today to extend the period. Saving moves the user back to All Users."
-    : t && !t.periodEnd && !f.periodEnd
-      ? "No departure date is set. Pick a date to set one."
-      : "The user moves to the Archive on the departure date.";
+  }, [open]);
+  const departureNote = "The user moves to the Archive on the departure date.";
 
   const save = async () => {
     setError("");
-    if (editUserId) {
-      const r = updateTrainee(pmId, editUserId, f);
-      if (!r.ok) return showError(r.error);
-      onSaved(t?.archivedAt ? "User reactivated and moved back to All Users." : "User updated.");
-      return onClose();
-    }
     const problem = newUserProblem(f);
     if (problem) return showError(problem);
     if (f.position === "OTHER" && !customPosition) return showError("Enter a position name.");
@@ -139,7 +122,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
     <Dialog
       open={open}
       onClose={onClose}
-      title={editUserId ? "Edit user" : "Add user"}
+      title="Add user"
       wide
       footer={
         <>
@@ -147,7 +130,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
             Cancel
           </Button>
           <Button onClick={save} disabled={saving}>
-            {editUserId ? (t?.archivedAt ? "Save and reactivate" : "Save changes") : saving ? "Creating…" : "Create account"}
+            {saving ? "Creating…" : "Create account"}
           </Button>
         </>
       }
@@ -158,7 +141,7 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
         </p>
       )}
       <div className="space-y-5">
-        <Section title="Account" note={editUserId ? "Leave the password empty to keep the current one." : "Minimum 8 characters. The user must change it on first login."}>
+        <Section title="Account" note="Minimum 8 characters. The user must change it on first login.">
           <Field label="User ID" htmlFor="tid" required>
             <Input id="tid" value={f.traineeId} onChange={(e) => setF({ ...f, traineeId: e.target.value })} placeholder="BS2308" />
           </Field>
@@ -168,26 +151,26 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
           <Field label="Email" htmlFor="te" required>
             <Input id="te" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           </Field>
-          <Field label={editUserId ? "Reset temporary password" : "Temporary password"} htmlFor="tp" required={!editUserId}>
+          <Field label="Temporary password" htmlFor="tp" required>
             <Input id="tp" type="text" value={f.tempPassword} onChange={(e) => setF({ ...f, tempPassword: e.target.value })} autoComplete="off" />
           </Field>
         </Section>
 
         <Section title="Role and team">
           <Field label="Position" htmlFor="tpos" required>
-            <Select id="tpos" value={!editUserId && f.position === "OTHER" && customPosition ? "CUSTOM_POSITION" : f.position} onChange={(event) => {
+            <Select id="tpos" value={f.position === "OTHER" && customPosition ? "CUSTOM_POSITION" : f.position} onChange={(event) => {
               const position = event.target.value;
-              if (position === "OTHER" && !editUserId) openPositionDialog();
+              if (position === "OTHER") openPositionDialog();
               else setF((current) => ({ ...current, position: position === "CUSTOM_POSITION" ? "OTHER" : position as Position }));
             }}>
-              {!editUserId && customPosition && <option value="CUSTOM_POSITION">{customPosition}</option>}
-              {Object.entries(POSITION_LABEL).filter(([key]) => !editUserId || key !== "OTHER" || f.position === "OTHER").map(([k, v]) => (
+              {customPosition && <option value="CUSTOM_POSITION">{customPosition}</option>}
+              {Object.entries(POSITION_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
             </Select>
-            {!editUserId && f.position === "OTHER" && (
+            {f.position === "OTHER" && (
               <Button type="button" variant="ghost" size="sm" onClick={openPositionDialog}>Edit position</Button>
             )}
           </Field>
@@ -207,13 +190,13 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
             </legend>
             {teamError ? (
               <p role="alert" className="text-sm text-red-600">{teamError}</p>
-            ) : !availableTeams ? (
+            ) : !apiTeams ? (
               <p role="status" className="text-sm text-muted">Loading teams…</p>
-            ) : availableTeams.length === 0 ? (
+            ) : apiTeams.length === 0 ? (
               <p className="text-sm text-muted">Create a team on All Users → Teams first.</p>
             ) : (
               <div className="flex max-h-32 flex-col gap-1.5 overflow-y-auto rounded-lg border border-line px-3 py-2">
-                {availableTeams.map((tm) => (
+                {apiTeams.map((tm) => (
                   <Checkbox
                     key={tm.id}
                     label={tm.name}
@@ -240,25 +223,11 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
           <Field label="Onboarding date" htmlFor="tod" required>
             <Input id="tod" type="date" value={f.onboardDate} onChange={(e) => setF({ ...f, onboardDate: e.target.value })} />
           </Field>
-          <Field label="Departure date" htmlFor="tper" required={!!t?.archivedAt || !(t && !t.periodEnd)}>
+          <Field label="Departure date" htmlFor="tper" required>
             <Input id="tper" type="date" min={f.onboardDate ? addDays(f.onboardDate, 1) : undefined} value={f.periodEnd} onChange={(e) => setF({ ...f, periodEnd: e.target.value })} />
           </Field>
         </Section>
 
-        <Section title="First-login skill assessment" note="Marks are shared equally across the questions.">
-          <Field label="Time allowed" htmlFor="tmin" required>
-            <div className="relative">
-              <Input id="tmin" type="number" min={1} max={180} step={1} className="pr-14" value={Number.isNaN(f.skillAssessmentMinutes) ? "" : f.skillAssessmentMinutes} onChange={(e) => setF({ ...f, skillAssessmentMinutes: e.target.valueAsNumber })} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">min</span>
-            </div>
-          </Field>
-          <Field label="Total marks" htmlFor="tmarks" required>
-            <div className="relative">
-              <Input id="tmarks" type="number" min={1} max={1000} step={1} className="pr-16" value={Number.isNaN(f.skillAssessmentMarks) ? "" : f.skillAssessmentMarks} onChange={(e) => setF({ ...f, skillAssessmentMarks: e.target.valueAsNumber })} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">marks</span>
-            </div>
-          </Field>
-        </Section>
       </div>
     </Dialog>
   );

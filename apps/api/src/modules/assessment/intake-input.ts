@@ -203,3 +203,16 @@ export function parseIntake(raw: unknown) {
 
   return { q1, q2, q3, q4, ...otherDetails, skillAnswers: perSkill, q8, ...q9, q10 };
 }
+
+export function needsRetakeIntake(attempt: {
+  retakeRequestId: string | null;
+  status: string;
+  questionsGeneratedAt: Date | null;
+  intake: unknown;
+}) {
+  if (!attempt.retakeRequestId || attempt.questionsGeneratedAt ||
+    (attempt.status !== 'READY_TO_START' && attempt.status !== 'PENDING_CONFIGURATION')) return false;
+  const intake = attempt.intake;
+  return !(intake && typeof intake === 'object' &&
+    'retakeIntakeSubmitted' in intake && intake.retakeIntakeSubmitted === true);
+}

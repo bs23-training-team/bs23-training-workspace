@@ -3,6 +3,7 @@ import type { UserListItem, UserListQuery, UserListResponse } from '@bs23/contra
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PmActor } from './directory.actor.js';
+import { escapeLikeText } from './like-text.js';
 
 export const DEFAULT_PAGE_SIZE = 5;
 export const MAX_PAGE_SIZE = 50;
@@ -32,8 +33,8 @@ export class DirectoryService {
       // an email search would let a PM look up another PM's users by address.
       ...(q && {
         OR: [
-          { name: { contains: q, mode: 'insensitive' } },
-          { userId: { contains: q, mode: 'insensitive' } },
+          { name: { contains: escapeLikeText(q), mode: 'insensitive' } },
+          { userId: { contains: escapeLikeText(q), mode: 'insensitive' } },
         ],
       }),
     };

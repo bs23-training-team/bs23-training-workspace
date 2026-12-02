@@ -9,13 +9,14 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
 import { RateLimitStore } from '../identity/rate-limit.js';
 import { validateExpertiseQuestions } from './expertise-question-output.js';
 import { planExpertiseQuestions } from './expertise-question-plan.js';
-import { parseIntake } from './intake-input.js';
+import { needsRetakeIntake, parseIntake } from './intake-input.js';
 import { openRouterJson } from './openrouter.js';
 import { ownedAssessment, timing } from './expertise-timer.service.js';
 
@@ -94,6 +95,8 @@ export class ExpertiseQuestionsService {
       where: scope,
       select: {
         status: true,
+        retakeRequestId: true,
+        questionsGeneratedAt: true,
         intake: true,
         durationMin: true,
         totalMarks: true,
@@ -119,8 +122,8 @@ export class ExpertiseQuestionsService {
     }
     if (assessment._count.allocatedQuestions)
       return { questionCount: assessment._count.allocatedQuestions };
-    if (assessment.intake === null)
-      throw new ConflictException('Assessment intake is missing.');
+    if (assessment.intake === null || needsRetakeIntake(assessment))
+      throw new ConflictException('Submit About you before generating assessment questions.');
 
     const plan = planExpertiseQuestions(
       parseIntake(assessment.intake),
@@ -162,40 +165,46 @@ export class ExpertiseQuestionsService {
           const skillIds = new Map(
             skills.map((skill) => [skill.name, skill.id]),
           );
-          for (const question of generated) {
-            const skillId = skillIds.get(question.topic);
-            await tx.expertiseQuestion.create({
-              data: {
-                expertiseVersion: { connect: { id } },
-                position: question.position,
-                category: question.category,
-                topic: question.topic,
-                marks: question.marks,
-                estimatedMinutes: question.estimatedMinutes,
-                rubric: question.type === 'SHORT' ? question.rubric : undefined,
-                question: {
-                  create: {
-                    workspaceId,
-                    skillId,
-                    type: question.type,
-                    text: question.text,
-                    level: question.level,
-                    questionOptions:
-                      question.type === 'MCQ'
-                        ? {
-                            create: question.options.map((text, index) => ({
-                              workspaceId,
-                              order: index + 1,
-                              text,
-                              isCorrect: index === question.correctIndex,
-                            })),
-                          }
-                        : undefined,
-                  },
-                },
-              },
-            });
+          const questions = generated.map((question) => ({
+            ...question,
+            questionId: randomUUID(),
+          }));
+          await tx.question.createMany({
+            data: questions.map(({ questionId, topic, type, text, level }) => ({
+              id: questionId,
+              workspaceId,
+              skillId: skillIds.get(topic),
+              type,
+              text,
+              level,
+            })),
+          });
+          const options = questions.flatMap((question) =>
+            question.type === 'MCQ'
+              ? question.options.map((text, index) => ({
+                  workspaceId,
+                  questionId: question.questionId,
+                  order: index + 1,
+                  text,
+                  isCorrect: index === question.correctIndex,
+                }))
+              : [],
+          );
+          if (options.length) {
+            await tx.questionOption.createMany({ data: options });
           }
+          await tx.expertiseQuestion.createMany({
+            data: questions.map((question) => ({
+              expertiseVersionId: id,
+              questionId: question.questionId,
+              position: question.position,
+              category: question.category,
+              topic: question.topic,
+              marks: question.marks,
+              estimatedMinutes: question.estimatedMinutes,
+              rubric: question.type === 'SHORT' ? question.rubric : undefined,
+            })),
+          });
         }
         const saved = await tx.expertiseVersion.findFirst({
           where: ready,

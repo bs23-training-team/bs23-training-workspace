@@ -1,4 +1,3 @@
-import type { SkillStatus } from '../../generated/prisma/enums.js';
 import type { ExpertiseSkillResultsService } from './expertise-skill-results.service.js';
 
 type Skill = Awaited<
@@ -44,61 +43,32 @@ function verifiedSection(analysis: unknown, skill: Skill) {
 }
 
 export function proposalEvidence(analysis: unknown, skills: Skill[]) {
-  const ordered = skills
+  return skills
+    .filter((skill) => skill.total > skill.skipped && skill.marksAwarded < skill.marksPossible)
     .map((skill) => ({
       skill: skill.name,
       status: skill.status,
       percentage: skill.percentage,
       analysisSection: verifiedSection(analysis, skill),
       priority: priorityForStatus[skill.status],
-      neutralReason: neutralReason(skill.status, skill.name),
     }))
     .sort(
       (a, b) =>
         recommendationPriority[a.priority] - recommendationPriority[b.priority],
-    );
-
-  if (!ordered.length) {
-    ordered.push({
-      skill: 'Software fundamentals',
-      status: 'NOT_ASSESSED',
-      percentage: null,
-      analysisSection: undefined,
-      priority: 'LOW',
-      neutralReason: neutralReason('NOT_ASSESSED', 'Software fundamentals'),
-    });
-  }
-  return ordered
-    .filter(
-      ({ priority }) => ordered[0].priority === 'LOW' || priority !== 'LOW',
     )
-    .slice(0, 12)
     .map((entry, index) => ({ ...entry, reference: index + 1 }));
-}
-
-function neutralReason(status: SkillStatus, skill: string) {
-  if (status === 'NOT_ASSESSED')
-    return `Explore ${skill} to establish a baseline for future assessment.`;
-  if (status === 'STRONG')
-    return `Extend your assessed strength in ${skill} through further practice.`;
 }
 
 export function validateCourseProposals(
   raw: unknown,
   evidence: ReturnType<typeof proposalEvidence>,
 ) {
-  if (
-    !record(raw) ||
-    !Array.isArray(raw.recommendations) ||
-    raw.recommendations.length < 1 ||
-    raw.recommendations.length > 3
-  )
+  if (!record(raw) || !Array.isArray(raw.recommendations))
     throw new Error('Invalid set of course proposals.');
 
-  const titles = new Set<string>();
-  const choices = raw.recommendations.map((entry: unknown) => {
-    if (!record(entry) || Object.keys(entry).length !== 3)
-      throw new Error('Invalid course proposal.');
+  const choices = new Map<number, { title: string; reason: string }>();
+  for (const entry of raw.recommendations) {
+    if (!record(entry)) continue;
     const { title, skillReference, reason } = entry;
     const skill =
       typeof skillReference === 'number' && Number.isInteger(skillReference)
@@ -106,29 +76,25 @@ export function validateCourseProposals(
         : undefined;
     if (
       typeof title !== 'string' ||
-      !title.trim() ||
-      title.trim().length > 160 ||
+      title.trim().length > 64 ||
       typeof reason !== 'string' ||
       !reason.trim() ||
       reason.trim().length > 400 ||
-      !skill
-    )
-      throw new Error('Invalid course proposal or unsupported skill evidence.');
-
-    const key = normalized(title);
-    if (titles.has(key)) throw new Error('Duplicate course proposal.');
-    titles.add(key);
+      !skill ||
+      !normalized(title).includes(normalized(skill.skill)) ||
+      choices.has(skill.reference)
+    ) continue;
+    choices.set(skill.reference, { title: title.trim(), reason: reason.trim() });
+  }
+  return evidence.map(({ reference, skill, priority }) => {
+    const choice = choices.get(reference);
     return {
-      proposedTitle: title.trim(),
-      proposedSkill: skill.skill,
-      reason: skill.neutralReason ?? reason.trim(),
-      priority: skill.priority,
+      proposedTitle: choice?.title ?? `${skill} Practice`,
+      proposedSkill: skill,
+      reason: choice?.reason ?? `Practise ${skill} to improve on the assessed areas where you lost marks.`,
+      priority,
     };
   });
-  if (!choices.some(({ priority }) => priority === evidence[0].priority)) {
-    throw new Error('No proposal addresses the highest-priority evidence.');
-  }
-  return choices;
 }
 
 export function matchCatalogCourse(

@@ -7,6 +7,8 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import type { UserResource } from '../src/generated/prisma/enums.js';
 import { AssessmentModule } from '../src/modules/assessment/assessment.module.js';
+import { proposalEvidence, validateCourseProposals } from '../src/modules/assessment/expertise-course-proposals.js';
+import type { ExpertiseSkillResultsService } from '../src/modules/assessment/expertise-skill-results.service.js';
 import { ExpertiseSubmissionJob } from '../src/modules/assessment/expertise-submission.job.js';
 import { ExpertiseSubmissionService } from '../src/modules/assessment/expertise-submission.service.js';
 import { openRouterJson } from '../src/modules/assessment/openrouter.js';
@@ -37,6 +39,22 @@ const form = {
 const configuration = { durationMin: 15, totalMarks: 20 };
 
 vi.mock('../src/modules/assessment/openrouter.js', () => ({ openRouterJson: vi.fn() }));
+
+it('covers every assessed skill gap even when the model omits a skill or suggests a broad course', () => {
+  const skills: Awaited<ReturnType<ExpertiseSkillResultsService['read']>>['skills'] =
+    ['React', 'SQL', 'CSS', 'Git'].map(name => ({
+      skillId: name, name, status: 'DEVELOPING', priority: 'MEDIUM',
+      total: 2, correct: 1, skipped: 0, marksAwarded: 3, marksPossible: 5, percentage: 60,
+    }));
+  const evidence = proposalEvidence(null, skills);
+  const recommendations = validateCourseProposals({ recommendations: [
+    { title: 'React Hooks Practice', skillReference: 1, reason: 'Practise React hooks.' },
+    { title: 'Full Stack Bootcamp', skillReference: 2, reason: 'Practise database queries.' },
+  ] }, evidence);
+  expect(recommendations.map(course => course.proposedTitle)).toEqual([
+    'React Hooks Practice', 'SQL Practice', 'CSS Practice', 'Git Practice',
+  ]);
+});
 
 describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => {
   const run = randomUUID();
@@ -139,7 +157,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
   });
 
   it('rejects the wrong role on every intake route', async () => {
-    await call('get', '/notifications', trainee).expect(403);
+    expect((await call('get', '/notifications', trainee).expect(200)).body).toEqual([]);
     await call('get', '/intakes/missing', trainee).expect(403);
     await call('patch', '/intakes/missing/configuration', trainee).send(configuration).expect(403);
     await call('get', '/current', pm).expect(403);
@@ -394,8 +412,9 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     const review = await call('get', path + '/submitted-answers', pm).expect(200);
     expect(review.body.questions).toHaveLength(questions.body.questions.length);
     expect(review.body.questions).toEqual(expect.arrayContaining([
-      expect.objectContaining({ questionId: selected.id, question: selected.text, submittedAnswer: selected.questionOptions[0].text }),
+      expect.objectContaining({ questionId: selected.id, question: selected.text, submittedAnswer: selected.questionOptions[0].text, outcome: "correct" }),
       expect.objectContaining({ questionId: written.id, submittedAnswer: 'A written answer.', skipped: false, marksAwarded: expect.any(Number) }),
+      expect.objectContaining({ questionId: wrong.id, outcome: 'incorrect', correctAnswer: wrong.questionOptions[0].text }),
     ]));
     expect(review.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric|questionOptions)"/);
     const skills = await call('get', path + '/skill-results', pm).expect(200);
@@ -423,7 +442,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('get', recommendationsPath, otherPm).expect(404);
     await call('post', recommendationsPath, otherTrainee).expect(404);
     model.mockReset().mockResolvedValueOnce({
-      recommendations: [{ title: 'Invalid course', skillReference: 999, reason: 'Invalid reference.' }],
+      invalid: true,
     });
     await call('post', recommendationsPath, pm).expect(502);
     expect(await prisma.recommendation.count({ where: { expertiseVersionId: ready.body.id } })).toBe(0);
@@ -449,7 +468,6 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(concurrentSuggestions.body).toEqual(suggestions.body);
     expect(suggestions.body.recommendations).toEqual([
       expect.objectContaining({ title: 'SQL Practice', courseId: course.id, skill: 'SQL' }),
-      expect.objectContaining({ title: 'SQL Workshop', courseId: null, skill: 'SQL' }),
     ]);
     expect((await call('get', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
     expect((await call('post', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
@@ -463,6 +481,10 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     ]);
     expect(requestOne.body.status).toBe('PENDING');
     expect(requestTwo.body).toEqual(requestOne.body);
+    expect((await call('get', '/notifications', pm).expect(200)).body)
+      .toContainEqual(expect.objectContaining({ id: requestOne.body.id, awaitsDecision: true }));
+    expect((await call('get', '/notifications', trainee).expect(200)).body)
+      .toContainEqual(expect.objectContaining({ title: 'Retake request sent' }));
     const requestPath = `/retakes/${requestOne.body.id}`;
     await call('patch', requestPath, trainee).send({ approve: false }).expect(403);
     await call('patch', requestPath, otherPm).send({ approve: false }).expect(404);
@@ -475,17 +497,34 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     const next = await call('post', path + '/retake', trainee).expect(200);
     expect(next.body.id).not.toBe(requestOne.body.id);
     const nextPath = `/retakes/${next.body.id}`;
-    await call('patch', nextPath, pm).send({ approve: true, durationMin: 0, totalMarks: 1 }).expect(400);
     const newConfiguration = { durationMin: 5, totalMarks: 12 };
-    const approved = await call('patch', nextPath, pm).send({ approve: true, ...newConfiguration }).expect(200);
+    const approved = await call('patch', nextPath, pm).send({ approve: true }).expect(200);
     expect(approved.body).toMatchObject({ status: 'USED', expertiseVersion: { id: expect.any(String) } });
-    const repeatedDecision = await call('patch', nextPath, pm).send({ approve: true, ...newConfiguration }).expect(200);
+    const repeatedDecision = await call('patch', nextPath, pm).send({ approve: true }).expect(200);
     expect(repeatedDecision.body).toEqual(approved.body);
     const retakeId = approved.body.expertiseVersion.id;
     expect((await call('get', '/current', trainee).expect(200)).body).toMatchObject({
-      id: retakeId, version: 2, status: 'READY_TO_START', startedAt: null, ...newConfiguration,
+      id: retakeId, version: 2, status: 'PENDING_CONFIGURATION', startedAt: null, intake: null, durationMin: null, totalMarks: null,
     });
     await call('patch', `/intakes/${retakeId}/configuration`, pm).send(configuration).expect(409);
+    await prisma.expertiseVersion.update({
+      where: { id: retakeId },
+      data: { status: 'READY_TO_START', intake: form, ...newConfiguration },
+    });
+    const legacyStart = await call('post', `/intakes/${retakeId}/start`, trainee).expect(409);
+    expect(legacyStart.body.message).toBe('Submit About you before starting the retake.');
+    await call('post', `/intakes/${retakeId}/question-set`, trainee).expect(409);
+    const intakePath = `/intakes/${retakeId}/retake-intake`;
+    await call('put', intakePath, otherTrainee).send(form).expect(404);
+    const savedRetakeIntake = await call('put', intakePath, trainee).send(form).expect(200);
+    expect(savedRetakeIntake.body.status).toBe('PENDING_CONFIGURATION');
+    await call('put', intakePath, trainee).send(form).expect(200);
+    const notices = await call('get', '/notifications', pm).expect(200);
+    expect(notices.body.filter((notice: { link: string }) => notice.link === `/pm/assessment/intakes/${retakeId}`))
+      .toEqual([expect.objectContaining({ title: 'Retake About you submitted' })]);
+    await call('post', `/intakes/${retakeId}/question-set`, trainee).expect(409);
+    const configured = await call('patch', `/intakes/${retakeId}/configuration`, pm).send(newConfiguration).expect(200);
+    expect(configured.body).toMatchObject({ status: 'READY_TO_START', ...newConfiguration });
     await call('post', `/intakes/${retakeId}/retake`, trainee).expect(409);
     for (const actor of [trainee, pm]) {
       expect((await call('get', `/intakes/${retakeId}/latest-result`, actor).expect(200)).body)

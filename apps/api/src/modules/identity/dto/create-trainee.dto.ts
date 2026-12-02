@@ -13,14 +13,14 @@ import {
     MaxLength,
     Min,
     MinLength,
+    ValidateIf,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value;
 
 /**
- * Add Trainee (PRD FR-DIR-04). Every field is required except `resource`
- * (default TRAINEE). workspaceId, pmId and role are NOT accepted: the trainee
+ * Add Trainee (PRD FR-DIR-04). Resource and legacy assessment settings are optional. workspaceId, pmId and role are NOT accepted: the trainee
  * always joins the signed-in PM's workspace and is managed by that PM (unknown
  * fields are stripped by the ValidationPipe whitelist).
  */
@@ -84,13 +84,15 @@ export class CreateTraineeDto {
     @MaxLength(64, { each: true })
     teamIds: string[];
 
+    @ValidateIf((_object, value) => value !== undefined)
     @IsInt()
     @Min(1)
     @Max(180)
-    skillAssessmentMinutes: number;
+    skillAssessmentMinutes?: number;
 
+    @ValidateIf((_object, value) => value !== undefined)
     @IsInt()
     @Min(1)
     @Max(1000)
-    skillAssessmentMarks: number;
+    skillAssessmentMarks?: number;
 }

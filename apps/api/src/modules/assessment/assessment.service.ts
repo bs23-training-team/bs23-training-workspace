@@ -13,7 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
 import { RateLimitStore } from '../identity/rate-limit.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { parseIntake } from './intake-input.js';
+import { needsRetakeIntake, parseIntake } from './intake-input.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
 import { skillResultScope } from './expertise-skill-results.service.js';
 
@@ -45,7 +45,7 @@ export class AssessmentService {
   async current(actor: AuthUserPayload) {
     await this.requireEligibleUser(actor);
     const { sub: userId, workspaceId } = actor;
-    return this.prisma.expertiseVersion.findFirst({
+    const attempt = await this.prisma.expertiseVersion.findFirst({
       where: { userId, workspaceId },
       orderBy: { version: 'desc' },
       select: {
@@ -56,8 +56,19 @@ export class AssessmentService {
         endReason: true,
         marksObtained: true,
         questionsGeneratedAt: true,
+        retakeRequestId: true,
       },
     });
+    if (!attempt) return null;
+    const { retakeRequestId: _retakeRequestId, ...current } = attempt;
+    const intake = current.intake;
+    return {
+      ...current,
+      intake: needsRetakeIntake(attempt) ? null :
+        intake && typeof intake === 'object' && 'retakeIntakeSubmitted' in intake
+          ? parseIntake(intake)
+          : intake,
+    };
   }
 
   async readIntake(actor: AuthUserPayload, id: string) {
@@ -67,19 +78,34 @@ export class AssessmentService {
         ...intakeConfiguration,
         version: true,
         intake: true,
+        retakeRequestId: true,
+        questionsGeneratedAt: true,
         user: { select: { userId: true, name: true, resource: true } },
       },
     });
     if (!intake) throw new NotFoundException('Assessment intake not found.');
-    return intake;
+    const { retakeRequestId: _retakeRequestId, questionsGeneratedAt: _questionsGeneratedAt, ...result } = intake;
+    return { ...result, intake: needsRetakeIntake(intake) ? null : result.intake };
   }
 
-  inbox(actor: AuthUserPayload) {
+  async inbox(actor: AuthUserPayload) {
+    if (actor.role === 'USER') return this.userRetakeNotices(actor);
     if (actor.role !== 'PM') throw new ForbiddenException();
-    return this.prisma.notification.findMany({
+    const { workspaceId, sub: pmId } = actor;
+    const pendingRetakes = await this.prisma.retakeRequest.findMany({
       where: {
-        workspaceId: actor.workspaceId,
-        pmId: actor.sub,
+        workspaceId,
+        status: 'PENDING',
+        user: { workspaceId, pmId, archivedAt: null },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true, user: { select: { name: true } } },
+      take: 50,
+    });
+    const intakeNotices = await this.prisma.notification.findMany({
+      where: {
+        workspaceId,
+        pmId,
         category: 'Assessment',
         link: { startsWith: '/pm/assessment/intakes/' },
       },
@@ -92,6 +118,51 @@ export class AssessmentService {
         createdAt: true,
       },
       take: 50,
+    });
+    return [
+      ...pendingRetakes.map(({ id, createdAt, user }) => ({
+        id,
+        createdAt,
+        title: 'Retake requested',
+        message: `${user.name} requested an assessment retake.`,
+        link: '/pm/assessment#retake-requests',
+        awaitsDecision: true,
+      })),
+      ...intakeNotices,
+    ];
+  }
+
+  private async userRetakeNotices({ workspaceId, sub: userId }: AuthUserPayload) {
+    const decisions = await this.prisma.retakeRequest.findMany({
+      where: {
+        workspaceId,
+        userId,
+        status: { in: ['PENDING', 'APPROVED', 'USED', 'REJECTED'] },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, status: true, createdAt: true, decidedAt: true },
+      take: 50,
+    });
+    return decisions.map(({ id, status, createdAt, decidedAt }) => {
+      if (status === 'PENDING') {
+        return {
+          id: `pending-${id}`,
+          createdAt,
+          title: 'Retake request sent',
+          message: 'Your assessment retake request is waiting for PM approval.',
+          link: '/trainee/dashboard',
+        };
+      }
+      const rejected = status === 'REJECTED';
+      return {
+        id,
+        createdAt: decidedAt ?? createdAt,
+        title: rejected ? 'Retake rejected' : 'Retake approved',
+        message: rejected
+          ? 'Your PM rejected your assessment retake request.'
+          : 'Your PM approved your assessment retake request.',
+        link: rejected ? '/trainee/skill-analysis' : '/trainee/onboarding',
+      };
     });
   }
 
@@ -123,7 +194,12 @@ export class AssessmentService {
     }
 
     const [updated] = await this.prisma.expertiseVersion.updateManyAndReturn({
-      where: { ...scope, status: 'PENDING_CONFIGURATION', startedAt: null },
+      where: {
+        ...scope,
+        status: 'PENDING_CONFIGURATION',
+        startedAt: null,
+        intake: { not: Prisma.AnyNull },
+      },
       data: { durationMin, totalMarks, status: 'READY_TO_START' },
       select: intakeConfiguration,
     });
@@ -145,7 +221,10 @@ export class AssessmentService {
     return {
       id,
       workspaceId,
-      intake: { not: Prisma.AnyNull },
+      OR: [
+        { intake: { not: Prisma.AnyNull } },
+        { retakeRequestId: { not: null } },
+      ],
       user: { workspaceId, pmId },
     };
   }
@@ -332,29 +411,10 @@ export class AssessmentService {
 
   async decideRetake(actor: AuthUserPayload, id: string, body: unknown) {
     if (actor.role !== 'PM') throw new ForbiddenException();
-    const input = body as {
-      approve?: unknown;
-      durationMin?: unknown;
-      totalMarks?: unknown;
-    } | null;
+    const input = body as { approve?: unknown } | null;
     if (typeof input?.approve !== 'boolean')
       throw new BadRequestException('Provide an approve decision.');
-    const { approve, durationMin, totalMarks } = input;
-    if (
-      approve &&
-      (typeof durationMin !== 'number' ||
-        !Number.isInteger(durationMin) ||
-        durationMin < 1 ||
-        durationMin > 180 ||
-        typeof totalMarks !== 'number' ||
-        !Number.isInteger(totalMarks) ||
-        totalMarks < 1 ||
-        totalMarks > 1000)
-    ) {
-      throw new BadRequestException(
-        'Set minutes from 1 to 180 and total marks from 1 to 1000.',
-      );
-    }
+    const { approve } = input;
     const { workspaceId, sub: pmId } = actor;
     return this.prisma.$transaction(async (tx) => {
       const scope = {
@@ -384,8 +444,6 @@ export class AssessmentService {
           status: approve ? 'USED' : 'REJECTED',
           decidedById: pmId,
           decidedAt: new Date(),
-          minutes: approve ? Number(durationMin) : null,
-          totalMarks: approve ? Number(totalMarks) : null,
         },
         select: { id: true, userId: true, status: true },
       });
@@ -417,16 +475,13 @@ export class AssessmentService {
           userId: request.userId,
           version: previous.version + 1,
           retakeRequestId: id,
-          status: 'READY_TO_START',
+          status: 'PENDING_CONFIGURATION',
           startedAt: null,
-          durationMin: Number(durationMin),
-          totalMarks: Number(totalMarks),
-          intake: previous.intake,
-          joiningRole: previous.joiningRole,
-          experience: previous.experience,
-          confidence: previous.confidence,
-          improvements: previous.improvements,
-          goals: previous.goals,
+          joiningRole: '',
+          experience: '',
+          confidence: '',
+          improvements: [],
+          goals: '',
         },
         select: { id: true },
       });
@@ -446,10 +501,11 @@ export class AssessmentService {
             questionId: true,
             position: true,
             marks: true,
+            rubric: true,
             question: {
               select: {
                 text: true,
-                questionOptions: { select: { id: true, text: true } },
+                questionOptions: { select: { id: true, text: true, isCorrect: true } },
               },
             },
           },
@@ -472,8 +528,17 @@ export class AssessmentService {
 
     const answers = new Map(assessment.expertiseAnswers.map((answer) => [answer.questionId, answer]));
     return {
-      questions: assessment.allocatedQuestions.map(({ question, questionId, position, marks }) => {
+      questions: assessment.allocatedQuestions.map(({ question, questionId, position, marks, rubric }) => {
         const answer = answers.get(questionId);
+        const correctOption = question.questionOptions.find((option) => option.isCorrect);
+        const skipped = !answer || answer.skipped;
+        const marksAwarded = answer?.marksAwarded?.toNumber() ?? null;
+        let outcome: 'skipped' | 'pending' | 'correct' | 'incorrect' | 'partial' = 'pending';
+        if (skipped) outcome = 'skipped';
+        else if (correctOption) outcome = answer.selectedOptionId === correctOption.id ? 'correct' : 'incorrect';
+        else if (marksAwarded === marks) outcome = 'correct';
+        else if (marksAwarded === 0) outcome = 'incorrect';
+        else if (marksAwarded !== null) outcome = 'partial';
         return {
           questionId,
           position,
@@ -481,10 +546,86 @@ export class AssessmentService {
           question: question.text,
           submittedAnswer: answer?.answerText ??
             question.questionOptions.find((option) => option.id === answer?.selectedOptionId)?.text ?? null,
-          skipped: !answer || answer.skipped,
-          marksAwarded: answer?.marksAwarded?.toNumber() ?? null,
+          skipped,
+          marksAwarded,
+          outcome,
+          correctAnswer: correctOption?.text ?? null,
+          expectedPoints: Array.isArray(rubric) ? rubric.flatMap((item) =>
+            item && typeof item === 'object' && !Array.isArray(item) && typeof item.criterion === 'string'
+              ? [item.criterion]
+              : [],
+          ) : [],
         };
       }),
     };
+  }
+
+  async submitRetakeIntake(actor: AuthUserPayload, id: string, body: unknown) {
+    const intake = parseIntake(body);
+    return this.prisma.$transaction(async (tx) => {
+      const user = await this.requireEligibleUser(actor, tx);
+      const scope = {
+        id,
+        workspaceId: actor.workspaceId,
+        userId: actor.sub,
+        retakeRequest: { status: 'USED' as const },
+      };
+      const existing = await tx.expertiseVersion.findFirst({
+        where: scope,
+        select: { ...intakeConfiguration, intake: true, retakeRequestId: true, questionsGeneratedAt: true },
+      });
+      if (!existing) throw new NotFoundException('Retake assessment not found.');
+      const submitted = { ...intake, retakeIntakeSubmitted: true };
+      if (!needsRetakeIntake(existing)) {
+        if (isDeepStrictEqual(existing.intake, submitted)) {
+          const { id, status, startedAt, durationMin, totalMarks } = existing;
+          return { id, status, startedAt, durationMin, totalMarks };
+        }
+        throw new ConflictException('About you has already been submitted for this retake.');
+      }
+      const [saved] = await tx.expertiseVersion.updateManyAndReturn({
+        where: {
+          ...scope,
+          status: existing.status,
+          questionsGeneratedAt: null,
+          intake: { equals: existing.intake ?? Prisma.DbNull },
+        },
+        data: {
+          intake: submitted,
+          status: 'PENDING_CONFIGURATION',
+          durationMin: null,
+          totalMarks: null,
+          joiningRole: intake.q3.join(', '),
+          experience: intake.q1,
+          confidence: typeof intake.q10 === 'string' ? intake.q10 : intake.q10.skills.join(', '),
+        },
+        select: intakeConfiguration,
+      });
+      if (saved) {
+        const pm = await tx.pm.findFirst({
+          where: { pmId: user.pmId, workspaceId: actor.workspaceId },
+          select: { pmId: true },
+        });
+        if (!pm) throw new ConflictException('The assigned PM is not in this workspace.');
+        await this.notifications.notifyPm(tx, {
+          workspaceId: actor.workspaceId,
+          pmId: pm.pmId,
+          category: 'Assessment',
+          title: 'Retake About you submitted',
+          message: `${user.name} (${actor.sub}) submitted the retake About you form. Set the time and total marks.`,
+          link: `/pm/assessment/intakes/${encodeURIComponent(id)}`,
+        });
+        return saved;
+      }
+      const latest = await tx.expertiseVersion.findFirst({
+        where: scope,
+        select: { ...intakeConfiguration, intake: true },
+      });
+      if (latest) {
+        const { intake: savedIntake, ...configuration } = latest;
+        if (isDeepStrictEqual(savedIntake, submitted)) return configuration;
+      }
+      throw new ConflictException('About you has already been submitted for this retake.');
+    });
   }
 }

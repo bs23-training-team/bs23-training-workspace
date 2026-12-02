@@ -30,7 +30,7 @@ export type Assessment = {
   totalMarks: number | null;
   startedAt: string | null;
   questionsGeneratedAt: string | null;
-  intake: Intake;
+  intake: Intake | null;
   user?: { name: string; userId: string; resource: string };
 };
 export type Question = {
@@ -44,7 +44,7 @@ export type Skill = { skillId: string; name: string; percentage: number | null; 
 export type Report = { marksObtained: number; totalMarks: number; strengths: Skill[]; practice: Skill[]; notAssessed: Skill[] };
 export type Recommendation = { id: string; title: string | null; skill: string | null; reason: string; courseId: string | null };
 export type Retake = { id: string; status: string; user: { name: string }; expertiseVersion: { id: string } | null };
-export type AssessmentNotice = { id: string; title: string; message: string; link: string; createdAt: string };
+export type AssessmentNotice = { id: string; title: string; message: string; link: string; createdAt: string; awaitsDecision?: boolean };
 export type SubmittedAnswer = {
   questionId: string;
   position: number;

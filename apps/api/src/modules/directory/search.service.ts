@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SEARCH_RESULT_LIMIT, type UserSearchResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PmActor } from './directory.actor.js';
+import { escapeLikeText } from './like-text.js';
 
 /**
  * The PM header search (FR-DIR-10): active AND archived users, by name or User ID. Not by email (PRD
@@ -20,8 +21,8 @@ export class SearchService {
       where: {
         workspaceId: actor.workspaceId,
         OR: [
-          { name: { contains: text, mode: 'insensitive' } },
-          { userId: { contains: text, mode: 'insensitive' } },
+          { name: { contains: escapeLikeText(text), mode: 'insensitive' } },
+          { userId: { contains: escapeLikeText(text), mode: 'insensitive' } },
         ],
       },
       orderBy: [{ name: 'asc' }, { userId: 'asc' }],

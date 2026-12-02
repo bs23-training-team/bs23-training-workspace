@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { SubmittedAnswerReview } from "../components/submitted-answer-review";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui/ui";
-import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake, type SubmittedAnswer } from "../api";
+import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake } from "../api";
 
 type ResultVersion = { id: string; version: number };
 
@@ -65,7 +67,7 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
   const [report, setReport] = useState<Report>();
   const [suggestions, setSuggestions] = useState<Recommendation[]>();
   const [retakes, setRetakes] = useState<Retake[]>([]);
-  const [submittedAnswers, setSubmittedAnswers] = useState<SubmittedAnswer[]>();
+  const router = useRouter();
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const running = useRef(false);
@@ -76,7 +78,6 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
       readIfReady<{ analysis: Report }>(base + "/skill-analysis").then(value => { if (active) setReport(value?.analysis); }),
       readIfReady<{ recommendations: Recommendation[] }>(base + "/recommendations").then(value => { if (active) setSuggestions(value?.recommendations); }),
       current && !manager ? api<Retake[]>("assessment/retakes").then(value => { if (active) setRetakes(value); }) : undefined,
-      manager ? api<{ questions: SubmittedAnswer[] }>(base + "/submitted-answers").then(value => { if (active) setSubmittedAnswers(value.questions); }) : undefined,
     ]).catch(cause => { if (active) setError(assessmentError(cause)); });
     return () => { active = false; };
   }, [base, current, manager]);
@@ -122,18 +123,9 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
         {pending || (report ? "Generate course suggestions" : "Generate results")}
       </Button>}
     </Card>
-    {submittedAnswers && <Card title="Questions and submitted answers">
-      {submittedAnswers.map(item => <article key={item.questionId} className="mb-3 rounded-lg border border-line p-3">
-        <div className="flex justify-between gap-3">
-          <h3 className="font-semibold">Question {item.position}</h3>
-          <p>{item.marksAwarded ?? "Pending"} / {item.marks} marks</p>
-        </div>
-        <p className="whitespace-pre-wrap">{item.question}</p>
-        <p className="mt-2 font-medium">Submitted answer</p>
-        <p className="whitespace-pre-wrap">{item.skipped ? "Skipped" : item.submittedAnswer ?? "Answer unavailable"}</p>
-      </article>)}
-    </Card>}
+    <SubmittedAnswerReview id={attempt.id} manager={manager} graded={!!grade} />
     {suggestions && <Card title="Course suggestions">
+      {suggestions.length === 0 && <p>No course suggestions for the skills assessed in this attempt.</p>}
       {suggestions.map(item => {
         // Only a PM can start the generation, and only a course proposal has no course yet.
         const generateHref = canGenerate && item.courseId === null ? courseGenerateHref(item.title) : null;
@@ -148,7 +140,7 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
     {!manager && current && grade && <Card title="Retake">
       <Button variant="secondary" disabled={!!pending || retakePending} onClick={() => void run("Requesting retake…", async () => {
         await api(base + "/retake", "POST");
-        setRetakes(await api<Retake[]>("assessment/retakes"));
+        router.push("/trainee/dashboard");
       })}>{retakePending ? "Retake request pending" : "Request retake"}</Button>
       {retakes.length > 0 && <p className="mt-2 text-sm">Latest request: {retakes[0].status === "USED" ? "Approved" : retakes[0].status.toLowerCase()}</p>}
     </Card>}

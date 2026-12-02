@@ -4,7 +4,10 @@ import { APPROVAL_MAIL } from './ports/approval-mail.port.js';
 import { CALENDAR } from './ports/calendar.port.js';
 import { NOTIFICATIONS } from './ports/notification.port.js';
 import { XP_LEDGER } from './ports/xp-ledger.port.js';
-import { OutboxApprovalMail, OutboxNotification, OutboxXpLedger, PrismaCalendar } from './ports/local-ports.js';
+import { GROWTH_TRIGGER } from './ports/growth-trigger.port.js';
+import { GrowthSprintTrigger, GrowthXpLedger } from './ports/growth-ports.js';
+import { GrowthCoreModule } from '../growth-core/index.js';
+import { OutboxApprovalMail, OutboxNotification, PrismaCalendar } from './ports/local-ports.js';
 import { SprintActorGuard } from './http/actor.guard.js';
 import { PmReportsController } from './pm-reports.controller.js';
 import { PmSheetController } from './pm-sheet.controller.js';
@@ -24,7 +27,7 @@ import { CLOCK, systemClock } from './time/clock.port.js';
   // E01's module: the sprint routes run its JwtAuthGuard, which is the thing that sets
   // `req.user`. The sprint guard reads `req.user` and nothing else, so the caller can never
   // be spoofed with a header. IdentityModule is re-exported below.
-  imports: [IdentityModule],
+  imports: [IdentityModule, GrowthCoreModule],
   controllers: [SprintController, PmSprintController, PmSheetController, PmReportsController],
   providers: [
     // The guard that turns `req.user` into the caller. E01's JwtAuthGuard runs before it.
@@ -45,7 +48,9 @@ import { CLOCK, systemClock } from './time/clock.port.js';
     // The cross-module channels. Each one writes through the transaction handle it is given,
     // so the change and the row it reports succeed or fail together (DS-02.1).
     // Swap a provider here when the owning module ships its real service; nothing else changes.
-    { provide: XP_LEDGER, useClass: OutboxXpLedger },
+    // E09's reward core: the on-time sprint XP, and the streak and badge re-check after a sprint.
+    { provide: XP_LEDGER, useClass: GrowthXpLedger },
+    { provide: GROWTH_TRIGGER, useClass: GrowthSprintTrigger },
     { provide: APPROVAL_MAIL, useClass: OutboxApprovalMail },
     { provide: NOTIFICATIONS, useClass: OutboxNotification },
     { provide: CALENDAR, useClass: PrismaCalendar },

@@ -130,3 +130,26 @@ export interface NotificationListResponse {
 export interface UnreadCountResponse {
   count: number;
 }
+
+// ---------- The PM's check boxes: Settings > Notifications ----------
+
+/** One check box of a PM's Settings > Notifications. `group` is its name and the key to change it. */
+export interface NotificationPreferenceItem {
+  group: string;
+  /** true = its notices reach the bell. A group with no saved choice is on. */
+  enabled: boolean;
+  /** true = the box cannot be switched off (shown ticked and greyed out). */
+  locked: boolean;
+}
+
+/** Answer of GET /notifications/preferences (PM only): every check box, in list order. */
+export interface NotificationPreferencesResponse {
+  items: NotificationPreferenceItem[];
+}
+
+/** Body of PUT /notifications/preferences (PM only). Answer: `NotificationPreferencesResponse`. */
+export interface UpdateNotificationPreferenceRequest {
+  /** The name of one check box (see `PM_NOTIFICATION_GROUPS`). */
+  group: string;
+  enabled: boolean;
+}

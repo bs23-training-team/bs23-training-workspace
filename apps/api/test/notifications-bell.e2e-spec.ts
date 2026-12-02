@@ -22,6 +22,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { NotificationBellService } from '../src/modules/notifications/notification-bell.service.js';
+import { NotificationPreferenceService } from '../src/modules/notifications/notification-preference.service.js';
 
 const url = process.env['TEST_DATABASE_URL'];
 const confirmed = process.env['E2E_CONFIRM_TEST_DB'] === 'yes';
@@ -75,7 +76,7 @@ suite('notification bell against real PostgreSQL', () => {
 
   beforeAll(async () => {
     prisma = new PrismaService(new ConfigService({ DATABASE_URL: url }));
-    bell = new NotificationBellService(prisma);
+    bell = new NotificationBellService(prisma, new NotificationPreferenceService(prisma));
 
     const ws = await prisma.workspace.create({ data: { name: `e2e bell ${run}`, slug: `e2e-bell-${run}` } });
     const other = await prisma.workspace.create({ data: { name: `e2e bell other ${run}`, slug: `e2e-bell-other-${run}` } });

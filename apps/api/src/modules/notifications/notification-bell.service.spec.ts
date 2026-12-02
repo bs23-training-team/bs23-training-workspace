@@ -17,9 +17,11 @@ const row = (n: number) => ({
 
 describe('NotificationBellService', () => {
   const prisma = { notification: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() } };
-  const service = new NotificationBellService(prisma as never);
+  const preferences = { switchedOffGroups: vi.fn() };
+  const service = new NotificationBellService(prisma as never, preferences as never);
 
   beforeEach(() => {
+    preferences.switchedOffGroups.mockReset().mockResolvedValue([]);
     prisma.notification.findMany.mockReset().mockResolvedValue([row(3), row(2)]);
     prisma.notification.findFirst.mockReset().mockResolvedValue({ id: 'n3' });
     prisma.notification.count.mockReset().mockResolvedValue(4);
@@ -135,6 +137,47 @@ describe('NotificationBellService', () => {
       const where = prisma.notification.updateMany.mock.calls[0][0].where;
       expect(where.userId).toBe('BS23001');
       expect(where).not.toHaveProperty('pmId');
+    });
+  });
+
+  describe('a PM that switched a group off', () => {
+    beforeEach(() => preferences.switchedOffGroups.mockResolvedValue(['Skill analysis assessment', 'Course request']));
+
+    const hidden = ['Assessment', 'Skill report submitted', 'Appeal', 'Retake request', 'Assessment result', 'Retake decided', 'Course request'];
+
+    it('does not see the notices of that group in the list', async () => {
+      await service.list(PM, {});
+      const where = prisma.notification.findMany.mock.calls[0][0].where;
+      expect(where.pmId).toBe('PM001');
+      expect([...where.category.notIn].sort((x: string, y: string) => x.localeCompare(y))).toEqual([...hidden].sort((x, y) => x.localeCompare(y)));
+      expect(preferences.switchedOffGroups).toHaveBeenCalledWith({ workspaceId: 'ws1', pmId: 'PM001' });
+    });
+
+    it('does not count them and does not mark them as read', async () => {
+      await service.unreadCount(PM);
+      expect(prisma.notification.count.mock.calls[0][0].where.category.notIn).toEqual(expect.arrayContaining(['Appeal']));
+      await service.markAllRead(PM);
+      expect(prisma.notification.updateMany.mock.calls[0][0].where.category.notIn).toEqual(expect.arrayContaining(['Appeal']));
+    });
+
+    it('a cursor on a hidden row gives an empty page (the row is not one the PM sees)', async () => {
+      await service.list(PM, { cursor: 'n3' });
+      expect(prisma.notification.findFirst.mock.calls[0][0].where.category.notIn).toEqual(expect.arrayContaining(['Appeal']));
+    });
+  });
+
+  describe('a PM with every group on, and a user', () => {
+    it('is not filtered by category', async () => {
+      await service.list(PM, {});
+      expect(prisma.notification.findMany.mock.calls[0][0].where).not.toHaveProperty('category');
+    });
+
+    it('a user is never filtered and the preferences are not even read', async () => {
+      await service.list(USER, {});
+      await service.unreadCount(USER);
+      await service.markAllRead(USER);
+      expect(preferences.switchedOffGroups).not.toHaveBeenCalled();
+      expect(prisma.notification.findMany.mock.calls[0][0].where).not.toHaveProperty('category');
     });
   });
 });

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { ArrowLeft, Award, CheckCircle2, Circle, PlayCircle, SkipForward, Video } from "lucide-react";
 import type { RoadmapCourse, RoadmapLesson, RoadmapTopic, TopicState } from "@bs23/contracts";
 import { completeLesson, setTopicState } from "../api";
+import { lessonReferences, safeLinkUrl } from "../safe-url";
 import { Alert, Badge, Button, Card, EmptyState, ProgressBar } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -331,7 +332,10 @@ export function LearnerLessonView({
     onChanged();
   };
 
-  const references = Array.isArray(lesson.references) ? (lesson.references as string[]) : [];
+  // The references and the video are text the API served, so they are checked before they become
+  // links: only an http or https URL may be clicked. See ../safe-url.
+  const references = lessonReferences(lesson.references);
+  const videoUrl = safeLinkUrl(lesson.videoUrl);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -355,9 +359,14 @@ export function LearnerLessonView({
           <Card title="Video">
             <p className="flex items-center gap-2 text-sm text-muted">
               <Video className="h-4 w-4" aria-hidden />
-              <a href={lesson.videoUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">
-                Open the video
-              </a>
+              {videoUrl ? (
+                <a href={videoUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">
+                  Open the video
+                </a>
+              ) : (
+                // A video URL that may not be linked is shown as text, not as a link.
+                <span className="break-all">Open the video</span>
+              )}
             </p>
           </Card>
         )}
@@ -368,10 +377,16 @@ export function LearnerLessonView({
           <Card title="References">
             <ul className="space-y-1 text-sm">
               {references.map((reference) => (
-                <li key={reference}>
-                  <a href={reference} target="_blank" rel="noreferrer" className="text-brand-600 underline">
-                    {reference}
-                  </a>
+                <li key={reference.text}>
+                  {reference.href ? (
+                    <a href={reference.href} target="_blank" rel="noreferrer" className="text-brand-600 underline">
+                      {reference.text}
+                    </a>
+                  ) : (
+                    // A reference that may not be linked is shown as text, so the learner still
+                    // sees what the lesson points at.
+                    <span className="break-all">{reference.text}</span>
+                  )}
                 </li>
               ))}
             </ul>

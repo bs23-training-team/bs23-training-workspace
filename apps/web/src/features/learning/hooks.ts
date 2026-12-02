@@ -48,11 +48,26 @@ function useRead<T>(read: () => Promise<T>): Loaded<T> {
 
 export const useRoadmap = () => useRead(getRoadmap);
 
-/** One course. The id comes from the route, so the read is built once per course. */
-export const useCourse = (courseId: string) => useRead(() => getCourse(courseId));
+/**
+ * One course. The id comes from the route, so the read is built once per course.
+ *
+ * The read is kept in a `useCallback`, because `useRead` reads it in the dependency list of its
+ * effect: a new function on every render would restart that effect on every render, and the
+ * request it starts would set the state that renders again.
+ */
+export function useCourse(courseId: string) {
+  const read = useCallback(() => getCourse(courseId), [courseId]);
+  return useRead(read);
+}
 
 /** One topic of a course. */
-export const useTopic = (courseId: string, moduleId: string) => useRead(() => getTopic(courseId, moduleId));
+export function useTopic(courseId: string, moduleId: string) {
+  const read = useCallback(() => getTopic(courseId, moduleId), [courseId, moduleId]);
+  return useRead(read);
+}
 
 /** One lesson of a course. */
-export const useLesson = (courseId: string, lessonId: string) => useRead(() => getLesson(courseId, lessonId));
+export function useLesson(courseId: string, lessonId: string) {
+  const read = useCallback(() => getLesson(courseId, lessonId), [courseId, lessonId]);
+  return useRead(read);
+}

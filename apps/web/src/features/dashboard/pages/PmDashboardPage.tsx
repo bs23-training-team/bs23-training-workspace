@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Activity, Lightbulb, Clock, UserCheck, UserCog, UserPlus, UserX, Users } from "lucide-react";
 import { useMe } from "@/features/shell";
-import { pmDashboard, SECTOR_COLOR, SECTOR_LABEL } from "../selectors";
+import type { PmDashboardResponse } from "@bs23/contracts";
+import { fetchPmDashboard } from "../api";
+import { SECTOR_COLOR, SECTOR_LABEL } from "../sectors";
+import { useSprintData } from "@/features/sprint";
 import { TraineeFormDialog, AddPMDialog } from "@/features/directory";
 import { SectorGrowth } from "../components/sector-growth";
-import { Avatar, Button, Card, ProgressBar, StatCard } from "@/components/ui/ui";
+import { Avatar, Button, Card, ErrorState, ProgressBar, StatCard } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
-import { cn, parseISODate } from "@/lib/utils";
+import { cn, parseISODate, todayISO } from "@/lib/utils";
 
 const TONES = {
   green: "bg-emerald-50 text-emerald-700",
@@ -60,16 +63,14 @@ function Split({ parts }: { parts: { label: string; value: number; color: string
 }
 
 export default function PMDashboard() {
-  const { db, user } = useMe();
+  // `user` carries the signed-in profile that the sign-in step read from the API.
+  const { user } = useMe();
   const toast = useToast();
   const [pmOpen, setPmOpen] = useState(0);
   const [userOpen, setUserOpen] = useState(0);
-  const d = pmDashboard(db, user.id);
-  const a = d.attendance;
+  const dashboard = useSprintData(() => fetchPmDashboard(), "Could not load the dashboard.");
+  const today = dashboard.data?.today ?? todayISO();
   const hour = new Date().getHours();
-  const maxSector = Math.max(1, ...d.sectorCounts.map((s) => s.count));
-  const courseTotal = d.courses.active + d.courses.completed;
-  const coursePct = courseTotal ? Math.round((d.courses.completed / courseTotal) * 100) : 0;
 
   return (
     <div>
@@ -78,7 +79,7 @@ export default function PMDashboard() {
           <h1 className="text-2xl font-semibold">
             {hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {user.name.split(" ")[0]}
           </h1>
-          <p className="text-sm text-muted">{parseISODate(d.today).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
+          <p className="text-sm text-muted">{parseISODate(today).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setUserOpen(userOpen + 1)}>
@@ -90,10 +91,31 @@ export default function PMDashboard() {
         </div>
       </div>
 
+      {dashboard.error && <ErrorState message={dashboard.error} onRetry={() => void dashboard.reload()} />}
+      {dashboard.loading && <p className="text-sm text-muted">Loading the dashboard…</p>}
+      {dashboard.data && <Figures d={dashboard.data} />}
+
+      {userOpen > 0 && <TraineeFormDialog key={userOpen} open onClose={() => setUserOpen(0)} onSaved={(m) => { toast(m); void dashboard.reload(); }} />}
+      {pmOpen > 0 && <AddPMDialog key={pmOpen} open onClose={() => setPmOpen(0)} onSaved={(m) => toast(m)} />}
+    </div>
+  );
+}
+
+function Figures({ d }: { d: PmDashboardResponse }) {
+  const a = d.attendance;
+  const active = d.users.active;
+  const sectors = d.sectors.map((s) => ({ ...s, key: s.sector, label: SECTOR_LABEL[s.sector], color: SECTOR_COLOR[s.sector] }));
+  const growthRows = d.growth.rows.map(({ sector, ...row }) => ({ ...row, key: sector, label: SECTOR_LABEL[sector], color: SECTOR_COLOR[sector] }));
+  const maxSector = Math.max(1, ...sectors.map((s) => s.count));
+  const courseTotal = d.courses.active + d.courses.completed;
+  const coursePct = courseTotal ? Math.round((d.courses.completed / courseTotal) * 100) : 0;
+
+  return (
+    <>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Total Users" value={d.total} hint={`${d.active} active · ${d.inactive} inactive`} icon={<Users className="h-5 w-5" />} href="/pm/users" />
-        <StatCard label="Active Users" value={d.active} hint="Currently in training" icon={<UserCheck className="h-5 w-5" />} href="/pm/users" />
-        <StatCard label="Inactive Users" value={d.inactive} hint="Period ended · archived" icon={<UserX className="h-5 w-5" />} href="/pm/archive" />
+        <StatCard label="Total Users" value={d.users.total} hint={`${d.users.active} active · ${d.users.inactive} inactive`} icon={<Users className="h-5 w-5" />} href="/pm/users" />
+        <StatCard label="Active Users" value={d.users.active} hint="Currently in training" icon={<UserCheck className="h-5 w-5" />} href="/pm/users" />
+        <StatCard label="Inactive Users" value={d.users.inactive} hint="Period ended · archived" icon={<UserX className="h-5 w-5" />} href="/pm/archive" />
         <StatCard
           label="Attendance Rate"
           value={a.rate == null ? "No data" : `${a.rate}%`}
@@ -101,19 +123,19 @@ export default function PMDashboard() {
           icon={<Activity className="h-5 w-5" />}
           href="/pm/attendance"
         />
-        <StatCard label="Suggested Courses" value={d.suggested} hint="Awaiting your approval" icon={<Lightbulb className="h-5 w-5" />} href="/pm/courses" />
-        <StatCard label="Pending Requested Courses" value={d.pendingRequests} hint="Requested by users" icon={<Clock className="h-5 w-5" />} href="/pm/courses" />
+        <StatCard label="Suggested Courses" value={d.suggestedCourses} hint="Awaiting your approval" icon={<Lightbulb className="h-5 w-5" />} href="/pm/courses" />
+        <StatCard label="Pending Requested Courses" value={d.pendingCourseRequests} hint="Requested by users" icon={<Clock className="h-5 w-5" />} href="/pm/courses" />
       </div>
 
       <div className="mt-6">
-        <SectorGrowth months={d.growth.months} rows={d.growth.rows} />
+        <SectorGrowth months={d.growth.months} rows={growthRows} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Card title="Skill Analysis Summary" description={`${d.active} active users across ${d.sectorCounts.length} sectors`}>
+        <Card title="Skill Analysis Summary" description={`${active} active users across ${sectors.length} sectors`}>
           <Section title="Sector distribution">
             <ul className="space-y-3">
-              {d.sectorCounts.map((s) => (
+              {sectors.map((s) => (
                 <li key={s.key}>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="flex items-center gap-2">
@@ -122,7 +144,7 @@ export default function PMDashboard() {
                     </span>
                     <span className="font-semibold tabular-nums">{s.count}</span>
                   </div>
-                  <div role="progressbar" aria-label={`${s.label} users`} aria-valuenow={s.count} aria-valuemin={0} aria-valuemax={d.active} className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div role="progressbar" aria-label={`${s.label} users`} aria-valuenow={s.count} aria-valuemin={0} aria-valuemax={active} className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full" style={{ width: `${(s.count / maxSector) * 100}%`, background: s.color }} />
                   </div>
                 </li>
@@ -229,9 +251,6 @@ export default function PMDashboard() {
           </Section>
         </Card>
       </div>
-
-      {userOpen > 0 && <TraineeFormDialog key={userOpen} open onClose={() => setUserOpen(0)} onSaved={(m) => toast(m)} />}
-      {pmOpen > 0 && <AddPMDialog key={pmOpen} open onClose={() => setPmOpen(0)} onSaved={(m) => toast(m)} />}
-    </div>
+    </>
   );
 }

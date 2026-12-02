@@ -112,6 +112,7 @@ describe('growth-core HTTP routes (database, req.user set by the test)', () => {
     await prisma.xpReview.deleteMany({ where: { workspaceId } });
     await prisma.xpEvent.deleteMany({ where: { workspaceId } });
     await prisma.level.deleteMany({ where: { workspaceId } });
+    await prisma.notification.deleteMany({ where: { workspaceId } }); // the real notice service writes rows now
     await prisma.user.deleteMany({ where: { workspaceId } });
     await prisma.xpRule.deleteMany({ where: { workspaceId } });
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });

@@ -24,6 +24,10 @@ import { MockGenerationProvider } from './generation/mock-generation.provider.js
 import { LearningModule } from './learning.module.js';
 import { ProgressController } from './progress/progress.controller.js';
 import { ProgressService } from './progress/progress.service.js';
+import { QuizAdminController } from './quiz/quiz-admin.controller.js';
+import { QuizController } from './quiz/quiz.controller.js';
+import { QUIZ_GATEWAY } from './quiz/quiz-gateway.port.js';
+import { QUIZ_SET_REQUEST_PORT } from './quiz/quiz-set-request.port.js';
 import { ensureLearningTestJwtSecrets } from './testing/test-env.js';
 
 /**
@@ -112,8 +116,10 @@ describe('LearningModule — the assignment workflow', () => {
 
     it('registers the controllers in the module', () => {
         const controllers = Reflect.getMetadata('controllers', LearningModule) as unknown[];
-        expect(controllers).toHaveLength(3);
+        expect(controllers).toHaveLength(5);
         expect(controllers).toContain(AssignmentController);
+        expect(controllers).toContain(QuizController);
+        expect(controllers).toContain(QuizAdminController);
         expect(controllers).toContain(ProgressController);
     });
 
@@ -131,6 +137,8 @@ describe('LearningModule — the assignment workflow', () => {
         expect(tokens).toContain('E05_ASSIGNMENT_STORE');
         expect(tokens).toContain(LESSON_CONTENT_PORT);
         expect(tokens).toContain(USER_DIRECTORY_PORT);
+        expect(tokens).toContain(QUIZ_GATEWAY);
+        expect(tokens).toContain(QUIZ_SET_REQUEST_PORT);
     });
 
     it('runs the whole flow: create, generate, review, publish, answer, grade', async () => {

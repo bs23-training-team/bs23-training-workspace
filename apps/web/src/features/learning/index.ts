@@ -19,23 +19,33 @@ export {
   LearnerAssignmentProgress,
   LearnerAssignmentView,
 } from "./components/learner-assignments";
-export { AssignmentIcon, PmAssignmentList } from "./components/pm-assignments";
+export { LearnerTopicQuiz } from "./components/learner-quiz";
+export {
+  AssignmentIcon,
+  PmAssignmentList,
+  PmQuizGenerator,
+  QuizIcon,
+} from "./components/pm-assignments";
 export {
   approveAssignment,
   createAssignment,
   errorText as assignmentErrorText,
   evaluateSubmission,
   generateAssignment,
+  generateQuiz,
   getAssignment,
   getAssignmentProgress,
   getAssignments,
   getMyAssignment,
   getMyAssignments,
+  getTopicQuiz,
   gradeSubmission,
   publishAssignment,
   rejectAssignment,
   requestAssignmentRevision,
+  startQuizAttempt,
   submitAssignment,
+  submitQuizAttempt,
 } from "./assignment-api";
 export {
   useAssignmentProgress,
@@ -46,4 +56,5 @@ export {
   usePmAssignments,
   useRoadmap,
   useTopic,
+  useTopicQuiz,
 } from "./hooks";

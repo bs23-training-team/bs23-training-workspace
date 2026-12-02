@@ -14,7 +14,9 @@ import { useMyAssignment } from "@/features/learning/hooks";
  */
 export default function TraineeAssignmentPage() {
   const params = useParams<{ assignmentId: string }>();
-  const assignment = useMyAssignment(params.assignmentId);
+  // The read is switched off with the flag: a screen that is not offered must not ask the API for
+  // the assignment either, not even when the route is reached directly.
+  const assignment = useMyAssignment(params.assignmentId, ASSIGNMENTS_ENABLED);
 
   if (assignment.loading) return <Loading label="Loading the assignment…" />;
 

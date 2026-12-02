@@ -25,16 +25,33 @@ import { LearningController } from './learning.controller.js';
 import { LearningService } from './learning.service.js';
 import { ProgressController } from './progress/progress.controller.js';
 import { ProgressService } from './progress/progress.service.js';
+import { QUIZ_GATEWAY } from './quiz/quiz-gateway.port.js';
+import { QuizAdminController } from './quiz/quiz-admin.controller.js';
+import { QuizAdminService } from './quiz/quiz-admin.service.js';
+import { QuizController } from './quiz/quiz.controller.js';
+import { InMemoryQuizGateway } from './quiz/in-memory-quiz.gateway.js';
+import { QuizGenerationService } from './quiz/quiz-generation.service.js';
+import { QuizPromptService } from './quiz/quiz-prompt.service.js';
+import { QuizService } from './quiz/quiz.service.js';
+import {
+    QUIZ_SET_REQUEST_PORT,
+    InMemoryQuizSetRequestPort,
+} from './quiz/quiz-set-request.port.js';
 
 /**
  * The learning module.
  *
  * ## The providers that are bound here
  *
- * - {@link GENERATION_PROVIDER} — the AI that writes the assignment. It is the OpenRouter provider
- *   when `OPENROUTER_API_KEY` is set, and the mock otherwise, so the API runs without an API key
- *   and a local developer sees a generated assignment rather than an error.
+ * - {@link GENERATION_PROVIDER} — the AI that writes the assignment and the quiz questions. It is
+ *   the OpenRouter provider when `OPENROUTER_API_KEY` is set, and the mock otherwise, so the API
+ *   runs without an API key and a local developer sees a generated assignment rather than an error.
  * - {@link EVALUATION_PROVIDER} — the AI that marks an answer against a rubric. It is the mock.
+ * - {@link QUIZ_GATEWAY} — E03's quiz interface for the trainee side. It is the in-memory
+ *   implementation, because E03 exports no service yet.
+ * - {@link QUIZ_SET_REQUEST_PORT} — E03's interface for the PM side: the request to create a
+ *   question set from a generated batch. It is the in-memory implementation, because E03 exports
+ *   no service yet.
  * - {@link LESSON_CONTENT_PORT} — E04's authorized lesson-content read path. It is the in-memory
  *   implementation, because E04's `CourseService.getLessonContent` does not exist yet.
  * - {@link USER_DIRECTORY_PORT} — the `User` table, read to learn which PM manages a trainee. It
@@ -51,6 +68,8 @@ import { ProgressService } from './progress/progress.service.js';
     controllers: [
         LearningController,
         AssignmentController,
+        QuizController,
+        QuizAdminController,
         ProgressController,
     ],
     providers: [
@@ -58,6 +77,10 @@ import { ProgressService } from './progress/progress.service.js';
         AssignmentService,
         GenerationService,
         GenerationPromptService,
+        QuizService,
+        QuizAdminService,
+        QuizGenerationService,
+        QuizPromptService,
         ProgressService,
         { provide: 'E05_ASSIGNMENT_STORE', useClass: InMemoryAssignmentStore },
         {
@@ -68,6 +91,8 @@ import { ProgressService } from './progress/progress.service.js';
             },
         },
         { provide: EVALUATION_PROVIDER, useClass: MockEvaluationProvider },
+        { provide: QUIZ_GATEWAY, useClass: InMemoryQuizGateway },
+        { provide: QUIZ_SET_REQUEST_PORT, useClass: InMemoryQuizSetRequestPort },
         { provide: LESSON_CONTENT_PORT, useClass: InMemoryLessonContentPort },
         { provide: USER_DIRECTORY_PORT, useClass: PrismaUserDirectory },
     ],
@@ -75,6 +100,9 @@ import { ProgressService } from './progress/progress.service.js';
         LearningService,
         AssignmentService,
         GenerationService,
+        QuizService,
+        QuizAdminService,
+        QuizGenerationService,
         ProgressService,
     ],
 })

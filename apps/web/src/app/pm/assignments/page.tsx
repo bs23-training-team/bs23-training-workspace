@@ -17,7 +17,9 @@ import { Button, Card, Input } from "@/components/ui/ui";
  */
 export default function PmAssignmentsPage() {
   const toast = useToast();
-  const assignments = usePmAssignments();
+  // The read is switched off with the flag: a screen that is not offered must not ask the API for
+  // the assignments either, not even when the route is reached directly.
+  const assignments = usePmAssignments(ASSIGNMENTS_ENABLED);
   const [lessonId, setLessonId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

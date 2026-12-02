@@ -23,6 +23,7 @@ import {
   RotateCcw,
   GraduationCap,
   Archive,
+  FileQuestion,
 } from "lucide-react";
 import { useDB, resetDemoData } from "@/lib/mock/store";
 import { alertStaleOwnerApprovals } from "@/features/sprint";
@@ -32,7 +33,7 @@ import { homeFor, logout, useApiSession } from "@/features/auth";
 import { currentAssessment } from "@/features/assessment/api";
 import type { Role } from "@/lib/mock/types";
 import { NotificationBell } from "@/features/notifications";
-import { ASSIGNMENTS_ENABLED } from "@/features/learning/feature-flags";
+import { ASSIGNMENTS_ENABLED, QUIZZES_ENABLED } from "@/features/learning/feature-flags";
 import { cn, RESOURCE_LABEL } from "@/lib/utils";
 import { Alert, Avatar, Button, Loading } from "@/components/ui/ui";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -159,13 +160,20 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   if (redirect || !user) return <Loading label="Redirecting…" />;
 
   const nav = role === "PM" ? PM_NAV : TRAINEE_NAV;
-  // E05's assignment screens are behind a flag until their data is durable and their E04 and E03
-  // integrations are in. The entry is not shown at all while the flag is off, so the menu never
-  // offers a screen that cannot work end to end.
+  // E05's assignment and quiz screens are behind a flag until their data is durable and their E04
+  // and E03 integrations are in. The entry is not shown at all while the flag is off, so the menu
+  // never offers a screen that cannot work end to end.
   const navWithFlags =
     role === "PM"
-      ? [...nav, ...(ASSIGNMENTS_ENABLED ? [{ href: "/pm/assignments", label: "Assignments", icon: ClipboardList }] : [])]
-      : [...nav, ...(ASSIGNMENTS_ENABLED ? [{ href: "/trainee/assignments", label: "My Assignments", icon: ClipboardList }] : [])];
+      ? [
+          ...nav,
+          ...(ASSIGNMENTS_ENABLED ? [{ href: "/pm/assignments", label: "Assignments", icon: ClipboardList }] : []),
+          ...(QUIZZES_ENABLED ? [{ href: "/pm/quizzes", label: "Quizzes", icon: FileQuestion }] : []),
+        ]
+      : [
+          ...nav,
+          ...(ASSIGNMENTS_ENABLED ? [{ href: "/trainee/assignments", label: "My Assignments", icon: ClipboardList }] : []),
+        ];
   const myProfile = user.role === "TRAINEE" ? db.trainees.find((t) => t.userId === user.id) : undefined;
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/") || (href === "/pm/users" && pathname.startsWith("/pm/trainees"));
 

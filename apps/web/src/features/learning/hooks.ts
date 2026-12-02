@@ -10,8 +10,10 @@ import {
   getAssignments,
   getMyAssignment,
   getMyAssignments,
+  getTopicQuiz,
   type AssignmentProgress,
   type PmAssignment,
+  type TopicQuiz,
   type TraineeAssignment,
 } from "./assignment-api";
 
@@ -25,11 +27,16 @@ export type Loaded<T> = {
 };
 
 /** `read` must be the same function on every render (a function declared outside the component). */
-function useRead<T>(read: () => Promise<T>): Loaded<T> {
+function useRead<T>(read: () => Promise<T>, enabled = true): Loaded<T> {
   const [version, setVersion] = useState(0);
   const [answer, setAnswer] = useState<{ version: number; data?: T; error: string | null }>({ version: -1, error: null });
 
   useEffect(() => {
+    // A read that is switched off must not reach the API at all: the screen behind a flag that is
+    // off must not ask for data it is not allowed to show.
+    if (!enabled) {
+      return;
+    }
     let outdated = false; // a newer read, or leaving the page, wins over this answer
     read().then(
       (data) => {
@@ -42,14 +49,14 @@ function useRead<T>(read: () => Promise<T>): Loaded<T> {
     return () => {
       outdated = true;
     };
-  }, [read, version]);
+  }, [read, version, enabled]);
 
   // Next.js keeps a visited page with its state and shows it again, perhaps to another account: forget the answer
   // when the page is left.
   useEffect(() => () => setAnswer({ version: -1, error: null }), []);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  const loading = answer.version !== version;
+  const loading = enabled && answer.version !== version;
   return { data: answer.data, error: loading ? null : answer.error, loading, reload };
 }
 
@@ -81,16 +88,37 @@ export function useLesson(courseId: string, lessonId: string) {
   return useRead(read);
 }
 
-// ---------- The assignment screens ----------
+// ---------- The assignment and quiz screens ----------
 
 /** Every assignment the learner may answer. */
-export const useMyAssignments = () => useRead(getMyAssignments);
+export const useMyAssignments = (enabled = true) => useRead(getMyAssignments, enabled);
 
-/** One assignment the learner may answer. */
-export const useMyAssignment = (assignmentId: string) => useRead(() => getMyAssignment(assignmentId));
+/**
+ * One assignment the learner may answer.
+ *
+ * The read is kept in a `useCallback`, for the same reason as in {@link useCourse}: a new function
+ * on every render would restart `useRead`'s effect on every render.
+ */
+export function useMyAssignment(assignmentId: string, enabled = true) {
+  const read = useCallback(() => getMyAssignment(assignmentId), [assignmentId]);
+  return useRead(read, enabled);
+}
 
 /** The progress of the learner over every assignment. */
-export const useAssignmentProgress = () => useRead<AssignmentProgress>(getAssignmentProgress);
+export const useAssignmentProgress = (enabled = true) =>
+  useRead<AssignmentProgress>(getAssignmentProgress, enabled);
 
 /** Every assignment of the workspace, as the PM reads it. */
-export const usePmAssignments = () => useRead<PmAssignment[]>(getAssignments);
+export const usePmAssignments = (enabled = true) => useRead<PmAssignment[]>(getAssignments, enabled);
+
+/**
+ * The quiz of a topic, with the learner's attempts of it.
+ *
+ * The read is kept in a `useCallback`, for the same reason as in {@link useCourse}: a new function
+ * on every render would restart `useRead`'s effect on every render, and the request it starts
+ * would set the state that renders again.
+ */
+export function useTopicQuiz(moduleId: string, enabled = true) {
+  const read = useCallback(() => getTopicQuiz(moduleId), [moduleId]);
+  return useRead<TopicQuiz>(read, enabled);
+}

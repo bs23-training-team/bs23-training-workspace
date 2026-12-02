@@ -103,30 +103,42 @@ export const LESSON_CONTENT_PORT = Symbol('E05_LESSON_CONTENT_PORT');
  */
 @Injectable()
 export class InMemoryLessonContentPort implements LessonContentPort {
+    /**
+     * The lessons, by their id.
+     *
+     * The key is the workspace **and** the lesson id, because two workspaces may hold a lesson
+     * with the same id — E04's ids are only unique within a workspace — and one workspace must
+     * never see another's lesson.
+     */
     private readonly lessons = new Map<string, LessonContent>();
 
     /** Register a lesson. A test uses it to set up a lesson to generate from. */
     registerLesson(lesson: LessonContent): void {
-        this.lessons.set(lesson.lessonId, lesson);
+        this.lessons.set(this.lessonKey(lesson.workspaceId, lesson.lessonId), lesson);
     }
 
     /** The lessons that are registered. A test uses it to check the setup. */
     registeredLessonIds(): string[] {
-        return [...this.lessons.keys()];
+        return [...this.lessons.values()].map((lesson) => lesson.lessonId);
     }
 
     async findLessonContent(
         workspaceId: string,
         lessonId: string,
     ): Promise<LessonContent | null> {
-        const lesson = this.lessons.get(lessonId);
+        const lesson = this.lessons.get(this.lessonKey(workspaceId, lessonId));
 
         // A lesson of another workspace is not found here, not merely refused.
-        if (!lesson || lesson.workspaceId !== workspaceId) {
+        if (!lesson) {
             return null;
         }
 
         return lesson;
+    }
+
+    /** The key a lesson is stored under. */
+    private lessonKey(workspaceId: string, lessonId: string): string {
+        return `${workspaceId}::${lessonId}`;
     }
 }
 

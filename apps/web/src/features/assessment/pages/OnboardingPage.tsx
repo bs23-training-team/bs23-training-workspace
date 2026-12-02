@@ -25,6 +25,8 @@ export default function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [signInNeeded, setSignInNeeded] = useState(false);
+  const [preparationError, setPreparationError] = useState("");
+  const [preparationAttempt, retryPreparation] = useState(0);
 
   const showError = useCallback((cause: unknown) => {
     setError(assessmentError(cause));
@@ -74,6 +76,28 @@ export default function OnboardingPage() {
   useEffect(() => {
     void Promise.resolve().then(refresh).catch(showError);
   }, [refresh, showError]);
+
+  const awaitingConfiguration = assessment?.status === "PENDING_CONFIGURATION" && !!assessment.intake;
+  const preparingId = assessment?.status === "READY_TO_START" &&
+    assessment.intake && !assessment.questionsGeneratedAt ? assessment.id : undefined;
+  useEffect(() => {
+    if (!awaitingConfiguration && !preparingId) return;
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void refresh().catch(() => {});
+    }, 5_000);
+    return () => window.clearInterval(interval);
+  }, [awaitingConfiguration, preparingId, refresh]);
+
+  useEffect(() => {
+    if (!preparingId) return;
+    let active = true;
+    void api(intakePath(preparingId) + "/question-set", "POST")
+      .then(() => { if (active) return refresh(); })
+      .catch((cause: unknown) => {
+        if (active) setPreparationError(assessmentError(cause));
+      });
+    return () => { active = false; };
+  }, [preparingId, preparationAttempt, refresh]);
 
   async function action(work: () => Promise<void>) {
     setBusy(true); setError("");
@@ -127,9 +151,15 @@ export default function OnboardingPage() {
     </Card>}
     {assessment?.status === "READY_TO_START" && !needsIntake && <Card title="Step 2 — Skills assessment" description={assessment.durationMin + " minutes · " + assessment.totalMarks + " marks"}>
       <p className="mb-4 text-sm text-muted">The server timer starts when you start the assessment. Save written answers before submitting.</p>
-      <Button loading={busy} onClick={() => void action(async () => {
+      {preparingId && (preparationError ? <div className="mb-4 space-y-2">
+        <Alert tone="red">{preparationError}</Alert>
+        <Button variant="secondary" onClick={() => {
+          setPreparationError("");
+          retryPreparation(value => value + 1);
+        }}>Retry preparation</Button>
+      </div> : <p role="status" className="mb-4 text-sm text-muted">Preparing questions…</p>)}
+      <Button disabled={!assessment.questionsGeneratedAt} loading={busy} onClick={() => void action(async () => {
         const path = intakePath(assessment.id);
-        await api(path + "/question-set", "POST");
         await api(path + "/start", "POST");
         await refresh();
       })}>Start assessment</Button>

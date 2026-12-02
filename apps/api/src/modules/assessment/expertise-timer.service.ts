@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
+import { needsRetakeIntake } from './intake-input.js';
 
 const timingFields = {
   id: true,
@@ -70,6 +71,8 @@ export class ExpertiseTimerService {
       select: {
         ...timingFields,
         totalMarks: true,
+        retakeRequestId: true,
+        intake: true,
         questionsGeneratedAt: true,
         allocatedQuestions: {
           orderBy: { position: 'asc' },
@@ -79,6 +82,9 @@ export class ExpertiseTimerService {
     });
     if (!assessment) throw new NotFoundException('Assessment not found.');
     if (assessment.status === 'IN_PROGRESS') return timing(assessment);
+    if (needsRetakeIntake(assessment)) {
+      throw new ConflictException('Submit About you before starting the retake.');
+    }
 
     const {
       durationMin,

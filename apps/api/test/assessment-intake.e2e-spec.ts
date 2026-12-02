@@ -507,6 +507,13 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       id: retakeId, version: 2, status: 'PENDING_CONFIGURATION', startedAt: null, intake: null, durationMin: null, totalMarks: null,
     });
     await call('patch', `/intakes/${retakeId}/configuration`, pm).send(configuration).expect(409);
+    await prisma.expertiseVersion.update({
+      where: { id: retakeId },
+      data: { status: 'READY_TO_START', intake: form, ...newConfiguration },
+    });
+    const legacyStart = await call('post', `/intakes/${retakeId}/start`, trainee).expect(409);
+    expect(legacyStart.body.message).toBe('Submit About you before starting the retake.');
+    await call('post', `/intakes/${retakeId}/question-set`, trainee).expect(409);
     const intakePath = `/intakes/${retakeId}/retake-intake`;
     await call('put', intakePath, otherTrainee).send(form).expect(404);
     const savedRetakeIntake = await call('put', intakePath, trainee).send(form).expect(200);

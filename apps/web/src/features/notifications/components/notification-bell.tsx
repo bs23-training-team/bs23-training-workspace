@@ -10,6 +10,16 @@ import { assessmentNotices, type AssessmentNotice } from "@/features/assessment/
 import { cn, timeAgo } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 
+function storedNoticeIds(key: string): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    if (Array.isArray(value)) return value.filter((id): id is string => typeof id === "string");
+  } catch {
+    // Browsers can disable storage.
+  }
+  return [];
+}
+
 export function NotificationBell({ userId, showAssessment = false }: { userId: string; showAssessment?: boolean }) {
   const db = useDB();
   const router = useRouter();
@@ -19,6 +29,7 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
   const [open, setOpen] = useState(false);
   const [assessmentItems, setAssessmentItems] = useState<AssessmentNotice[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
+  const storageKey = `bs23:assessment-notices:read:${userId}`;
   const [assessmentError, setAssessmentError] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const items = db.notifications.filter((n) => n.recipientId === userId && !hiddenFromBell(db, n)).slice(0, 30);
@@ -27,22 +38,41 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
   const unread = unreadCount(db, userId) + unreadAssessment.length;
   const clearable = clearableAssessment.length > 0 || items.some((n) => !n.readAt && !awaitsDecision(db, n));
 
+  function markAssessmentRead(ids: string[]) {
+    const next = [...new Set([...storedNoticeIds(storageKey), ...seen, ...ids])];
+    try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the in-memory state. */ }
+    setSeen(next);
+  }
+
   useEffect(() => {
     let active = true;
     const load = () => {
+      if (document.hidden) return;
       void assessmentNotices().then((notices) => {
-        if (active) { setAssessmentItems(notices); setAssessmentError(false); }
+        if (active) {
+          const stored = storedNoticeIds(storageKey);
+          setSeen(ids => [...new Set([...ids, ...stored])]);
+          setAssessmentItems(notices);
+          setAssessmentError(false);
+        }
       }).catch(() => { if (active) setAssessmentError(true); });
+    };
+    const syncSeen = (event: StorageEvent) => {
+      if (event.key === storageKey) setSeen(storedNoticeIds(storageKey));
     };
     load();
     const interval = window.setInterval(load, 20_000);
     window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", load);
+    window.addEventListener("storage", syncSeen);
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", load);
+      window.removeEventListener("storage", syncSeen);
     };
-  }, [open, pathname, userId]);
+  }, [open, pathname, storageKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +99,7 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
             {clearable && (
               <button className="text-xs font-medium text-brand-600 hover:underline" onClick={() => {
                 markRead(userId);
-                setSeen(ids => [...ids, ...clearableAssessment.map(item => item.id)]);
+                markAssessmentRead(clearableAssessment.map(item => item.id));
               }} title="Retake requests stay unread until you decide them">
                 Mark all read
               </button>
@@ -86,7 +116,7 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
               <button className={cn("w-full px-4 py-3 text-left hover:bg-slate-50",
                 (notice.awaitsDecision || !seen.includes(notice.id)) && "bg-brand-50/50")} onClick={() => {
                 setOpen(false);
-                if (!notice.awaitsDecision) setSeen(ids => [...ids, notice.id]);
+                if (!notice.awaitsDecision) markAssessmentRead([notice.id]);
                 router.push(notice.link);
               }}>
                 <span className="block text-sm font-medium">{notice.title}</span>

@@ -13,6 +13,11 @@ export type NotificationAudience = 'PM' | 'USER' | 'BOTH';
  * their own group (one check box each). Only the skill analysis and assessment types of E03 share one group, so they are shown
  * or hidden together. A group is on by default (no saved choice = on).
  * Only `alwaysShown` types ignore the check box of their group.
+ *
+ * A PM's saved choice is one `NotificationPreference` row per group: its `category` column holds the GROUP name (for example
+ * "Skill analysis assessment" or "Course request"), `enabled` is the check box. No row means on. A user has no rows.
+ * Switching off a group keeps its notices out of the bell only; the notices are still saved, and a retake request that waits
+ * for a decision stays in the "Retake requests" list of the PM Assessment page (E03: `GET /assessment/retakes`).
  */
 export const NOTIFICATION_TYPES = [
   // E01 identity: account created, password changed or reset (security: never hidden)

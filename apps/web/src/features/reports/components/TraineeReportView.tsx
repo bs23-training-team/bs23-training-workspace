@@ -66,9 +66,9 @@ export function TraineeReportView() {
   }, [selectedVersionId]);
 
   return (
-    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6 print:max-w-none print:p-0">
       {/* Top Bar */}
-      <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 print:shadow-none">
         <div>
           <h1 className="text-xl font-bold text-gray-900">My Published Reports</h1>
           <p className="text-sm text-gray-500">
@@ -79,7 +79,7 @@ export function TraineeReportView() {
         </div>
 
         {/* Published Version Picker */}
-        <div className="flex items-center gap-3">
+        <div className="no-print flex items-center gap-3">
           <label htmlFor="trainee-version-picker" className="text-xs font-semibold text-gray-600 uppercase">
             Select Report:
           </label>

@@ -65,7 +65,7 @@ export function VisualSummaryCard({ summary }: VisualSummaryCardProps) {
   const meeting = summarizeLatePoints(summary.meetingLateMinutes);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+    <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4 print:shadow-none print:break-inside-avoid">
       <div className="flex items-center justify-between border-b border-gray-100 pb-3">
         <h2 className="text-base font-semibold text-gray-900">Training Progress & Visual Summary</h2>
         <span className="text-xs text-gray-400">Live Calculated Metrics</span>

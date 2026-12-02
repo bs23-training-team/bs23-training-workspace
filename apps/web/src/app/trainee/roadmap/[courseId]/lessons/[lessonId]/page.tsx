@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { EmptyState, Loading } from "@/components/ui/ui";
 import { LessonView } from "@/features/course-roadmap";
+import { LearnerLessonActions } from "@/features/learning";
 import { useAssignedCourse } from "../../useAssignedCourse";
 
 export default function TraineeLessonPage() {
@@ -22,5 +23,15 @@ export default function TraineeLessonPage() {
     );
   }
 
-  return <LessonView courseId={courseId} lessonId={lessonId} basePath="/trainee/roadmap" mode="user" />;
+  // The lesson content is E04's (the roadmap renders the markdown and the references). The
+  // "Mark as done" button and the entry point to the topic quiz are E05's, and they live in
+  // E05's own feature folder: this route only mounts them under the lesson.
+  return (
+    <>
+      <LessonView courseId={courseId} lessonId={lessonId} basePath="/trainee/roadmap" mode="user" />
+      <div className="mx-auto mt-8 max-w-3xl">
+        <LearnerLessonActions courseId={courseId} lessonId={lessonId} />
+      </div>
+    </>
+  );
 }

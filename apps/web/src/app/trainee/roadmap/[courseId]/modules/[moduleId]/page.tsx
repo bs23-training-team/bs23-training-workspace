@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { EmptyState, Loading } from "@/components/ui/ui";
 import { ModuleView } from "@/features/course-roadmap";
+import { LearnerTopicActions } from "@/features/learning";
 import { useAssignedCourse } from "../../useAssignedCourse";
 
 export default function TraineeModulePage() {
@@ -22,5 +23,15 @@ export default function TraineeModulePage() {
     );
   }
 
-  return <ModuleView courseId={courseId} moduleId={moduleId} basePath="/trainee/roadmap" mode="user" />;
+  // The topic and its lessons are E04's (the roadmap renders them and the recommended videos).
+  // The learner's progress through the topic and the entry point to the topic's quiz are E05's, and
+  // they live in E05's own feature folder: this route only mounts them under the topic.
+  return (
+    <>
+      <ModuleView courseId={courseId} moduleId={moduleId} basePath="/trainee/roadmap" mode="user" />
+      <div className="mx-auto mt-8 max-w-3xl">
+        <LearnerTopicActions courseId={courseId} moduleId={moduleId} />
+      </div>
+    </>
+  );
 }

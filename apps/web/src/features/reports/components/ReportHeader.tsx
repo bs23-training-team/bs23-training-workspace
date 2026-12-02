@@ -46,9 +46,11 @@ export function ReportHeader({
 }: ReportHeaderProps) {
   const isFullPeriod = periodType === 'FULL';
 
+  const selectedVer = versions.find((ver) => ver.id === selectedVersionId);
+
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+    <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4 print:shadow-none">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4 print:border-b-0 print:pb-0">
         <div>
           <h1 className="text-xl font-bold text-gray-900">
             {isPmView ? 'Training Report Management' : 'My Training Reports'}
@@ -56,10 +58,16 @@ export function ReportHeader({
           <p className="text-sm text-gray-500">
             {userName ? `User: ${userName} (${userId})` : `Viewing report for ${userId}`}
           </p>
+          <p className="hidden print:block text-xs text-gray-600 mt-1">
+            Period: {periodType} ({periodStart} – {periodEnd}) ·{' '}
+            {selectedVer
+              ? `v${selectedVer.version} (${selectedVer.publishedAt ? 'Published' : 'Draft'})`
+              : 'Working Copy / Live'}
+          </p>
         </div>
 
         {/* Version Picker */}
-        <div className="flex items-center gap-2">
+        <div className="no-print flex items-center gap-2">
           <label htmlFor="version-picker" className="text-xs font-semibold text-gray-600 uppercase">
             Version:
           </label>
@@ -81,7 +89,7 @@ export function ReportHeader({
       </div>
 
       {/* Query Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+      <div className="no-print grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
         {isPmView && (
           <div>
             <label htmlFor="report-user-select" className="block text-xs font-medium text-gray-700 mb-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SubmittedAnswerReview } from "../components/submitted-answer-review";
 import { useEffect, useRef, useState } from "react";
@@ -7,6 +8,17 @@ import { Alert, Button, Card, Loading } from "@/components/ui/ui";
 import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake } from "../api";
 
 type ResultVersion = { id: string; version: number };
+
+const MAX_GENERATE_TITLE_LENGTH = 100;
+
+// The title is passed to the course page as a query parameter, so it is trimmed and
+// encoded. A title that is missing or too long does not become a link.
+function courseGenerateHref(title: string | null) {
+  const trimmed = (title ?? "").trim();
+  if (!trimmed || trimmed.length > MAX_GENERATE_TITLE_LENGTH) return null;
+  return `/pm/courses?generate=${encodeURIComponent(trimmed)}`;
+}
+
 type Grade = {
   marksObtained: number;
   totalMarks: number;
@@ -46,10 +58,10 @@ export function LatestResults({ assessment }: { assessment: Assessment }) {
 }
 
 export function PmAssessmentResults({ assessment }: { assessment: Assessment }) {
-  return <Results key={assessment.id} attempt={assessment} current manager />;
+  return <Results key={assessment.id} attempt={assessment} current manager canGenerate />;
 }
 
-function Results({ attempt, current, manager = false }: { attempt: ResultVersion; current: boolean; manager?: boolean }) {
+function Results({ attempt, current, manager = false, canGenerate = false }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean }) {
   const base = intakePath(attempt.id);
   const [grade, setGrade] = useState<Grade>();
   const [report, setReport] = useState<Report>();
@@ -114,9 +126,16 @@ function Results({ attempt, current, manager = false }: { attempt: ResultVersion
     <SubmittedAnswerReview id={attempt.id} manager={manager} graded={!!grade} />
     {suggestions && <Card title="Course suggestions">
       {suggestions.length === 0 && <p>No course suggestions for the skills assessed in this attempt.</p>}
-      {suggestions.map(item => <div key={item.id} className="mb-2 rounded-lg bg-slate-50 p-3">
-        <h3 className="font-semibold">{item.title}</h3><p>{item.skill} · {item.courseId ? "In catalog" : "Course proposal"}</p><p>{item.reason}</p>
-      </div>)}
+      {suggestions.map(item => {
+        // Only a PM can start the generation, and only a course proposal has no course yet.
+        const generateHref = canGenerate && item.courseId === null ? courseGenerateHref(item.title) : null;
+        return <div key={item.id} className="mb-2 rounded-lg bg-slate-50 p-3">
+          <h3 className="font-semibold">{generateHref
+            ? <Link href={generateHref} className="cursor-pointer underline underline-offset-2 hover:text-brand-600">{item.title}</Link>
+            : item.title}</h3><p>{item.skill} · {item.courseId ? "In catalog" : "Course proposal"}</p><p>{item.reason}</p>
+          {generateHref && <p className="mt-1 text-xs text-muted">Generate this course</p>}
+        </div>;
+      })}
     </Card>}
     {!manager && current && grade && <Card title="Retake">
       <Button variant="secondary" disabled={!!pending || retakePending} onClick={() => void run("Requesting retake…", async () => {

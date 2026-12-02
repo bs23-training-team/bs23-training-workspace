@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 // Owner: E05. Already registered in src/app.module.ts: do not edit app.module.ts.
 //
 // IdentityModule exports JwtAuthGuard and RolesGuard, which protect every route here.
+// CourseModule exports CourseService, which owns the courses and the lesson markdown.
+import { CourseModule } from '../course/course.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { AssignmentController } from './assignment/assignment.controller.js';
 import { AssignmentService } from './assignment/assignment.service.js';
@@ -11,10 +13,8 @@ import {
     USER_DIRECTORY_PORT,
     PrismaUserDirectory,
 } from './assignment/user-directory.port.js';
-import {
-    LESSON_CONTENT_PORT,
-    InMemoryLessonContentPort,
-} from './content/lesson-content.port.js';
+import { CourseLessonContentAdapter } from './content/course-lesson-content.adapter.js';
+import { LESSON_CONTENT_PORT } from './content/lesson-content.port.js';
 import { EVALUATION_PROVIDER, MockEvaluationProvider } from './evaluation/evaluation-provider.port.js';
 import { GENERATION_PROVIDER } from './generation/generation-provider.port.js';
 import { GenerationPromptService } from './generation/generation-prompt.service.js';
@@ -52,8 +52,9 @@ import {
  * - {@link QUIZ_SET_REQUEST_PORT} — E03's interface for the PM side: the request to create a
  *   question set from a generated batch. It is the in-memory implementation, because E03 exports
  *   no service yet.
- * - {@link LESSON_CONTENT_PORT} — E04's authorized lesson-content read path. It is the in-memory
- *   implementation, because E04's `CourseService.getLessonContent` does not exist yet.
+ * - {@link LESSON_CONTENT_PORT} — E04's authorized lesson-content read path. It is
+ *   {@link CourseLessonContentAdapter}, which calls E04's `CourseService.getLessonContent`. The
+ *   workspace rule and the storage are E04's; E05 asks and hashes what comes back.
  * - {@link USER_DIRECTORY_PORT} — the `User` table, read to learn which PM manages a trainee. It
  *   is the Prisma-backed implementation: the table exists, and E05 reads two columns of it.
  *
@@ -64,7 +65,7 @@ import {
  * models. The port is in `assignment/assignment-store.port.ts`.
  */
 @Module({
-    imports: [IdentityModule],
+    imports: [IdentityModule, CourseModule],
     controllers: [
         LearningController,
         AssignmentController,
@@ -93,7 +94,7 @@ import {
         { provide: EVALUATION_PROVIDER, useClass: MockEvaluationProvider },
         { provide: QUIZ_GATEWAY, useClass: InMemoryQuizGateway },
         { provide: QUIZ_SET_REQUEST_PORT, useClass: InMemoryQuizSetRequestPort },
-        { provide: LESSON_CONTENT_PORT, useClass: InMemoryLessonContentPort },
+        { provide: LESSON_CONTENT_PORT, useClass: CourseLessonContentAdapter },
         { provide: USER_DIRECTORY_PORT, useClass: PrismaUserDirectory },
     ],
     exports: [

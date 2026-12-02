@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { ChartColumn, TrendingUp } from "lucide-react";
-import type { SectorGrowthRow } from "../selectors";
-import type { Sector } from "@/lib/mock/types";
+import type { DashboardSector as Sector } from "@bs23/contracts";
+import type { SectorGrowthRow } from "../sectors";
 import { cn } from "@/lib/utils";
 
 type Mode = "trend" | "compare";

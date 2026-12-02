@@ -3,6 +3,7 @@ import { SprintError, isUniqueViolation } from './errors.js';
 import { SprintRepository } from './sprint.repository.js';
 import { APPROVAL_MAIL, type ApprovalMailPort } from './ports/approval-mail.port.js';
 import { CALENDAR, type CalendarPort } from './ports/calendar.port.js';
+import { GROWTH_TRIGGER, type GrowthTriggerPort } from './ports/growth-trigger.port.js';
 import { XP_LEDGER, type XpLedgerPort } from './ports/xp-ledger.port.js';
 import { CLOCK, type ClockPort } from './time/clock.port.js';
 import {
@@ -94,6 +95,7 @@ export class SprintService {
     @Inject(CALENDAR) private readonly calendar: CalendarPort,
     @Inject(APPROVAL_MAIL) private readonly approvalMail: ApprovalMailPort,
     @Inject(XP_LEDGER) private readonly xpLedger: XpLedgerPort,
+    @Inject(GROWTH_TRIGGER) private readonly growth: GrowthTriggerPort,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -437,6 +439,7 @@ export class SprintService {
         await this.xpLedger.awardOnTimeSprint(tx, {
           workspaceId,
           userId,
+          submittedAt: created.submittedAt,
           day,
           amount: xpAmount,
           submissionId: created.id,
@@ -445,6 +448,11 @@ export class SprintService {
 
       return created;
     });
+
+    // Growth-core derives the streak and the automatic badges from the saved sprint rows, so it
+    // re-checks them only now that the transaction has committed. A late sprint counts for the
+    // streak too, so this runs for every submission. It never throws.
+    await this.growth.afterSprint(workspaceId, userId);
 
     return {
       date: this.dayOf(submission.date),

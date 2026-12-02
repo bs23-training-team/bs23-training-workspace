@@ -8,6 +8,7 @@ import { SprintError } from '../src/modules/sprint/errors.js';
 import { CLOCK } from '../src/modules/sprint/time/clock.port.js';
 import { CALENDAR } from '../src/modules/sprint/ports/calendar.port.js';
 import { XP_LEDGER } from '../src/modules/sprint/ports/xp-ledger.port.js';
+import { GROWTH_TRIGGER } from '../src/modules/sprint/ports/growth-trigger.port.js';
 import { APPROVAL_MAIL } from '../src/modules/sprint/ports/approval-mail.port.js';
 
 const testDbUrl = process.env['TEST_DATABASE_URL'];
@@ -63,6 +64,7 @@ suite('SprintService owner-replied task rules (E2E)', () => {
           },
         },
         { provide: XP_LEDGER, useValue: { awardOnTimeSprint: vi.fn() } },
+        { provide: GROWTH_TRIGGER, useValue: { afterSprint: vi.fn() } },
         { provide: APPROVAL_MAIL, useValue: { requestOwnerApproval: vi.fn() } },
       ],
     }).compile();

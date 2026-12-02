@@ -43,6 +43,7 @@ describe('OutboxXpLedger', () => {
     await new OutboxXpLedger().awardOnTimeSprint(tx, {
       workspaceId: 'w1',
       userId: 'BS23001',
+      submittedAt: new Date('2026-11-23T03:00:00.000Z'),
       day: '2026-11-23',
       amount: 20,
       submissionId: 'sub-1',

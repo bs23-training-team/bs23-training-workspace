@@ -203,14 +203,15 @@ function Figures({ d }: { d: PmDashboardResponse }) {
           </Section>
           <Section title="Daily sprint progress · today">
             <div className="grid grid-cols-2 gap-3">
-              <Tile label="Completed" value={d.sprint.done} tone="green" hint={d.sprint.eligible ? `${Math.round((d.sprint.done / d.sprint.eligible) * 100)}% of users` : undefined} />
-              <Tile label="Not completed" value={d.sprint.notDone} tone="amber" hint={d.sprint.eligible ? `${Math.round((d.sprint.notDone / d.sprint.eligible) * 100)}% of users` : undefined} />
+              <Tile label="Completed" value={d.sprint.done} tone="green" hint={!d.isHoliday && d.sprint.eligible ? `${Math.round((d.sprint.done / d.sprint.eligible) * 100)}% of users` : undefined} />
+              <Tile label="Not completed" value={d.isHoliday ? "—" : d.sprint.notDone} tone="amber" hint={!d.isHoliday && d.sprint.eligible ? `${Math.round((d.sprint.notDone / d.sprint.eligible) * 100)}% of users` : undefined} />
             </div>
             <div className="mt-3">
               <Split
                 parts={[
                   { label: "Completed", value: d.sprint.done, color: "#10b981" },
-                  { label: "Not completed", value: d.sprint.notDone, color: "#f59e0b" },
+                  // No sprint is expected on a weekend or holiday, so nobody has missed one.
+                  { label: "Not completed", value: d.isHoliday ? 0 : d.sprint.notDone, color: "#f59e0b" },
                 ]}
               />
               {d.isHoliday && <p className="mt-2 text-xs text-muted">Weekend / holiday: no sprint is expected today.</p>}

@@ -1,17 +1,30 @@
 "use client";
 
+// One topic of an assigned course, with its lessons (GET /learning/roadmap/:courseId/topics/:moduleId).
+
 import { useParams } from "next/navigation";
-import { useMe } from "@/features/shell";
-import { assignmentsOf, courseById, versionForAssignment } from "../mock-api";
-import { TopicView } from "../components/learning";
-import { EmptyState } from "@/components/ui/ui";
+import { useCourse, useTopic } from "../hooks";
+import { LearnerNotAssigned, LearnerTopicView } from "../components/learner-roadmap";
+import { ErrorState, Loading } from "@/components/ui/ui";
 
 export default function TraineeTopicPage() {
   const { courseId, topicId } = useParams<{ courseId: string; topicId: string }>();
-  const { db, user } = useMe();
-  const a = assignmentsOf(db, user.id).find((x) => x.courseId === courseId);
-  const course = courseById(db, courseId);
-  const version = a && versionForAssignment(db, a);
-  if (!a || !course || !version) return <EmptyState title="This course is not assigned to you" />;
-  return <TopicView db={db} course={course} version={version} topicId={topicId} traineeUserId={user.id} basePath={`/trainee/roadmap/${courseId}`} />;
+  const course = useCourse(courseId);
+  const topic = useTopic(courseId, topicId);
+
+  if (course.loading || topic.loading) return <Loading label="Loading the topic…" />;
+  if (course.error) return <ErrorState message={course.error} onRetry={course.reload} />;
+  if (topic.error) {
+    if (topic.error.toLowerCase().includes("not found")) return <LearnerNotAssigned />;
+    return <ErrorState message={topic.error} onRetry={topic.reload} />;
+  }
+  if (!course.data || !topic.data) return <LearnerNotAssigned />;
+
+  // A change on the topic changes the course graph too, so both reads are refreshed.
+  const onChanged = () => {
+    topic.reload();
+    course.reload();
+  };
+
+  return <LearnerTopicView course={course.data} topic={topic.data} onChanged={onChanged} />;
 }

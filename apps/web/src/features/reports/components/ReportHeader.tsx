@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import type { ReportPeriodType, ReportVersionDetail } from '../types';
+import type { ReportPeriodType, ReportVersionSummary, UserListItem } from '../types';
 
 interface ReportHeaderProps {
+  users: UserListItem[];
   userId: string;
   onUserIdChange: (userId: string) => void;
   periodType: ReportPeriodType;
@@ -13,7 +14,7 @@ interface ReportHeaderProps {
   onPeriodStartChange: (date: string) => void;
   onPeriodEndChange: (date: string) => void;
   onLoadReport: () => void;
-  versions: ReportVersionDetail[];
+  versions: ReportVersionSummary[];
   selectedVersionId: string | null;
   onSelectVersion: (versionId: string | null) => void;
   userName?: string;
@@ -23,14 +24,8 @@ interface ReportHeaderProps {
   loading?: boolean;
 }
 
-const PRESET_USERS = [
-  { id: 'BS23001', label: 'BS23001 - Demo Trainee (Active)' },
-  { id: 'BS23002', label: 'BS23002 - Demo Central RND' },
-  { id: 'BS23003', label: 'BS23003 - Demo Industrial Attachment' },
-  { id: 'BS23004', label: 'BS23004 - Demo SBU' },
-];
-
 export function ReportHeader({
+  users,
   userId,
   onUserIdChange,
   periodType,
@@ -49,6 +44,8 @@ export function ReportHeader({
   isPmView = true,
   loading = false,
 }: ReportHeaderProps) {
+  const isFullPeriod = periodType === 'FULL';
+
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
@@ -72,7 +69,7 @@ export function ReportHeader({
             value={selectedVersionId ?? ''}
             onChange={(e) => onSelectVersion(e.target.value === '' ? null : e.target.value)}
           >
-            {isPmView && <option value="">Latest Live / Draft</option>}
+            {isPmView && <option value="">Working Copy / Live</option>}
             {versions.map((ver) => (
               <option key={ver.id} value={ver.id}>
                 v{ver.version} {ver.publishedAt ? '(Published)' : '(Draft)'} -{' '}
@@ -87,26 +84,34 @@ export function ReportHeader({
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
         {isPmView && (
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label htmlFor="report-user-select" className="block text-xs font-medium text-gray-700 mb-1">
               Select Trainee / User
             </label>
             <select
+              id="report-user-select"
               className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={userId}
               onChange={(e) => onUserIdChange(e.target.value)}
             >
-              {PRESET_USERS.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.label}
-                </option>
-              ))}
+              {users.length === 0 ? (
+                <option value={userId}>{userId}</option>
+              ) : (
+                users.map((u) => (
+                  <option key={u.userId} value={u.userId}>
+                    {u.userId} - {u.name} ({u.resource})
+                  </option>
+                ))
+              )}
             </select>
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">Period Type</label>
+          <label htmlFor="report-period-type" className="block text-xs font-medium text-gray-700 mb-1">
+            Period Type
+          </label>
           <select
+            id="report-period-type"
             className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             value={periodType}
             onChange={(e) => onPeriodTypeChange(e.target.value as ReportPeriodType)}
@@ -119,21 +124,29 @@ export function ReportHeader({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">Period Start</label>
+          <label htmlFor="report-period-start" className="block text-xs font-medium text-gray-700 mb-1">
+            Period Start
+          </label>
           <input
+            id="report-period-start"
             type="date"
-            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            disabled={isFullPeriod}
+            className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
             value={periodStart}
             onChange={(e) => onPeriodStartChange(e.target.value)}
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1">Period End</label>
+          <label htmlFor="report-period-end" className="block text-xs font-medium text-gray-700 mb-1">
+            Period End
+          </label>
           <div className="flex gap-2">
             <input
+              id="report-period-end"
               type="date"
-              className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={isFullPeriod}
+              className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
               value={periodEnd}
               onChange={(e) => onPeriodEndChange(e.target.value)}
             />
@@ -152,7 +165,7 @@ export function ReportHeader({
       {/* Outside Training Period Warning */}
       {inTrainingPeriod === false && outsidePeriodReason && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3 py-2 rounded flex items-center justify-between">
-          <span>⚠️ {outsidePeriodReason}</span>
+          <span>{outsidePeriodReason}</span>
           <span className="font-semibold text-amber-900">Training Period Boundary</span>
         </div>
       )}

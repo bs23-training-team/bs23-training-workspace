@@ -12,10 +12,13 @@ import { SectionNav } from './SectionNav';
 
 export function TraineeReportView() {
   const [reportsList, setReportsList] = useState<TraineePublishedReportItem[]>([]);
+  const [listSettled, setListSettled] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [reportDetail, setReportDetail] = useState<TraineePublishedReportDetail | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [settledVersionId, setSettledVersionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loading = !listSettled || (selectedVersionId !== null && settledVersionId !== selectedVersionId);
 
   useEffect(() => {
     let active = true;
@@ -32,7 +35,7 @@ export function TraineeReportView() {
         setError(err instanceof Error ? err.message : 'Failed to load reports.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setListSettled(true);
       });
 
     return () => {
@@ -45,13 +48,16 @@ export function TraineeReportView() {
     let active = true;
     getTraineeReportDetail(selectedVersionId)
       .then((detail) => {
-        if (active) setReportDetail(detail);
+        if (!active) return;
+        setReportDetail(detail);
+        setError(null);
       })
       .catch((err: unknown) => {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load report detail.');
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load report detail.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setSettledVersionId(selectedVersionId);
       });
 
     return () => {
@@ -66,7 +72,9 @@ export function TraineeReportView() {
         <div>
           <h1 className="text-xl font-bold text-gray-900">My Published Reports</h1>
           <p className="text-sm text-gray-500">
-            View approved and finalised training period evaluations from your PM.
+            {reportDetail
+              ? `${reportDetail.periodType} (${reportDetail.periodStart} - ${reportDetail.periodEnd}) · v${reportDetail.version} · Published by ${reportDetail.publishedByName} on ${new Date(reportDetail.publishedAt).toLocaleDateString()}`
+              : 'View approved and finalised training period evaluations from your PM.'}
           </p>
         </div>
 
@@ -99,7 +107,7 @@ export function TraineeReportView() {
               onClick={() => window.print()}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded transition-colors"
             >
-              📄 Print / Save PDF
+              Print / Save PDF
             </button>
           )}
         </div>

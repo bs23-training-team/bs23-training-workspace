@@ -11,6 +11,28 @@ import { toIsoDate } from './reports.validation.js';
 
 const UNAVAILABLE_TEXT = 'Data unavailable for this period';
 
+function formatExpertiseScore(expertise: {
+  marksObtained?: unknown;
+  totalMarks?: number | null;
+  score?: number | null;
+  total?: number | null;
+}): string {
+  const hasMarksObtained = expertise.marksObtained !== null && expertise.marksObtained !== undefined;
+  const hasTotalMarks = expertise.totalMarks !== null && expertise.totalMarks !== undefined;
+
+  if (hasMarksObtained) {
+    const obtained = Number(expertise.marksObtained);
+    const total = expertise.totalMarks ?? expertise.total ?? 0;
+    return `${obtained}/${total}`;
+  }
+
+  if (!hasTotalMarks && expertise.score !== null && expertise.score !== undefined) {
+    return `${expertise.score}/${expertise.total ?? 0}`;
+  }
+
+  return hasTotalMarks ? `grading pending (out of ${expertise.totalMarks})` : 'grading pending';
+}
+
 export interface AggregatedReportEvidence {
   sections: ReportSectionData[];
   visualSummary: ReportVisualSummary;
@@ -172,7 +194,7 @@ export class ReportsAggregator {
       ? [
           {
             label: 'Latest skill report',
-            value: `v${latestExpertise.version} · ${latestExpertise.level ?? 'Assessed'} (${latestExpertise.score ?? 0}/${latestExpertise.total ?? 0})`,
+            value: `v${latestExpertise.version} · ${latestExpertise.level ?? 'Assessed'} (${formatExpertiseScore(latestExpertise)})`,
             source: integrationMap.get('AI') === 'CONNECTED' ? 'connected' : 'sample',
           },
           {

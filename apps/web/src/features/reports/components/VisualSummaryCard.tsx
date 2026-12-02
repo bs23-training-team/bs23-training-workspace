@@ -1,20 +1,68 @@
 'use client';
 
 import React from 'react';
-import type { ReportVisualSummary } from '../types';
+import type { ReportDailyLatePoint, ReportVisualSummary } from '../types';
 
 interface VisualSummaryCardProps {
   summary: ReportVisualSummary | null;
 }
 
+function summarizeLatePoints(points: ReportDailyLatePoint[]) {
+  let totalMinutes = 0;
+  let lateCount = 0;
+  for (const p of points) {
+    if (p.lateMinutes !== null && p.lateMinutes > 0) {
+      totalMinutes += p.lateMinutes;
+      lateCount += 1;
+    }
+  }
+  return { totalMinutes, lateCount };
+}
+
+function LateMiniChart({ title, points }: { title: string; points: ReportDailyLatePoint[] }) {
+  if (points.length === 0) return null;
+  const maxMinutes = Math.max(15, ...points.map((p) => p.lateMinutes ?? 0));
+
+  return (
+    <div className="bg-gray-50 border border-gray-100 rounded-md p-3 space-y-2">
+      <div className="flex items-center justify-between text-[11px] text-gray-600">
+        <span className="font-medium">{title}</span>
+        <span>{points.length} record{points.length === 1 ? '' : 's'}</span>
+      </div>
+      <div className="flex items-end gap-1 h-12">
+        {points.slice(-14).map((point) => {
+          const mins = point.lateMinutes;
+          const heightPct = mins === null ? 25 : Math.max(12, Math.round((mins / maxMinutes) * 100));
+          const barClass =
+            mins === null
+              ? 'bg-gray-300'
+              : mins > 0
+                ? 'bg-amber-500'
+                : 'bg-emerald-500';
+          const label =
+            mins === null
+              ? `${point.date}: report pending`
+              : `${point.date}: ${mins}m late`;
+          return (
+            <div
+              key={`${title}-${point.date}`}
+              title={label}
+              className="flex-1 flex flex-col justify-end h-full min-w-[4px]"
+            >
+              <div className={`w-full rounded-t ${barClass}`} style={{ height: `${heightPct}%` }} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function VisualSummaryCard({ summary }: VisualSummaryCardProps) {
   if (!summary) return null;
 
-  const totalOfficeLateMinutes = summary.officeLateMinutes.reduce((acc, m) => acc + m, 0);
-  const lateOfficeDaysCount = summary.officeLateMinutes.filter((m) => m > 0).length;
-
-  const totalMeetingLateMinutes = summary.meetingLateMinutes.reduce((acc, m) => acc + m, 0);
-  const lateMeetingCount = summary.meetingLateMinutes.filter((m) => m > 0).length;
+  const office = summarizeLatePoints(summary.officeLateMinutes);
+  const meeting = summarizeLatePoints(summary.meetingLateMinutes);
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
@@ -86,17 +134,28 @@ export function VisualSummaryCard({ summary }: VisualSummaryCardProps) {
           <p className="text-xs font-medium text-gray-700">Late Delays</p>
           <div className="mt-1 space-y-0.5 text-xs text-gray-800">
             <div>
-              Office: <span className="font-semibold">{totalOfficeLateMinutes}m</span>{' '}
-              <span className="text-gray-500 text-[10px]">({lateOfficeDaysCount} day{lateOfficeDaysCount === 1 ? '' : 's'})</span>
+              Office: <span className="font-semibold">{office.totalMinutes}m</span>{' '}
+              <span className="text-gray-500 text-[10px]">
+                ({office.lateCount} day{office.lateCount === 1 ? '' : 's'})
+              </span>
             </div>
             <div>
-              Teams: <span className="font-semibold">{totalMeetingLateMinutes}m</span>{' '}
-              <span className="text-gray-500 text-[10px]">({lateMeetingCount} meeting{lateMeetingCount === 1 ? '' : 's'})</span>
+              Teams: <span className="font-semibold">{meeting.totalMinutes}m</span>{' '}
+              <span className="text-gray-500 text-[10px]">
+                ({meeting.lateCount} meeting{meeting.lateCount === 1 ? '' : 's'})
+              </span>
             </div>
           </div>
           <p className="text-[10px] text-gray-500 mt-1">Missing ERP is not an absence</p>
         </div>
       </div>
+
+      {(summary.officeLateMinutes.length > 0 || summary.meetingLateMinutes.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <LateMiniChart title="Office Late Minutes (Daily)" points={summary.officeLateMinutes} />
+          <LateMiniChart title="Teams Meeting Late Minutes" points={summary.meetingLateMinutes} />
+        </div>
+      )}
     </div>
   );
 }

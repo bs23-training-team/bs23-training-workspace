@@ -6,10 +6,13 @@ import type {
   ReportPeriodType,
   ReportSectionData,
   SendEmailPayload,
+  UserListItem,
 } from '../types';
 import {
   generatePdf,
   getPmReport,
+  getReportVersion,
+  listManagedUsers,
   prepareReport,
   publishReport,
   retryReportEmail,
@@ -22,16 +25,30 @@ import { ReportSectionItem } from './ReportSectionItem';
 import { SectionNav } from './SectionNav';
 import { EmailHistoryModal } from './EmailHistoryModal';
 
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function PmReportView() {
+  const [users, setUsers] = useState<UserListItem[]>([]);
   const [userId, setUserId] = useState('BS23001');
   const [periodType, setPeriodType] = useState<ReportPeriodType>('WEEKLY');
-  const [periodStart, setPeriodStart] = useState('2026-11-01');
-  const [periodEnd, setPeriodEnd] = useState('2026-11-07');
+  const [periodStart, setPeriodStart] = useState(() => daysAgoIso(6));
+  const [periodEnd, setPeriodEnd] = useState(() => todayIso());
 
-  const [loading, setLoading] = useState(false);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [versionLoading, setVersionLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [pdfGenerating, setPdfGenerating] = useState(false);
+  const [versionNote, setVersionNote] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [reportData, setReportData] = useState<PmReportResponse | null>(null);
@@ -39,8 +56,28 @@ export function PmReportView() {
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
 
+  const queryKey = `${userId}|${periodType}|${periodStart}|${periodEnd}`;
+  const loading = manualLoading || (Boolean(userId.trim()) && settledKey !== queryKey);
+
+  useEffect(() => {
+    let active = true;
+    listManagedUsers()
+      .then((managed) => {
+        if (!active || managed.length === 0) return;
+        setUsers(managed);
+        setUserId((prev) => (managed.some((u) => u.userId === prev) ? prev : managed[0]!.userId));
+      })
+      .catch(() => {
+        // Fallback to default userId input if directory fetch fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const fetchCurrentReport = useCallback(async () => {
-    setLoading(true);
+    if (!userId.trim()) return;
+    setManualLoading(true);
     setStatusMessage(null);
     try {
       const data = await getPmReport({
@@ -51,19 +88,22 @@ export function PmReportView() {
       });
       setReportData(data);
       setSelectedVersionId(null);
-      setCurrentSections(data.liveSections);
+      setCurrentSections(data.report?.sections ?? data.liveSections);
     } catch (err: unknown) {
       setStatusMessage({
         type: 'error',
         text: err instanceof Error ? err.message : 'Failed to fetch report.',
       });
     } finally {
-      setLoading(false);
+      setSettledKey(queryKey);
+      setManualLoading(false);
     }
-  }, [userId, periodType, periodStart, periodEnd]);
+  }, [userId, periodType, periodStart, periodEnd, queryKey]);
 
   useEffect(() => {
+    if (!userId.trim()) return;
     let active = true;
+
     getPmReport({
       userId,
       periodType,
@@ -74,7 +114,8 @@ export function PmReportView() {
         if (!active) return;
         setReportData(data);
         setSelectedVersionId(null);
-        setCurrentSections(data.liveSections);
+        setCurrentSections(data.report?.sections ?? data.liveSections);
+        setStatusMessage(null);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -84,26 +125,49 @@ export function PmReportView() {
         });
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setSettledKey(queryKey);
       });
 
     return () => {
       active = false;
     };
-  }, [userId, periodType, periodStart, periodEnd]);
+  }, [userId, periodType, periodStart, periodEnd, queryKey]);
 
-  const handleSelectVersion = (versionId: string | null) => {
+  const handleSelectVersion = async (versionId: string | null) => {
     setSelectedVersionId(versionId);
+    setStatusMessage(null);
     if (!versionId) {
       if (reportData) {
-        setCurrentSections(reportData.liveSections);
+        setCurrentSections(reportData.report?.sections ?? reportData.liveSections);
       }
       return;
     }
-    const foundVer = reportData?.versions.find((v) => v.id === versionId);
-    if (foundVer) {
-      setCurrentSections(foundVer.sections);
+
+    const reportId = reportData?.report?.id;
+    if (!reportId) return;
+
+    setVersionLoading(true);
+    try {
+      const detail = await getReportVersion(reportId, versionId);
+      setCurrentSections(detail.sections);
+    } catch (err: unknown) {
+      setSelectedVersionId(null);
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to load selected report version.',
+      });
+    } finally {
+      setVersionLoading(false);
     }
+  };
+
+  const handleResetToLive = () => {
+    if (!reportData) return;
+    setCurrentSections(reportData.liveSections);
+    setStatusMessage({
+      type: 'success',
+      text: 'Loaded fresh live metrics into the working copy. Save Draft or Publish to persist.',
+    });
   };
 
   const handleNoteChange = (index: number, newNote: string) => {
@@ -116,7 +180,6 @@ export function PmReportView() {
     });
   };
 
-  // Helper to ensure an existing report record ID is available
   const getOrCreateReportId = async (): Promise<string> => {
     if (reportData?.report?.id) {
       return reportData.report.id;
@@ -135,7 +198,8 @@ export function PmReportView() {
     setStatusMessage(null);
     try {
       const reportId = await getOrCreateReportId();
-      await saveReportVersion(reportId, currentSections);
+      await saveReportVersion(reportId, currentSections, versionNote || undefined);
+      setVersionNote('');
       setStatusMessage({ type: 'success', text: 'New draft version saved successfully.' });
       await fetchCurrentReport();
     } catch (err: unknown) {
@@ -153,8 +217,15 @@ export function PmReportView() {
     setStatusMessage(null);
     try {
       const reportId = await getOrCreateReportId();
-      await publishReport(reportId, { sections: currentSections });
-      setStatusMessage({ type: 'success', text: 'Report published successfully and is now visible to the user.' });
+      await publishReport(reportId, {
+        sections: currentSections,
+        ...(versionNote.trim() ? { note: versionNote.trim() } : {}),
+      });
+      setVersionNote('');
+      setStatusMessage({
+        type: 'success',
+        text: 'Report published successfully and is now visible to the user.',
+      });
       await fetchCurrentReport();
     } catch (err: unknown) {
       setStatusMessage({
@@ -212,17 +283,21 @@ export function PmReportView() {
   };
 
   const isReadOnly = selectedVersionId !== null;
+  const selectedUser = users.find((u) => u.userId === userId);
+  const resolvedPeriodStart = reportData?.period.periodStart ?? periodStart;
+  const resolvedPeriodEnd = reportData?.period.periodEnd ?? periodEnd;
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
       {/* Header & Filters */}
       <ReportHeader
+        users={users}
         userId={userId}
         onUserIdChange={setUserId}
         periodType={periodType}
         onPeriodTypeChange={setPeriodType}
-        periodStart={periodStart}
-        periodEnd={periodEnd}
+        periodStart={periodType === 'FULL' ? resolvedPeriodStart : periodStart}
+        periodEnd={periodType === 'FULL' ? resolvedPeriodEnd : periodEnd}
         onPeriodStartChange={setPeriodStart}
         onPeriodEndChange={setPeriodEnd}
         onLoadReport={fetchCurrentReport}
@@ -233,7 +308,7 @@ export function PmReportView() {
         inTrainingPeriod={reportData?.period.inTrainingPeriod}
         outsidePeriodReason={reportData?.period.outsidePeriodReason}
         isPmView={true}
-        loading={loading}
+        loading={loading || versionLoading}
       />
 
       {/* Status banner */}
@@ -266,54 +341,85 @@ export function PmReportView() {
           ))}
 
           {/* Action Bar at the end of Section 7 */}
-          <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div className="text-xs text-gray-500">
-              {isReadOnly ? (
-                <span className="text-amber-700 font-semibold">Viewing a saved version in read-only mode.</span>
-              ) : (
-                <span>Every save creates a new draft version. Publish makes it visible to the trainee.</span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsEmailModalOpen(true)}
-                className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors"
-              >
-                ✉ Email Report ({reportData?.mailDeliveries.length ?? 0})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleMakePdf}
-                disabled={pdfGenerating}
-                className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
-              >
-                {pdfGenerating ? 'Generating PDF...' : '📄 Make PDF'}
-              </button>
-
-              {!isReadOnly && (
-                <>
+          <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+            {!isReadOnly && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <label htmlFor="report-version-note" className="text-xs font-medium text-gray-700 shrink-0">
+                  Version Note (optional):
+                </label>
+                <input
+                  id="report-version-note"
+                  type="text"
+                  value={versionNote}
+                  onChange={(e) => setVersionNote(e.target.value)}
+                  placeholder="e.g. Updated after RND review"
+                  className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {reportData?.report && (
                   <button
                     type="button"
-                    onClick={handleSaveDraft}
-                    disabled={saving}
-                    className="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
+                    onClick={handleResetToLive}
+                    className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium px-3 py-1.5 rounded transition-colors shrink-0"
                   >
-                    {saving ? 'Saving...' : '💾 Save Draft'}
+                    Refresh Live Evidence
                   </button>
+                )}
+              </div>
+            )}
 
-                  <button
-                    type="button"
-                    onClick={handlePublish}
-                    disabled={publishing}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors disabled:opacity-50"
-                  >
-                    {publishing ? 'Publishing...' : '🚀 Publish Report'}
-                  </button>
-                </>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="text-xs text-gray-500">
+                {isReadOnly ? (
+                  <span className="text-amber-700 font-semibold">
+                    Viewing a saved version in read-only mode.
+                  </span>
+                ) : (
+                  <span>
+                    Every save creates a new draft version. Publish makes it visible to the user.
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(true)}
+                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors"
+                >
+                  Email Report ({reportData?.mailDeliveries.length ?? 0})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleMakePdf}
+                  disabled={pdfGenerating}
+                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
+                >
+                  {pdfGenerating ? 'Generating PDF...' : 'Make PDF'}
+                </button>
+
+                {!isReadOnly && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      disabled={saving}
+                      className="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
+                    >
+                      {saving ? 'Saving...' : 'Save Draft'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handlePublish}
+                      disabled={publishing}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors disabled:opacity-50"
+                    >
+                      {publishing ? 'Publishing...' : 'Publish Report'}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </main>
@@ -323,15 +429,19 @@ export function PmReportView() {
       </div>
 
       {/* Email History & Composer Modal */}
-      <EmailHistoryModal
-        isOpen={isEmailModalOpen}
-        onClose={() => setIsEmailModalOpen(false)}
-        mailDeliveries={reportData?.mailDeliveries ?? []}
-        onSendEmail={handleSendEmail}
-        onRetryDelivery={handleRetryEmail}
-        defaultRecipient="hr@bs23.test"
-        defaultSubject={`Training Period Report - ${reportData?.user.name ?? userId} (${periodType})`}
-      />
+      {isEmailModalOpen && (
+        <EmailHistoryModal
+          key={`${userId}-${periodType}-${selectedVersionId ?? 'latest'}`}
+          onClose={() => setIsEmailModalOpen(false)}
+          mailDeliveries={reportData?.mailDeliveries ?? []}
+          versions={reportData?.versions ?? []}
+          selectedVersionId={selectedVersionId}
+          onSendEmail={handleSendEmail}
+          onRetryDelivery={handleRetryEmail}
+          defaultRecipient={selectedUser?.email ?? ''}
+          defaultSubject={`Training Period Report - ${reportData?.user.name ?? userId} (${periodType})`}
+        />
+      )}
     </div>
   );
 }

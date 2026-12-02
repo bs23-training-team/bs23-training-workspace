@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { SubmittedAnswerReview } from "../components/submitted-answer-review";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui/ui";
-import { api, ApiError, assessmentError, intakePath, type Assessment, type Recommendation, type Report, type Retake } from "../api";
+import { api, ApiError, assessmentError, intakePath, type Assessment, type ProctorReport, type Recommendation, type Report, type Retake } from "../api";
 
 type ResultVersion = { id: string; version: number };
 
@@ -59,6 +59,48 @@ export function LatestResults({ assessment }: { assessment: Assessment }) {
 
 export function PmAssessmentResults({ assessment }: { assessment: Assessment }) {
   return <Results key={assessment.id} attempt={assessment} current manager canGenerate />;
+}
+
+const proctoringLabels = {
+  AWAY: "Left the assessment tab or window",
+  QUESTION_COPY: "Copied question text",
+  ANSWER_PASTE: "Pasted into a written answer",
+} as const;
+
+function PmProctoringReport({ id }: { id: string }) {
+  const [report, setReport] = useState<ProctorReport>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void api<ProctorReport>(intakePath(id) + "/proctoring")
+      .then(value => { if (active) setReport(value); })
+      .catch(cause => { if (active) setError(assessmentError(cause)); });
+    return () => { active = false; };
+  }, [id]);
+
+  return <Card title="Proctoring report">
+    {error && <Alert tone="red">{error}</Alert>}
+    {!report && !error && <Loading label="Loading proctoring report…" />}
+    {report && <>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {Object.entries(proctoringLabels).map(([rule, label]) => <div key={rule} className="rounded-lg bg-slate-50 p-3">
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className="text-lg font-semibold">{report.counts[rule] ?? 0}</dd>
+        </div>)}
+      </dl>
+      {report.events.length === 0 ? <p className="mt-3 text-sm text-muted">No proctoring events recorded.</p> :
+        <ol className="mt-3 divide-y divide-slate-200">
+          {report.events.map((event, index) => <li key={index} className="py-2">
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <span className="font-medium">{proctoringLabels[event.rule as keyof typeof proctoringLabels] ?? event.rule}</span>
+              <time dateTime={event.occurredAt} className="text-muted">{new Date(event.occurredAt).toLocaleString()}</time>
+            </div>
+            {event.question && <p className="mt-1 text-sm text-muted">{event.question.text}</p>}
+          </li>)}
+        </ol>}
+    </>}
+  </Card>;
 }
 
 function Results({ attempt, current, manager = false, canGenerate = false }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean }) {
@@ -123,6 +165,7 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
         {pending || (report ? "Generate course suggestions" : "Generate results")}
       </Button>}
     </Card>
+    {manager && <PmProctoringReport id={attempt.id} />}
     <SubmittedAnswerReview id={attempt.id} manager={manager} graded={!!grade} />
     {suggestions && <Card title="Course suggestions">
       {suggestions.length === 0 && <p>No course suggestions for the skills assessed in this attempt.</p>}

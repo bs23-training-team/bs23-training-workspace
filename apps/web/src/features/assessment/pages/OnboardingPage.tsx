@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui/ui";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { api, ApiError, assessmentError, currentAssessment, intakePath, type Answer, type Assessment, type Question, type Timer } from "../api";
 import { IntakeForm } from "../components/intake-form";
@@ -23,6 +24,7 @@ export default function OnboardingPage() {
   const attemptId = useRef<string | null>(null);
   const [exam, setExam] = useState<{ questions: Question[]; answers: Record<string, Answer>; timer: Timer }>();
   const [busy, setBusy] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
   const [error, setError] = useState("");
   const [signInNeeded, setSignInNeeded] = useState(false);
   const [preparationError, setPreparationError] = useState("");
@@ -158,11 +160,44 @@ export default function OnboardingPage() {
           retryPreparation(value => value + 1);
         }}>Retry preparation</Button>
       </div> : <p role="status" className="mb-4 text-sm text-muted">Preparing questions…</p>)}
-      <Button disabled={!assessment.questionsGeneratedAt} loading={busy} onClick={() => void action(async () => {
-        const path = intakePath(assessment.id);
-        await api(path + "/start", "POST");
-        await refresh();
-      })}>Start assessment</Button>
+      <Button disabled={!assessment.questionsGeneratedAt} loading={busy} onClick={() => setConfirmStart(true)}>
+        Start assessment
+      </Button>
+      <Dialog
+        open={confirmStart && !!assessment.questionsGeneratedAt}
+        title="Before you start"
+        onClose={() => setConfirmStart(false)}
+        footer={<Button onClick={() => {
+          setConfirmStart(false);
+          void action(async () => {
+            await api(intakePath(assessment.id) + "/start", "POST");
+            await refresh();
+          });
+        }}>Start exam</Button>}
+      >
+        <div className="space-y-4 text-sm">
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-muted">Time allowed</dt>
+              <dd className="font-semibold">{assessment.durationMin} minutes</dd>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-3">
+              <dt className="text-muted">Total marks</dt>
+              <dd className="font-semibold">{assessment.totalMarks}</dd>
+            </div>
+          </dl>
+          <div>
+            <p className="font-semibold">Proctoring rules</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>Stay on the assessment tab and keep the window focused.</li>
+              <li>Do not copy question text.</li>
+              <li>Type written answers directly without pasting.</li>
+            </ul>
+            <p className="mt-2 text-muted">These events are recorded for the PM to review.</p>
+          </div>
+          <p>The timer starts when you select Start exam. Save each written answer before submitting.</p>
+        </div>
+      </Dialog>
     </Card>}
     {assessment?.status === "SUBMITTED" && <SubmittedAnswerReview key={assessment.id} id={assessment.id} title="Step 2 — Answer review" />}
     {assessment?.status === "SUBMITTED" && <Card title="Step 3 — Skill analysis">

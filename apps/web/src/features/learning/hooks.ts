@@ -5,6 +5,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { errorText, getCourse, getLesson, getRoadmap, getTopic } from "./api";
+import {
+  getAssignmentProgress,
+  getAssignments,
+  getMyAssignment,
+  getMyAssignments,
+  type AssignmentProgress,
+  type PmAssignment,
+  type TraineeAssignment,
+} from "./assignment-api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -71,3 +80,17 @@ export function useLesson(courseId: string, lessonId: string) {
   const read = useCallback(() => getLesson(courseId, lessonId), [courseId, lessonId]);
   return useRead(read);
 }
+
+// ---------- The assignment screens ----------
+
+/** Every assignment the learner may answer. */
+export const useMyAssignments = () => useRead(getMyAssignments);
+
+/** One assignment the learner may answer. */
+export const useMyAssignment = (assignmentId: string) => useRead(() => getMyAssignment(assignmentId));
+
+/** The progress of the learner over every assignment. */
+export const useAssignmentProgress = () => useRead<AssignmentProgress>(getAssignmentProgress);
+
+/** Every assignment of the workspace, as the PM reads it. */
+export const usePmAssignments = () => useRead<PmAssignment[]>(getAssignments);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   PmReportResponse,
   ReportPeriodType,
@@ -24,6 +24,31 @@ import { VisualSummaryCard } from './VisualSummaryCard';
 import { ReportSectionItem } from './ReportSectionItem';
 import { SectionNav } from './SectionNav';
 import { EmailHistoryModal } from './EmailHistoryModal';
+
+const PERIOD_LABELS: Record<ReportPeriodType, string> = {
+  WEEKLY: 'Weekly',
+  BIWEEKLY: 'Bi-Weekly',
+  MONTHLY: 'Monthly',
+  FULL: 'Full Period',
+};
+
+function sanitizePdfTitlePart(value: string): string {
+  return value
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildReportPdfDocumentTitle(params: {
+  traineeName: string;
+  periodType: ReportPeriodType;
+  periodStart: string;
+  periodEnd: string;
+}): string {
+  const safeName = sanitizePdfTitlePart(params.traineeName) || 'Trainee';
+  const periodLabel = PERIOD_LABELS[params.periodType] ?? params.periodType;
+  return `${safeName} - ${periodLabel} Report (${params.periodStart} to ${params.periodEnd})`;
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -55,9 +80,41 @@ export function PmReportView() {
   const [currentSections, setCurrentSections] = useState<ReportSectionData[]>([]);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const originalTitleRef = useRef<string | null>(null);
 
   const queryKey = `${userId}|${periodType}|${periodStart}|${periodEnd}`;
   const loading = manualLoading || (Boolean(userId.trim()) && settledKey !== queryKey);
+  const selectedUser = users.find((u) => u.userId === userId);
+  const resolvedPeriodStart = reportData?.period.periodStart ?? periodStart;
+  const resolvedPeriodEnd = reportData?.period.periodEnd ?? periodEnd;
+  const activeTraineeName =
+    reportData?.user.userId === userId
+      ? reportData.user.name
+      : selectedUser?.name ?? '';
+  const reportDocumentTitle = activeTraineeName
+    ? buildReportPdfDocumentTitle({
+        traineeName: activeTraineeName,
+        periodType,
+        periodStart: resolvedPeriodStart,
+        periodEnd: resolvedPeriodEnd,
+      })
+    : null;
+
+  useEffect(() => {
+    if (originalTitleRef.current === null) {
+      originalTitleRef.current = document.title;
+    }
+    if (reportDocumentTitle) {
+      document.title = reportDocumentTitle;
+    } else if (originalTitleRef.current !== null) {
+      document.title = originalTitleRef.current;
+    }
+    return () => {
+      if (originalTitleRef.current !== null) {
+        document.title = originalTitleRef.current;
+      }
+    };
+  }, [reportDocumentTitle]);
 
   useEffect(() => {
     let active = true;
@@ -255,6 +312,14 @@ export function PmReportView() {
         type: 'success',
         text: `PDF generated: ${pdf.filePath}. Ready for export.`,
       });
+      document.title =
+        reportDocumentTitle ??
+        buildReportPdfDocumentTitle({
+          traineeName: reportData.user.name || selectedUser?.name || reportData.user.userId,
+          periodType,
+          periodStart: resolvedPeriodStart,
+          periodEnd: resolvedPeriodEnd,
+        });
       window.print();
     } catch (err: unknown) {
       setStatusMessage({
@@ -283,9 +348,6 @@ export function PmReportView() {
   };
 
   const isReadOnly = selectedVersionId !== null;
-  const selectedUser = users.find((u) => u.userId === userId);
-  const resolvedPeriodStart = reportData?.period.periodStart ?? periodStart;
-  const resolvedPeriodEnd = reportData?.period.periodEnd ?? periodEnd;
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6 print:max-w-none print:p-0">

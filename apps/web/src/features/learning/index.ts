@@ -13,4 +13,37 @@ export {
   LearnerTopicView,
 } from "./components/learner-roadmap";
 export { completeLesson, errorText, getCourse, getLesson, getRoadmap, getTopic, setTopicState } from "./api";
-export { useCourse, useLesson, useRoadmap, useTopic } from "./hooks";
+export {
+  LearnerAssignmentBackLink,
+  LearnerAssignmentList,
+  LearnerAssignmentProgress,
+  LearnerAssignmentView,
+} from "./components/learner-assignments";
+export { AssignmentIcon, PmAssignmentList } from "./components/pm-assignments";
+export {
+  approveAssignment,
+  createAssignment,
+  errorText as assignmentErrorText,
+  evaluateSubmission,
+  generateAssignment,
+  getAssignment,
+  getAssignmentProgress,
+  getAssignments,
+  getMyAssignment,
+  getMyAssignments,
+  gradeSubmission,
+  publishAssignment,
+  rejectAssignment,
+  requestAssignmentRevision,
+  submitAssignment,
+} from "./assignment-api";
+export {
+  useAssignmentProgress,
+  useCourse,
+  useLesson,
+  useMyAssignment,
+  useMyAssignments,
+  usePmAssignments,
+  useRoadmap,
+  useTopic,
+} from "./hooks";

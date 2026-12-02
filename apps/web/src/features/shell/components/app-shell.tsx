@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { useDB, resetDemoData } from "@/lib/mock/store";
 import { alertStaleOwnerApprovals } from "@/features/sprint";
-import { archiveExpiredTrainees, PmSearch } from "@/features/directory";
+import { archiveExpiredTrainees, PmSearch, usePmProfile } from "@/features/directory";
 import { currentUser } from "@/lib/mock/selectors";
 import { homeFor, logout, useApiSession } from "@/features/auth";
 import { currentAssessment } from "@/features/assessment/api";
@@ -70,6 +70,8 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
   // used for display.
   const session = useApiSession();
   const user = currentUser(db);
+  // A PM's own name and picture come from the API (they are saved there); the mock mirror has neither picture.
+  const pmProfile = usePmProfile(role === "PM");
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -240,9 +242,9 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
           {!hideNav && <NotificationBell key={user.id} userId={user.id} showAssessment={role === "PM"} />}
           <div className="relative" ref={menuRef}>
             <button onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100" aria-haspopup="menu" aria-expanded={menu}>
-              <Avatar name={user.name} src={user.photoUrl} size={32} />
+              <Avatar name={pmProfile?.name ?? user.name} src={pmProfile?.photoPath ?? user.photoUrl} size={32} />
               <span className="hidden text-left sm:block">
-                <span className="block text-sm font-medium leading-tight">{user.name}</span>
+                <span className="block text-sm font-medium leading-tight">{pmProfile?.name ?? user.name}</span>
                 <span className="block text-xs text-muted">{user.role === "PM" ? "PM" : myProfile ? `${RESOURCE_LABEL[myProfile.resource]} · ${myProfile.traineeId}` : ""}</span>
               </span>
             </button>

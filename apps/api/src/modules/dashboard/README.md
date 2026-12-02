@@ -16,16 +16,21 @@ module's `computeDayStatuses` (imported directly, because `AttendanceModule` exp
 that days are never counted a second way). Other modules' tables are read, never written
 (docs/architecture.md §3.3 rule 5).
 
-## Suggested layout
+## Files
 
 ```
 dashboard/
-├── dashboard.module.ts          # DashboardModule: already registered in src/app.module.ts
-├── dashboard.controller.ts      # HTTP routes (thin: validate input, call the service)
-├── dashboard.service.ts         # business rules (uses PrismaService)
-├── dto/                      # request/response classes; shared shapes go to packages/contracts
-└── dashboard.service.spec.ts    # tests (Vitest)
+├── dashboard.module.ts           # imports IdentityModule (guards) and LearningModule (course progress)
+├── dashboard.controller.ts       # the two routes
+├── dashboard.actor.ts            # the caller, read from req.user
+├── dashboard.service.ts          # the figures of both dashboards (reads only)
+├── dashboard.attendance.ts       # day statuses of several users in one batch
+├── dashboard.rules.ts            # pure rules: sectors, attendance tally, sector growth
+├── dashboard.controller.spec.ts  # tests (Vitest)
+└── dashboard.service.spec.ts     # tests (Vitest)
 ```
+
+The shared response types are in `packages/contracts/src/dashboard/`.
 
 ## Rules
 

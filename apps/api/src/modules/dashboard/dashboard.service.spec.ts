@@ -185,6 +185,19 @@ describe('DashboardService.traineeDashboard', () => {
     expect(prisma.attempt.findMany.mock.calls[0][0].where).toMatchObject({ userId: 'BS0001', workspaceId: 'ws1' });
   });
 
+  it('counts an offline attempt as submitted but leaves it out of the average', async () => {
+    const { service, prisma, learning } = setup();
+    learning.getRoadmap.mockResolvedValue({ overall: { contentPct: 0 }, courses: [course('c1', 0)] });
+    prisma.questionSet.findMany.mockResolvedValue([{ id: 's1', courseId: 'c1', title: 'Quiz 1' }]);
+    prisma.attempt.findMany.mockResolvedValue([
+      { questionSetId: 's1', status: 'PENDING_OFFLINE', finalScore: null, objectiveScore: 0, objectiveTotal: 4 },
+    ]);
+
+    const result = await service.traineeDashboard(USER);
+
+    expect(result.assessments).toMatchObject({ completed: 1, upcoming: 0, attempts: 1, average: null });
+  });
+
   it('picks the current course, its next lesson and the next assessment', async () => {
     const { service, prisma, learning } = setup();
     const lesson = (id: string, completed: boolean) => ({ id, title: `Lesson ${id}`, completed });

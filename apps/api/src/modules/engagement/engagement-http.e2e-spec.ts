@@ -101,6 +101,7 @@ describe('engagement HTTP routes (database, req.user set by the test)', () => {
 
   afterAll(async () => {
     await clean();
+    await prisma.notification.deleteMany({ where: { workspaceId } });
     await prisma.user.deleteMany({ where: { workspaceId } });
     await prisma.xpRule.deleteMany({ where: { workspaceId } });
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });

@@ -25,7 +25,7 @@ engagement/
 ├── kudos/                          # kudos.service.ts, kudos-rules.ts (pure), kudos-query.service.ts + .module.ts (IF-04)
 ├── leaderboard/                    # leaderboard.service.ts, leaderboard-rank.ts (pure), preference service
 ├── quests/                         # quests.service.ts, quest-input.ts (pure)
-├── ports/                          # notification port (a no-op stand-in until E01 ships)
+├── ports/                          # notification port (implemented by E01's NotificationsService)
 ├── testing/                        # fakes used only by tests
 ├── paging.ts                       # shared cursor paging (re-exported from growth-core)
 └── engagement-boundaries.spec.ts   # guard: no direct XpEvent / Level / XpRule access

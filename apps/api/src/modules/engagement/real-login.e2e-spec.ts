@@ -83,6 +83,7 @@ describe('engagement HTTP routes with the real login (database, E01 guard)', () 
     await prisma.session.deleteMany({ where: { workspaceId } });
     await prisma.authToken.deleteMany({ where: { workspaceId } });
     await prisma.credential.deleteMany({ where: { workspaceId } });
+    await prisma.notification.deleteMany({ where: { workspaceId } });
     await prisma.user.deleteMany({ where: { workspaceId } });
     await prisma.pm.deleteMany({ where: { workspaceId } });
     await prisma.xpRule.deleteMany({ where: { workspaceId } });

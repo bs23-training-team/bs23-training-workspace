@@ -1,4 +1,80 @@
 // Owner: E01. Types shared by apps/api and apps/web for the dashboard module.
 // Already re-exported from src/index.ts: do not edit that file.
 
-export {};
+/** A skill sector. A user's position decides it; QA belongs to `sqa`. */
+export type DashboardSector = 'frontend' | 'backend' | 'fullstack' | 'sqa' | 'other';
+
+/** Day counts by the dashboard's attendance rule. */
+export interface DashboardAttendanceTally {
+  /** On time: a record with no late minutes. */
+  present: number;
+  /** A record with late minutes. */
+  late: number;
+  wfh: number;
+  absent: number;
+  leave: number;
+  /** Working days with no ERP data yet, today included while it has not ended. Not counted in `rate`. */
+  notSynced: number;
+  /** present + late + wfh + absent + leave + notSynced */
+  workdays: number;
+  /** (present + late + wfh) ÷ (present + late + wfh + absent), whole percent. null when nothing is countable. */
+  rate: number | null;
+}
+
+export interface DashboardSectorGrowthRow {
+  sector: DashboardSector;
+  /** Active users of the PM in this sector. */
+  trainees: number;
+  /** Average skill score per month, in the order of `months`. A missing month repeats the one before. */
+  values: number[];
+  base: number;
+  current: number;
+  /** (current − base) ÷ base × 100; 0 when base is 0. */
+  growth: number;
+  growthSeries: number[];
+}
+
+/** GET /dashboard/pm. Every figure covers only the users the signed-in PM manages. */
+export interface PmDashboardResponse {
+  /** Today in Asia/Dhaka, YYYY-MM-DD. */
+  today: string;
+  /** Weekend or public holiday. */
+  isHoliday: boolean;
+  users: { total: number; active: number; inactive: number };
+  /** Active users per sector. `other` is listed only when it has users. */
+  sectors: { sector: DashboardSector; count: number }[];
+  suggestedCourses: number;
+  pendingCourseRequests: number;
+  attendance: DashboardAttendanceTally;
+  topPerformers: { userId: string; name: string; sector: DashboardSector; marks: number; total: number }[];
+  /** Course assignments of active users. Completed = every lesson done. */
+  courses: { active: number; completed: number };
+  /** One per active user, assigned course and approved question set. */
+  exams: { submitted: number; inProgress: number; overdue: number };
+  sprint: { done: number; notDone: number; eligible: number };
+  growth: { months: string[]; rows: DashboardSectorGrowthRow[] };
+}
+
+/** GET /dashboard/me. The signed-in user's own figures. */
+export interface TraineeDashboardResponse {
+  today: string;
+  courses: { total: number; completed: number; inProgress: number; upcoming: number; overall: number };
+  /** The started, unfinished course that is due first. */
+  current: {
+    courseId: string;
+    title: string;
+    pct: number;
+    nextUp: { moduleId: string; lessonId: string; title: string } | null;
+  } | null;
+  assessments: {
+    total: number;
+    completed: number;
+    upcoming: number;
+    attempts: number;
+    /** Mean percentage of every scored attempt, null when there is none. */
+    average: number | null;
+    next: { setId: string; title: string } | null;
+  };
+  /** From the first day of this month to today. */
+  attendance: DashboardAttendanceTally & { from: string; notSyncedDays: string[] };
+}

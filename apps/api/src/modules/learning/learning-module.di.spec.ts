@@ -10,6 +10,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { CourseLessonContentAdapter } from './content/course-lesson-content.adapter.js';
 import { LESSON_CONTENT_PORT } from './content/lesson-content.port.js';
 import { LearningModule } from './learning.module.js';
+import { ensureLearningTestJwtSecrets } from './testing/test-env.js';
 
 /**
  * The runtime wiring of the lesson-content port.
@@ -29,6 +30,11 @@ import { LearningModule } from './learning.module.js';
  * - E04's `CourseService` is reachable through `CourseModule`.
  */
 describe('LearningModule — the lesson content port at runtime', () => {
+    // The module below imports E01's IdentityModule, which refuses to start without two different
+    // JWT secrets of at least 32 characters each. CI sets those only for the e2e job, so the
+    // unit-test job supplies its own throwaway values before the container is created.
+    ensureLearningTestJwtSecrets();
+
     let built: TestingModule | undefined;
 
     beforeAll(async () => {

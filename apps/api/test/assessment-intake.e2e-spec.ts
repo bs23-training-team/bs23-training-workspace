@@ -9,7 +9,6 @@ import type { UserResource } from '../src/generated/prisma/enums.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { AssessmentModule } from '../src/modules/assessment/assessment.module.js';
 import { proposalEvidence, validateCourseProposals } from '../src/modules/assessment/expertise-course-proposals.js';
-import type { ExpertiseSkillResultsService } from '../src/modules/assessment/expertise-skill-results.service.js';
 import { ExpertiseSubmissionJob } from '../src/modules/assessment/expertise-submission.job.js';
 import { ExpertiseSubmissionService } from '../src/modules/assessment/expertise-submission.service.js';
 import { openRouterJson } from '../src/modules/assessment/openrouter.js';
@@ -41,19 +40,22 @@ const configuration = { durationMin: 15, totalMarks: 20 };
 
 vi.mock('../src/modules/assessment/openrouter.js', () => ({ openRouterJson: vi.fn() }));
 
-it('covers every assessed skill gap even when the model omits a skill or suggests a broad course', () => {
-  const skills: Awaited<ReturnType<ExpertiseSkillResultsService['read']>>['skills'] =
-    ['React', 'SQL', 'CSS', 'Git'].map(name => ({
-      skillId: name, name, status: 'DEVELOPING', priority: 'MEDIUM',
-      total: 2, correct: 1, skipped: 0, marksAwarded: 3, marksPossible: 5, percentage: 60,
-    }));
-  const evidence = proposalEvidence(null, skills);
+it('recommends topics below 80 percent in score order, including all-skipped topics', () => {
+  const scores = { React: 70, Docker: 0, SQL: 45, Git: 80, CSS: 85 };
+  const questions = Object.keys(scores).map(topic => ({ questionId: topic, topic, marks: 100 }));
+  const answers = Object.entries(scores).map(([questionId, score]) => ({
+    questionId, marksAwarded: new Prisma.Decimal(score),
+  }));
+  const evidence = proposalEvidence(questions, answers);
+  expect(evidence.map(({ skill, percentage }) => [skill, percentage])).toEqual([
+    ['Docker', 0], ['SQL', 45], ['React', 70],
+  ]);
   const recommendations = validateCourseProposals({ recommendations: [
-    { title: 'React Hooks Practice', skillReference: 1, reason: 'Practise React hooks.' },
+    { title: 'React Hooks Practice', skillReference: 3, reason: 'Practise React hooks.' },
     { title: 'Full Stack Bootcamp', skillReference: 2, reason: 'Practise database queries.' },
   ] }, evidence);
   expect(recommendations.map(course => course.proposedTitle)).toEqual([
-    'React Hooks Practice', 'SQL Practice', 'CSS Practice', 'Git Practice',
+    'Docker Practice', 'SQL Practice', 'React Hooks Practice',
   ]);
 });
 
@@ -452,6 +454,11 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(await prisma.expertiseVersion.findUniqueOrThrow({
       where: { id: ready.body.id }, select: { recommendationsGeneratedAt: true },
     })).toEqual({ recommendationsGeneratedAt: null });
+    await prisma.expertiseVersion.update({
+      where: { id: ready.body.id },
+      data: { recommendationsGeneratedAt: new Date() },
+    });
+    await call('get', recommendationsPath, trainee).expect(409);
 
     const course = await prisma.course.create({ data: {
       workspaceId: workspaceId!, title: 'SQL Practice', slug: 'sql-practice',
@@ -469,9 +476,9 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
       call('post', recommendationsPath, pm).expect(200),
     ]);
     expect(concurrentSuggestions.body).toEqual(suggestions.body);
-    expect(suggestions.body.recommendations).toEqual([
+    expect(suggestions.body.recommendations).toEqual(expect.arrayContaining([
       expect.objectContaining({ title: 'SQL Practice', courseId: course.id, skill: 'SQL' }),
-    ]);
+    ]));
     expect((await call('get', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
     expect((await call('post', recommendationsPath, trainee).expect(200)).body).toEqual(suggestions.body);
     expect(model).toHaveBeenCalledTimes(2);

@@ -14,13 +14,9 @@ import { AssessmentAiRequests } from './assessment-ai-requests.js';
 import {
   matchCatalogCourse,
   proposalEvidence,
-  recommendationPriority,
   validateCourseProposals,
 } from './expertise-course-proposals.js';
-import {
-  ExpertiseSkillResultsService,
-  skillResultScope,
-} from './expertise-skill-results.service.js';
+import { skillResultScope } from './expertise-skill-results.service.js';
 import { parseIntakeContext } from './intake-input.js';
 import { openRouterJson } from './openrouter.js';
 
@@ -32,18 +28,19 @@ export class ExpertiseRecommendationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-    private readonly skillResults: ExpertiseSkillResultsService,
   ) {}
 
   async read(actor: AuthUserPayload, id: string) {
     const assessment = await this.find(this.prisma, actor, id);
+    const evidence = proposalEvidence(assessment.allocatedQuestions, assessment.expertiseAnswers);
+    const result = this.response(id, assessment, evidence);
     if (
-      !assessment.recommendationsGeneratedAt &&
-      !assessment.recommendations.length
+      (!assessment.recommendationsGeneratedAt && !assessment.recommendations.length) ||
+      result.recommendations.length !== evidence.length
     ) {
       throw new ConflictException('Course recommendations are not ready.');
     }
-    return this.response(id, assessment);
+    return result;
   }
 
   generate(actor: AuthUserPayload, id: string) {
@@ -52,11 +49,15 @@ export class ExpertiseRecommendationsService {
 
   private async generateOnce(actor: AuthUserPayload, id: string) {
     const assessment = await this.find(this.prisma, actor, id);
+    const evidence = proposalEvidence(assessment.allocatedQuestions, assessment.expertiseAnswers);
+    const result = this.response(id, assessment, evidence);
+    const existingSkills = new Set(assessment.recommendations.map(item => item.proposedSkill));
+    const missing = evidence.filter(item => !existingSkills.has(item.skill));
     if (
-      assessment.recommendationsGeneratedAt ||
-      assessment.recommendations.length
+      (assessment.recommendationsGeneratedAt || assessment.recommendations.length) &&
+      !missing.length
     ) {
-      return this.response(id, assessment);
+      return result;
     }
     let roles;
     try {
@@ -65,10 +66,9 @@ export class ExpertiseRecommendationsService {
       throw new ConflictException('Saved About you answers are incomplete.');
     }
     const { workspaceId } = actor;
-    const { skills } = await this.skillResults.read(actor, id);
-    const evidence = proposalEvidence(assessment.analysis, skills);
-    this.requests.checkLimit(actor);
-    const choices = evidence.length ? await this.propose(evidence, roles) : [];
+    const missingEvidence = missing.map((item, index) => ({ ...item, reference: index + 1 }));
+    if (missingEvidence.length) this.requests.checkLimit(actor);
+    const choices = missingEvidence.length ? await this.propose(missingEvidence, roles) : [];
 
     return this.prisma.$transaction(
       async (tx) => {
@@ -79,30 +79,39 @@ export class ExpertiseRecommendationsService {
             marksObtained: { not: null },
             analysis: { not: Prisma.AnyNull },
             analysedAt: { not: null },
-            recommendationsGeneratedAt: null,
-            recommendations: {
-              none: { workspaceId, userId: assessment.userId },
-            },
+            recommendationsGeneratedAt: assessment.recommendationsGeneratedAt,
           },
-          data: { recommendationsGeneratedAt: new Date() },
+          data: {
+            recommendationsGeneratedAt: new Date(Math.max(
+              Date.now(),
+              (assessment.recommendationsGeneratedAt?.getTime() ?? 0) + 1,
+            )),
+          },
         });
         if (count && choices.length) {
           const approved = await tx.course.findMany({
             where: { workspaceId, isApproved: true },
             select: { id: true, title: true, targetSkills: true },
           });
+          const titles = new Set(assessment.recommendations.map(item => item.proposedTitle));
           await tx.recommendation.createMany({
-            data: choices.map((choice) => ({
-              ...choice,
-              courseId: matchCatalogCourse(
-                choice.proposedTitle,
-                choice.proposedSkill,
-                approved,
-              ),
-              workspaceId,
-              expertiseVersionId: id,
-              userId: assessment.userId,
-            })),
+            data: choices.map((choice) => {
+              let proposedTitle = choice.proposedTitle;
+              while (titles.has(proposedTitle)) proposedTitle += ' · ' + choice.proposedSkill;
+              titles.add(proposedTitle);
+              return {
+                ...choice,
+                proposedTitle,
+                courseId: matchCatalogCourse(
+                  proposedTitle,
+                  choice.proposedSkill,
+                  approved,
+                ),
+                workspaceId,
+                expertiseVersionId: id,
+                userId: assessment.userId,
+              };
+            }),
           });
         }
         const saved = await this.find(tx, actor, id);
@@ -112,7 +121,7 @@ export class ExpertiseRecommendationsService {
         ) {
           throw new ConflictException('Course recommendations are not ready.');
         }
-        return this.response(id, saved);
+        return this.response(id, saved, evidence);
       },
       { isolationLevel: 'ReadCommitted' },
     );
@@ -177,6 +186,13 @@ export class ExpertiseRecommendationsService {
         analysedAt: true,
         intake: true,
         recommendationsGeneratedAt: true,
+        allocatedQuestions: {
+          select: { questionId: true, topic: true, marks: true },
+        },
+        expertiseAnswers: {
+          where: { workspaceId: actor.workspaceId },
+          select: { questionId: true, marksAwarded: true },
+        },
         recommendations: {
           where: {
             workspaceId: actor.workspaceId,
@@ -214,22 +230,22 @@ export class ExpertiseRecommendationsService {
   private response(
     id: string,
     assessment: Awaited<ReturnType<ExpertiseRecommendationsService['find']>>,
+    evidence: ReturnType<typeof proposalEvidence>,
   ) {
+    const bySkill = new Map(assessment.recommendations
+      .sort((a, b) =>
+        Number(a.status === 'APPROVED') - Number(b.status === 'APPROVED') ||
+        a.id.localeCompare(b.id),
+      )
+      .map(item => [item.proposedSkill, item]));
     return {
       id,
-      recommendations: assessment.recommendations
-        .map(({ proposedTitle, proposedSkill, ...item }) => ({
-          ...item,
-          title: proposedTitle ?? item.course?.title ?? null,
-          skill: proposedSkill,
-        }))
-        .sort(
-          (a, b) =>
-            recommendationPriority[a.priority] -
-              recommendationPriority[b.priority] ||
-            (a.title ?? '').localeCompare(b.title ?? '') ||
-            a.id.localeCompare(b.id),
-        ),
+      recommendations: evidence.flatMap(({ skill, priority }) => {
+        const saved = bySkill.get(skill);
+        if (!saved) return [];
+        const { proposedTitle, proposedSkill, ...item } = saved;
+        return [{ ...item, priority, title: proposedTitle ?? item.course?.title ?? null, skill: proposedSkill }];
+      }),
     };
   }
 }

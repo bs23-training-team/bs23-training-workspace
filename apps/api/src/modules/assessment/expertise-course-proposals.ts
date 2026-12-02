@@ -1,23 +1,4 @@
-import type { ExpertiseSkillResultsService } from './expertise-skill-results.service.js';
-
-type Skill = Awaited<
-  ReturnType<ExpertiseSkillResultsService['read']>
->['skills'][number];
 type CatalogCourse = { id: string; title: string; targetSkills: string[] };
-const priorityForStatus = {
-  NEEDS_REVISION: 'HIGH',
-  DEVELOPING: 'MEDIUM',
-  STRONG: 'LOW',
-  NOT_ASSESSED: 'LOW',
-} as const;
-const sectionForStatus = {
-  NEEDS_REVISION: 'practice',
-  DEVELOPING: 'practice',
-  STRONG: 'strengths',
-  NOT_ASSESSED: 'notAssessed',
-} as const;
-export const recommendationPriority = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const;
-
 function normalized(value: string) {
   return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -26,37 +7,31 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function verifiedSection(analysis: unknown, skill: Skill) {
-  if (!record(analysis)) return undefined;
-  const section = sectionForStatus[skill.status];
-  const items = analysis[section];
-  if (
-    Array.isArray(items) &&
-    items.some(
-      (item: unknown) =>
-        record(item) &&
-        item.skillId === skill.skillId &&
-        item.status === skill.status,
-    )
-  )
-    return section;
-}
-
-export function proposalEvidence(analysis: unknown, skills: Skill[]) {
-  return skills
-    .filter((skill) => skill.total > skill.skipped && skill.marksAwarded < skill.marksPossible)
-    .map((skill) => ({
-      skill: skill.name,
-      status: skill.status,
-      percentage: skill.percentage,
-      analysisSection: verifiedSection(analysis, skill),
-      priority: priorityForStatus[skill.status],
-    }))
-    .sort(
-      (a, b) =>
-        recommendationPriority[a.priority] - recommendationPriority[b.priority],
-    )
-    .map((entry, index) => ({ ...entry, reference: index + 1 }));
+export function proposalEvidence(
+  questions: { questionId: string; topic: string; marks: number }[],
+  answers: { questionId: string; marksAwarded: { toNumber(): number } | null }[],
+) {
+  const awarded = new Map(answers.map(({ questionId, marksAwarded }) =>
+    [questionId, Math.round((marksAwarded?.toNumber() ?? 0) * 100)],
+  ));
+  const topics = new Map<string, { skill: string; earned: number; possible: number }>();
+  for (const { topic, questionId, marks } of questions) {
+    const key = normalized(topic);
+    if (!key) continue;
+    const result = topics.get(key) ?? { skill: topic.trim(), earned: 0, possible: 0 };
+    result.earned += awarded.get(questionId) ?? 0;
+    result.possible += marks;
+    topics.set(key, result);
+  }
+  return [...topics.values()]
+    .filter(({ earned, possible }) => possible > 0 && earned < possible * 80)
+    .sort((a, b) => a.earned * b.possible - b.earned * a.possible || a.skill.localeCompare(b.skill))
+    .map(({ skill, earned, possible }, index) => ({
+      skill,
+      percentage: earned / possible,
+      priority: earned < possible * 60 ? 'HIGH' as const : 'MEDIUM' as const,
+      reference: index + 1,
+    }));
 }
 
 export function validateCourseProposals(

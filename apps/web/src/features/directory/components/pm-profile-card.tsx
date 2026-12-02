@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MyPmProfileResponse } from "@bs23/contracts";
 import { getMyPmProfile, removeMyPmPhoto, saveMyPmPhoto, saveMyPmProfile } from "../api";
+import { announcePmProfileChanged } from "../use-pm-profile";
 import { Avatar, Button, Card, Field, Input, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 
@@ -69,6 +70,7 @@ export function PmProfileCard() {
       setProfile(r.data);
       setName(r.data.name);
       setBio(r.data.bio ?? "");
+      announcePmProfileChanged();
       toast("Profile saved.", "success");
     } else {
       toast(r.ok ? "Something went wrong. Try again." : r.error, "error");
@@ -85,6 +87,7 @@ export function PmProfileCard() {
       const r = await saveMyPmPhoto(await shrink(file));
       if (r.ok && r.data) {
         setProfile(r.data);
+        announcePmProfileChanged();
         toast("Photo saved.", "success");
       } else {
         toast(r.ok ? "Something went wrong. Try again." : r.error, "error");
@@ -102,6 +105,7 @@ export function PmProfileCard() {
     setPhotoBusy(false);
     if (r.ok && r.data) {
       setProfile(r.data);
+      announcePmProfileChanged();
       toast("Photo removed.", "success");
     } else {
       toast(r.ok ? "Something went wrong. Try again." : r.error, "error");

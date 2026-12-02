@@ -13,6 +13,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard.js';
 import { LearningController } from './learning.controller.js';
 import { LearningService } from './learning.service.js';
+import { ensureLearningTestJwtSecrets } from './testing/test-env.js';
 
 /**
  * The request bodies of the learning routes, through the **real** validation pipe.
@@ -42,6 +43,11 @@ class LearnerGuard implements CanActivate {
 }
 
 describe('the learning request bodies', () => {
+    // The module below imports E01's IdentityModule, which refuses to start without two different
+    // JWT secrets of at least 32 characters each. CI sets those only for the e2e job, so the
+    // unit-test job supplies its own throwaway values before the container is created.
+    ensureLearningTestJwtSecrets();
+
     const learning = {
         getRoadmap: vi.fn(),
         getCourse: vi.fn(),
@@ -52,6 +58,9 @@ describe('the learning request bodies', () => {
     };
 
     let app: INestApplication;
+    // The application that was actually started, if it was. Kept apart from `app` so the tests can
+    // use it without a null check and the teardown can skip it when the start-up failed.
+    let started: INestApplication | undefined;
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
@@ -68,11 +77,16 @@ describe('the learning request bodies', () => {
             .compile();
 
         app = moduleRef.createNestApplication();
+        started = app;
         await app.init();
     });
 
     afterAll(async () => {
-        await app.close();
+        // When the container failed to build or the app failed to start, `started` is undefined
+        // and the original initialisation error is the one worth reporting. Closing is skipped
+        // rather than allowed to throw over it.
+        await started?.close();
+        started = undefined;
     });
 
     beforeEach(() => {

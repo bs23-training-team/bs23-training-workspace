@@ -288,7 +288,7 @@ export function PmReportView() {
   const resolvedPeriodEnd = reportData?.period.periodEnd ?? periodEnd;
 
   return (
-    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6 print:max-w-none print:p-0">
       {/* Header & Filters */}
       <ReportHeader
         users={users}
@@ -314,7 +314,7 @@ export function PmReportView() {
       {/* Status banner */}
       {statusMessage && (
         <div
-          className={`p-3 rounded text-xs font-medium border ${
+          className={`no-print p-3 rounded text-xs font-medium border ${
             statusMessage.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-red-50 border-red-200 text-red-800'
@@ -341,7 +341,7 @@ export function PmReportView() {
           ))}
 
           {/* Action Bar at the end of Section 7 */}
-          <div className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+          <div className="no-print bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
             {!isReadOnly && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <label htmlFor="report-version-note" className="text-xs font-medium text-gray-700 shrink-0">

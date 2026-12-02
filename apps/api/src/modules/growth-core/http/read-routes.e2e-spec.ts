@@ -104,6 +104,7 @@ describe('read routes: badge catalogue and PM growth summary (database)', () => 
     await prisma.streak.deleteMany({ where: { workspaceId } });
     await prisma.xpEvent.deleteMany({ where: { workspaceId } });
     await prisma.level.deleteMany({ where: { workspaceId } });
+    await prisma.notification.deleteMany({ where: { workspaceId } }); // the real notice service writes rows now
     await prisma.user.deleteMany({ where: { workspaceId } });
     await prisma.xpRule.deleteMany({ where: { workspaceId } });
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });

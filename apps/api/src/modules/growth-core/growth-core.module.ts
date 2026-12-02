@@ -11,6 +11,8 @@ import { BadgesService } from './badges/badges.service.js';
 import { PmGrowthSummaryService } from './xp/pm-growth-summary.service.js';
 import { KudosQueryModule } from '../engagement/kudos/kudos-query.module.js';
 import { KudosQueryService } from '../engagement/kudos/kudos-query.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { CALENDAR_SOURCE } from './ports/calendar-source.port.js';
 import { KUDOS } from './ports/kudos.port.js';
 import { NOTIFICATIONS } from './ports/notification.port.js';
@@ -21,7 +23,6 @@ import { StreakService } from './streak/streak.service.js';
 import { GrowthTriggersService } from './triggers/growth-triggers.service.js';
 import { USER_DIRECTORY } from './ports/user-directory.port.js';
 import { CLOCK, systemClock } from './time/clock.port.js';
-import { NoopNotificationPort } from './xp/noop-notification-port.js';
 import { PrismaUserDirectory } from './xp/prisma-user-directory.js';
 import { RewardService } from './xp/reward.service.js';
 import { XpAdjustmentService } from './xp/xp-adjustment.service.js';
@@ -37,7 +38,8 @@ import { XpRulesService } from './xp/xp-rules.service.js';
   // that imports this one (engagement) can use the same guard.
   // KudosQueryModule is engagement's IF-04 reader. It has no dependency on this module, so the
   // two modules do not form a cycle.
-  imports: [IdentityModule, KudosQueryModule],
+  // NotificationsModule is E01's bell: it depends only on IdentityModule, so there is no cycle either.
+  imports: [IdentityModule, KudosQueryModule, NotificationsModule],
   controllers: [XpController, SettingsController, StreakBadgesController],
   providers: [
     XpLedgerService,
@@ -62,8 +64,8 @@ import { XpRulesService } from './xp/xp-rules.service.js';
     { provide: KUDOS, useExisting: KudosQueryService },
     { provide: CLOCK, useValue: systemClock },
     { provide: USER_DIRECTORY, useClass: PrismaUserDirectory },
-    // Stand-in until E01's notifications service exists: swap this provider, nothing else.
-    { provide: NOTIFICATIONS, useClass: NoopNotificationPort },
+    // E01's service: it has the shape of this port, and every notice is written on the caller's transaction.
+    { provide: NOTIFICATIONS, useExisting: NotificationsService },
   ],
   // The ledger and reward core are what other modules (engagement, sprint, assessment) call.
   exports: [XpLedgerService, XpRulesService, RewardService, XpReviewService, XpAdjustmentService, XpQueryService, LevelsService, LEVELS, StreakService, BadgesService, GrowthTriggersService, IdentityModule],

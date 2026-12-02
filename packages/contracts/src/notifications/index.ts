@@ -90,3 +90,43 @@ export const PM_NOTIFICATION_GROUPS: readonly { group: NotificationGroup; locked
 export function isNotificationCategory(value: string): value is NotificationCategory {
   return (NOTIFICATION_CATEGORIES as readonly string[]).includes(value);
 }
+
+// ---------- The bell: what GET /notifications and its sister routes answer ----------
+
+export const DEFAULT_NOTIFICATIONS_PAGE_SIZE = 20;
+export const MAX_NOTIFICATIONS_PAGE_SIZE = 50;
+
+/** One notice of the signed-in account (a PM or a user), as the bell shows it. */
+export interface NotificationItem {
+  id: string;
+  /** One of the types in `NOTIFICATION_TYPES`. */
+  category: string;
+  title: string;
+  message: string;
+  /** The page that opens when the notice is clicked. */
+  link: string | null;
+  /** ISO date-time when it was read, or null while it is unread. */
+  readAt: string | null;
+  /** ISO date-time. */
+  createdAt: string;
+}
+
+/** Query of GET /notifications. Both fields are optional. */
+export interface NotificationListQuery {
+  /** `nextCursor` of the previous answer. */
+  cursor?: string;
+  /** Rows per page. Default 20, maximum 50. */
+  limit?: number;
+}
+
+/** The newest notices first. Only the notices of the signed-in account. */
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  /** Send it as `cursor` for the next page. null on the last page. */
+  nextCursor: string | null;
+}
+
+/** Answer of GET /notifications/unread-count: the red number on the bell. */
+export interface UnreadCountResponse {
+  count: number;
+}

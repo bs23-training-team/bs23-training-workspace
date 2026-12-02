@@ -16,5 +16,8 @@ import { IdentityModule } from '../identity/identity.module.js';
   ],
   // IdentityModule exports JwtAuthGuard and RolesGuard.
   imports: [IdentityModule],
+  // CourseService is the way in for the other modules: it keeps the database tables
+  // and the storage bucket private to E04.
+  exports: [CourseService],
 })
 export class CourseModule {}

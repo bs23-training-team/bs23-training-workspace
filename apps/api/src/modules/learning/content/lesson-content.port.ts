@@ -28,13 +28,9 @@ import { Injectable } from '@nestjs/common';
  * CourseService.getLessonContent(workspaceId: string, lessonId: string): Promise<LessonContent | null>
  * ```
  *
- * **That method does not exist yet.** `CourseService` on `origin/develop` has `findLesson`, which
- * returns the lesson row (including `filePath`) but not the markdown; the markdown is fetched by
- * `CourseController.getLesson`, which reaches into `SupabaseStorageService` directly. E03's
- * pattern of composing the two calls belongs in E04's service, not in E05's controller.
- *
- * So the port is declared here, with a deterministic in-memory implementation, and the E04 call
- * becomes a one-line adapter once E04 exports the method. **Nothing above this line changes.**
+ * That call is made by the adapter in `course-lesson-content.adapter.ts`, which is what the
+ * `LESSON_CONTENT_PORT` token is bound to at runtime. The deterministic in-memory implementation
+ * below stays for the tests.
  *
  * ## What it does not do
  *
@@ -74,20 +70,11 @@ export interface LessonContentPort {
     findLessonContent(workspaceId: string, lessonId: string): Promise<LessonContent | null>;
 }
 
-/**
- * The E04 call this port stands for.
- *
- * E04's `CourseService.getLessonContent(workspaceId, lessonId)` does not exist yet. When it does,
- * it will have this shape, and the adapter in `course-lesson-content.adapter.ts` will delegate to
- * it directly.
- */
-export type LessonContentSource = LessonContentPort;
-
 /** The token the E04 adapter is bound to. */
 export const LESSON_CONTENT_PORT = Symbol('E05_LESSON_CONTENT_PORT');
 
 /**
- * The lesson content that runs until E04 exports `getLessonContent`.
+ * The lesson content used by the tests.
  *
  * ## What it is
  *

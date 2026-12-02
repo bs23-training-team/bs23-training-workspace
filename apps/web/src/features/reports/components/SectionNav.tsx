@@ -12,7 +12,7 @@ export function SectionNav() {
   };
 
   return (
-    <aside className="w-64 shrink-0 hidden lg:block sticky top-6 h-fit bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+    <aside className="no-print w-64 shrink-0 hidden lg:block sticky top-6 h-fit bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
       <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
         Section Index (7 Areas)
       </h4>

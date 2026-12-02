@@ -49,7 +49,7 @@ export function ReportSectionItem({
   const sectionId = `section-${sectionIndex + 1}`;
 
   return (
-    <div id={sectionId} className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm scroll-mt-6 space-y-4">
+    <div id={sectionId} className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm scroll-mt-6 space-y-4 print:shadow-none print:break-inside-avoid">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-gray-100 pb-3">
         <div className="flex items-center gap-2">
@@ -89,14 +89,19 @@ export function ReportSectionItem({
           PM Evaluation & Notes
         </label>
         {isEditable ? (
-          <textarea
-            id={`pm-note-${sectionIndex}`}
-            rows={2}
-            className="w-full border border-gray-300 rounded-md p-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder={`Enter PM feedback or notes for ${section.name}...`}
-            value={section.pmNote}
-            onChange={(e) => onNoteChange?.(e.target.value)}
-          />
+          <>
+            <textarea
+              id={`pm-note-${sectionIndex}`}
+              rows={2}
+              className="no-print w-full border border-gray-300 rounded-md p-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder={`Enter PM feedback or notes for ${section.name}...`}
+              value={section.pmNote}
+              onChange={(e) => onNoteChange?.(e.target.value)}
+            />
+            <div className="hidden print:block p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-800 whitespace-pre-wrap">
+              {section.pmNote ? section.pmNote : <span className="text-gray-400 italic">No notes entered.</span>}
+            </div>
+          </>
         ) : (
           <div className="p-3 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-800 whitespace-pre-wrap">
             {section.pmNote ? section.pmNote : <span className="text-gray-400 italic">No notes entered.</span>}

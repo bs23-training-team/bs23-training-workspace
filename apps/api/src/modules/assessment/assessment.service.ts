@@ -15,6 +15,7 @@ import { RateLimitStore } from '../identity/rate-limit.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { needsRetakeIntake, parseIntake } from './intake-input.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
+import { ExpertiseQuestionsService } from './expertise-questions.service.js';
 import { skillResultScope } from './expertise-skill-results.service.js';
 
 const initialVersion = 1;
@@ -40,6 +41,7 @@ export class AssessmentService {
     private readonly prisma: PrismaService,
     private readonly questions: IntakeQuestionsService,
     private readonly notifications: NotificationsService,
+    private readonly expertiseQuestions: ExpertiseQuestionsService,
   ) {}
 
   async current(actor: AuthUserPayload) {
@@ -201,9 +203,13 @@ export class AssessmentService {
         intake: { not: Prisma.AnyNull },
       },
       data: { durationMin, totalMarks, status: 'READY_TO_START' },
-      select: intakeConfiguration,
+      select: { ...intakeConfiguration, userId: true },
     });
-    if (updated) return updated;
+    if (updated) {
+      const { userId, ...configuration } = updated;
+      this.expertiseQuestions.prepareConfiguredAttempt(id, actor.workspaceId, userId);
+      return configuration;
+    }
     const visible = await this.prisma.expertiseVersion.findFirst({
       where: scope,
       select: { id: true },

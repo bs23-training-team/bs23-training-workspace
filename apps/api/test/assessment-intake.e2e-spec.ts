@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { vi } from 'vitest';
 import type { UserResource } from '../src/generated/prisma/enums.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { AssessmentModule } from '../src/modules/assessment/assessment.module.js';
 import { proposalEvidence, validateCourseProposals } from '../src/modules/assessment/expertise-course-proposals.js';
 import type { ExpertiseSkillResultsService } from '../src/modules/assessment/expertise-skill-results.service.js';
@@ -185,8 +186,10 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('patch', `${path}/configuration`, otherPm).send(configuration).expect(404);
     const read = await call('get', path, pm).expect(200);
     expect(read.body.intake).toMatchObject(form);
+    vi.mocked(openRouterJson).mockReset().mockRejectedValue(new Error('Provider failure'));
     const configured = await call('patch', `${path}/configuration`, pm).send(configuration).expect(200);
     expect(configured.body).toMatchObject({ ...configuration, status: 'READY_TO_START' });
+    await call('post', `${path}/question-set`, trainee).expect(502);
     await call('patch', `${path}/configuration`, pm).send(configuration).expect(409);
   });
 
@@ -246,7 +249,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('get', path + '/timer', trainee).expect(409);
 
     const model = vi.mocked(openRouterJson);
-    model.mockReset().mockRejectedValueOnce(new Error('Provider failure'));
+    model.mockReset().mockRejectedValue(new Error('Provider failure'));
     await call('post', path + '/question-set', trainee).expect(502);
     const saved = await prisma.expertiseVersion.findUniqueOrThrow({
       where: { id: ready.body.id },
@@ -274,7 +277,7 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(concurrent.body).toEqual(generated.body);
     const repeated = await call('post', path + '/question-set', trainee).expect(200);
     expect(repeated.body).toEqual(generated.body);
-    expect(model).toHaveBeenCalledTimes(2);
+    expect(model).toHaveBeenCalledTimes(3);
     await call('get', path + '/question-set', trainee).expect(409);
 
     const started = await call('post', path + '/start', trainee).expect(200);
@@ -523,8 +526,31 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(notices.body.filter((notice: { link: string }) => notice.link === `/pm/assessment/intakes/${retakeId}`))
       .toEqual([expect.objectContaining({ title: 'Retake About you submitted' })]);
     await call('post', `/intakes/${retakeId}/question-set`, trainee).expect(409);
+    const transaction = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError(
+        'Unable to start a transaction in the given time.',
+        { code: 'P2028', clientVersion: 'test' },
+      ),
+    );
+    model.mockReset().mockImplementation(async (_key, messages) => {
+      const { plan } = JSON.parse(messages[1].content) as { plan: PlannedQuestion[] };
+      return { questions: plan.map(({ position, marks, estimatedMinutes }) => ({
+        position, marks, estimatedMinutes, type: 'MCQ',
+        text: `Prepared retake question ${position}`,
+        options: ['A', 'B', 'C', 'D'], correctIndex: 0,
+      })) };
+    });
     const configured = await call('patch', `/intakes/${retakeId}/configuration`, pm).send(newConfiguration).expect(200);
     expect(configured.body).toMatchObject({ status: 'READY_TO_START', ...newConfiguration });
+    await vi.waitFor(async () => {
+      const attempt = await prisma.expertiseVersion.findUniqueOrThrow({ where: { id: retakeId } });
+      expect(attempt.questionsGeneratedAt).not.toBeNull();
+      expect(attempt.startedAt).toBeNull();
+    });
+    expect(transaction).toHaveBeenCalledTimes(2);
+    transaction.mockRestore();
+    await call('post', `/intakes/${retakeId}/start`, trainee).expect(200);
+    expect(model).toHaveBeenCalledTimes(1);
     await call('post', `/intakes/${retakeId}/retake`, trainee).expect(409);
     for (const actor of [trainee, pm]) {
       expect((await call('get', `/intakes/${retakeId}/latest-result`, actor).expect(200)).body)
@@ -613,13 +639,16 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
   it('limits failed exam question generation per trainee', async () => {
     const intake = await call('post', '/intake', otherTrainee).send(form).expect(200);
     const path = `/intakes/${intake.body.id}`;
-    await call('patch', path + '/configuration', pm).send(configuration).expect(200);
+    await prisma.expertiseVersion.update({
+      where: { id: intake.body.id },
+      data: { ...configuration, status: 'READY_TO_START' },
+    });
     const model = vi.mocked(openRouterJson);
     model.mockReset().mockRejectedValue(new Error('Provider failure'));
     for (let index = 0; index < 5; index++) {
       await call('post', path + '/question-set', otherTrainee).expect(502);
     }
     await call('post', path + '/question-set', otherTrainee).expect(429);
-    expect(model).toHaveBeenCalledTimes(5);
+    expect(model).toHaveBeenCalledTimes(10);
   });
 });

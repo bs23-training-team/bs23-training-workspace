@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUserPayload } from '../identity/types.js';
 import { RateLimitStore } from '../identity/rate-limit.js';
@@ -76,11 +76,22 @@ export class ExpertiseQuestionsService {
   }
 
   async generate(actor: AuthUserPayload, id: string) {
-    const scope = ownedAssessment(actor, id);
+    return this.prepare(ownedAssessment(actor, id), true);
+  }
+
+  prepareConfiguredAttempt(id: string, workspaceId: string, userId: string) {
+    const scope = { id, workspaceId, userId, user: { workspaceId, archivedAt: null } };
+    void this.prepare(scope, false).catch(() => {
+      this.logger.warn('Background question preparation failed. The user can retry preparation.');
+    });
+  }
+
+  private async prepare(scope: ReturnType<typeof ownedAssessment>, rateLimited: boolean) {
+    const { id } = scope;
     const key = JSON.stringify([scope.workspaceId, scope.userId, id]);
     const existing = this.inFlight.get(key);
     if (existing) return existing;
-    const request = this.generateOnce(scope);
+    const request = this.generateOnce(scope, rateLimited);
     this.inFlight.set(key, request);
     try {
       return await request;
@@ -89,7 +100,7 @@ export class ExpertiseQuestionsService {
     }
   }
 
-  private async generateOnce(scope: ReturnType<typeof ownedAssessment>) {
+  private async generateOnce(scope: ReturnType<typeof ownedAssessment>, rateLimited: boolean) {
     const { id, workspaceId, userId } = scope;
     const assessment = await this.prisma.expertiseVersion.findFirst({
       where: scope,
@@ -135,11 +146,14 @@ export class ExpertiseQuestionsService {
       throw new ServiceUnavailableException(
         'Question generation is unavailable.',
       );
-    if (!this.requests.hit(JSON.stringify([workspaceId, userId]), 5, 60_000).allowed)
+    if (rateLimited && !this.requests.hit(JSON.stringify([workspaceId, userId]), 5, 60_000).allowed)
       throw new HttpException('Too many question-set requests. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
 
-    const generated = await this.generateQuestions(apiKey, plan);
-    return this.prisma.$transaction(
+    const generated = await this.generateQuestions(apiKey, plan).catch((error: unknown) => {
+      if (!(error instanceof BadGatewayException)) throw error;
+      return this.generateQuestions(apiKey, plan);
+    });
+    const save = () => this.prisma.$transaction(
       async (tx) => {
         const ready = {
           ...scope,
@@ -217,8 +231,19 @@ export class ExpertiseQuestionsService {
         }
         return { questionCount: saved._count.allocatedQuestions };
       },
-      { isolationLevel: 'ReadCommitted', timeout: 15_000 },
+      { isolationLevel: 'ReadCommitted', maxWait: 10_000, timeout: 30_000 },
     );
+    try {
+      return await save();
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2028') throw error;
+      try {
+        return await save();
+      } catch (retryError) {
+        if (!(retryError instanceof Prisma.PrismaClientKnownRequestError) || retryError.code !== 'P2028') throw retryError;
+        throw new ServiceUnavailableException('The database is temporarily busy. Retry question preparation.');
+      }
+    }
   }
 
   private async generateQuestions(

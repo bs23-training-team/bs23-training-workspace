@@ -245,20 +245,6 @@ export function TraineeFormDialog({ db, pmId, editUserId, open, onClose, onSaved
           </Field>
         </Section>
 
-        <Section title="First-login skill assessment" note="Marks are shared equally across the questions.">
-          <Field label="Time allowed" htmlFor="tmin" required>
-            <div className="relative">
-              <Input id="tmin" type="number" min={1} max={180} step={1} className="pr-14" value={Number.isNaN(f.skillAssessmentMinutes) ? "" : f.skillAssessmentMinutes} onChange={(e) => setF({ ...f, skillAssessmentMinutes: e.target.valueAsNumber })} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">min</span>
-            </div>
-          </Field>
-          <Field label="Total marks" htmlFor="tmarks" required>
-            <div className="relative">
-              <Input id="tmarks" type="number" min={1} max={1000} step={1} className="pr-16" value={Number.isNaN(f.skillAssessmentMarks) ? "" : f.skillAssessmentMarks} onChange={(e) => setF({ ...f, skillAssessmentMarks: e.target.valueAsNumber })} />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">marks</span>
-            </div>
-          </Field>
-        </Section>
       </div>
     </Dialog>
   );

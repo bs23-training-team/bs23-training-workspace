@@ -27,8 +27,9 @@ export function PmAssessmentInbox() {
     setDeciding(true);
     setError("");
     try {
-      const decision = approve ? { approve, ...settings(form) } : { approve };
+      const decision = { approve };
       await api("assessment/retakes/" + encodeURIComponent(id), "PATCH", decision);
+      setNotices(items => items?.filter(item => item.id !== id));
       setRetakes(await api<Retake[]>("assessment/retakes"));
     } catch (cause) { setError(assessmentError(cause)); }
     finally { setDeciding(false); }
@@ -45,22 +46,21 @@ export function PmAssessmentInbox() {
         <time className="text-sm text-muted" dateTime={notice.createdAt}>{new Date(notice.createdAt).toLocaleString()}</time>
       </Link>)}
     </Card>}
-    {retakes && <Card title="Retake requests">
+    {retakes && <section id="retake-requests"><Card title="Retake requests">
       {retakes.length === 0 && <p className="text-muted">No retake requests.</p>}
       {retakes.map(request => <section key={request.id} className="mb-2 rounded-lg border border-line p-3">
         <p className="font-semibold">{request.user.name} · {request.status === "USED" ? "Approved" : request.status.toLowerCase()}</p>
         {request.expertiseVersion && <Link className="text-brand-700 underline" href={pmIntakeUrl(request.expertiseVersion.id)}>Open retake assessment</Link>}
         {request.status === "PENDING" && <form className="mt-3 space-y-3" onSubmit={event => void decide(event, request.id)}>
           <fieldset disabled={deciding} className="space-y-3">
-            <SettingsFields prefix={request.id} />
             <div className="flex gap-2">
               <Button type="submit" name="decision" value="approve">Approve</Button>
-              <Button type="submit" name="decision" value="reject" variant="secondary" formNoValidate>Reject</Button>
+              <Button type="submit" name="decision" value="reject" variant="secondary">Reject</Button>
             </div>
           </fieldset>
         </form>}
       </section>)}
-    </Card>}
+    </Card></section>}
   </div>;
 }
 
@@ -123,14 +123,14 @@ export function PmAssessmentPage({ id }: { id: string }) {
     finally { setSaving(false); }
   }
 
-  const editable = assessment?.status === "PENDING_CONFIGURATION";
+  const editable = !!assessment?.intake && assessment.status === "PENDING_CONFIGURATION";
   return <div className="space-y-4">
     <PageHeader title="Assessment review" actions={<Link href="/pm/assessment">Assessment inbox</Link>} />
     {error && <Alert tone="red">{error}</Alert>}
     {!assessment && !error && <Loading label="Loading assessment…" />}
     {assessment && <>
       <Card title={`About you · ${assessment.user?.name ?? "Trainee"}`}>
-        <IntakeReview intake={assessment.intake} />
+        {assessment.intake ? <IntakeReview intake={assessment.intake} /> : <p>Waiting for the user to submit About you.</p>}
       </Card>
       <Card title="Assessment settings">
         <form className="space-y-3" onSubmit={event => void configure(event)}>

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Loading } from "@/components/ui/ui";
 import { cn } from "@/lib/utils";
 import { api, ApiError, assessmentError, currentAssessment, intakePath, type Answer, type Assessment, type Question, type Timer } from "../api";
 import { IntakeForm } from "../components/intake-form";
 import { SkillQuiz } from "../components/skill-quiz";
+import { SubmittedAnswerReview } from "../components/submitted-answer-review";
 import { emptyIntake, toIntake } from "../intake-adapter";
 
 const steps = ["About you", "Skills assessment", "Skill analysis"];
@@ -19,6 +20,7 @@ function notifySubmission() {
 export default function OnboardingPage() {
   const [assessment, setAssessment] = useState<Assessment | null>();
   const [intake, setIntake] = useState(emptyIntake);
+  const attemptId = useRef<string | null>(null);
   const [exam, setExam] = useState<{ questions: Question[]; answers: Record<string, Answer>; timer: Timer }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +33,11 @@ export default function OnboardingPage() {
 
   const refresh = useCallback(async () => {
     const current = await currentAssessment();
+    const currentId = current?.id ?? null;
+    if (attemptId.current !== currentId) {
+      attemptId.current = currentId;
+      setIntake(emptyIntake());
+    }
     if (current?.status === "IN_PROGRESS") {
       const path = intakePath(current.id);
       try {
@@ -86,7 +93,8 @@ export default function OnboardingPage() {
   if (assessment?.status === "IN_PROGRESS" && exam) {
     return <SkillQuiz key={assessment.id} id={assessment.id} {...exam} onSubmitted={refresh} onManualSubmit={notifySubmission} />;
   }
-  const step = assessment?.status === "SUBMITTED" ? 2 : assessment ? 1 : 0;
+  const needsIntake = !assessment || (assessment.version > 1 && assessment.intake === null);
+  const step = assessment?.status === "SUBMITTED" ? 2 : needsIntake ? 0 : 1;
   return <div className="mx-auto max-w-4xl">
     <h1 className="text-2xl font-semibold">{assessment && assessment.version > 1 ? "Retake " + (assessment.version - 1) : "Initial skill assessment"}</h1>
     <ol className="my-6 grid grid-cols-3 gap-2" aria-label="Progress">{steps.map((label, index) => (
@@ -97,9 +105,13 @@ export default function OnboardingPage() {
       </li>
     ))}</ol>
     {errorAlert}
-    {!assessment && <form className="space-y-5" onSubmit={(event) => {
+    {needsIntake && <form className="space-y-5" onSubmit={(event) => {
       event.preventDefault();
-      void action(async () => { await api("assessment/intake", "POST", toIntake(intake)); await refresh(); });
+      void action(async () => {
+        if (assessment) await api(intakePath(assessment.id) + "/retake-intake", "PUT", toIntake(intake));
+        else await api("assessment/intake", "POST", toIntake(intake));
+        await refresh();
+      });
     }}>
       <header>
         <h2 className="text-xl font-semibold">Step 1 — About you</h2>
@@ -110,10 +122,10 @@ export default function OnboardingPage() {
         <Button type="submit" loading={busy}>Submit About you</Button>
       </div>
     </form>}
-    {assessment?.status === "PENDING_CONFIGURATION" && <Card title="About you submitted" description="Your PM sets the time and total marks.">
+    {assessment?.status === "PENDING_CONFIGURATION" && !needsIntake && <Card title="About you submitted" description="Your PM sets the time and total marks.">
       <Button variant="secondary" loading={busy} onClick={() => void action(refresh)}>Check status</Button>
     </Card>}
-    {assessment?.status === "READY_TO_START" && <Card title="Step 2 — Skills assessment" description={assessment.durationMin + " minutes · " + assessment.totalMarks + " marks"}>
+    {assessment?.status === "READY_TO_START" && !needsIntake && <Card title="Step 2 — Skills assessment" description={assessment.durationMin + " minutes · " + assessment.totalMarks + " marks"}>
       <p className="mb-4 text-sm text-muted">The server timer starts when you start the assessment. Save written answers before submitting.</p>
       <Button loading={busy} onClick={() => void action(async () => {
         const path = intakePath(assessment.id);
@@ -122,6 +134,7 @@ export default function OnboardingPage() {
         await refresh();
       })}>Start assessment</Button>
     </Card>}
+    {assessment?.status === "SUBMITTED" && <SubmittedAnswerReview key={assessment.id} id={assessment.id} title="Step 2 — Answer review" />}
     {assessment?.status === "SUBMITTED" && <Card title="Step 3 — Skill analysis">
       <Link className="font-medium text-brand-600 underline" href="/trainee/skill-analysis">Open assessment results</Link>
     </Card>}

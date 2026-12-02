@@ -17,7 +17,7 @@ export default function SkillAnalysisPage() {
     return () => { active = false; };
   }, []);
   return <div className="space-y-4">
-    <PageHeader title="Skill Analysis" actions={<Link href="/trainee/onboarding">Open assessment</Link>} />
+    <PageHeader title="Skill Analysis" actions={assessment && (assessment.version === 1 || assessment.status === "SUBMITTED") && <Link href="/trainee/onboarding">Open assessment</Link>} />
     {error && <Alert tone="red">{error}</Alert>}
     {assessment ? <LatestResults key={assessment.id} assessment={assessment} />
       : assessment === null && <Alert tone="blue">Complete a skill assessment to see your results.</Alert>}

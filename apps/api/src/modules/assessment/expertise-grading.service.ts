@@ -159,7 +159,15 @@ export class ExpertiseGradingService {
       new Prisma.Decimal(0),
     );
 
-    return this.prisma.$transaction(
+    const batches = new Map<string, { grade: Grade; questionIds: string[] }>();
+    for (const [questionId, grade] of grades) {
+      const key = JSON.stringify(grade);
+      const batch = batches.get(key);
+      if (batch) batch.questionIds.push(questionId);
+      else batches.set(key, { grade, questionIds: [questionId] });
+    }
+
+    await this.prisma.$transaction(
       async (tx) => {
         // Competing grading calls can only publish one complete result.
         const { count } = await tx.expertiseVersion.updateMany({
@@ -167,24 +175,25 @@ export class ExpertiseGradingService {
           data: { marksObtained },
         });
         if (count) {
-          for (const [questionId, grade] of grades) {
-            await tx.expertiseAnswer.update({
+          for (const { questionIds, grade } of batches.values()) {
+            const updated = await tx.expertiseAnswer.updateMany({
               where: {
-                expertiseVersionId_questionId: {
-                  expertiseVersionId: id,
-                  questionId,
-                },
+                expertiseVersionId: id,
                 workspaceId: scope.workspaceId,
+                questionId: { in: questionIds },
               },
               data: grade,
             });
+            if (updated.count !== questionIds.length) {
+              throw new ConflictException('A submitted answer row is missing.');
+            }
           }
           await this.skillResults.recordGrading(tx, id, scope.workspaceId);
         }
-        return this.readResult(tx, scope);
       },
-      { isolationLevel: 'ReadCommitted', timeout: 15_000 },
+      { isolationLevel: 'ReadCommitted', timeout: 30_000 },
     );
+    return this.readResult(this.prisma, scope);
   }
 
   private async gradeWritten(written: WrittenAnswer[]) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { useDB } from "@/lib/mock/store";
 import { awaitsDecision, hiddenFromBell, markRead, unreadCount } from "../mock-api";
@@ -13,24 +13,36 @@ import { useToast } from "@/components/ui/toast";
 export function NotificationBell({ userId, showAssessment = false }: { userId: string; showAssessment?: boolean }) {
   const db = useDB();
   const router = useRouter();
+  const pathname = usePathname();
   const toast = useToast();
   const [retakeId, setRetakeId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [assessmentItems, setAssessmentItems] = useState<AssessmentNotice[]>([]);
+  const [seen, setSeen] = useState<string[]>([]);
   const [assessmentError, setAssessmentError] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const items = db.notifications.filter((n) => n.recipientId === userId && !hiddenFromBell(db, n)).slice(0, 30);
-  const unread = unreadCount(db, userId);
-  const clearable = items.some((n) => !n.readAt && !awaitsDecision(db, n));
+  const unreadAssessment = assessmentItems.filter(item => item.awaitsDecision || !seen.includes(item.id));
+  const clearableAssessment = unreadAssessment.filter(item => !item.awaitsDecision);
+  const unread = unreadCount(db, userId) + unreadAssessment.length;
+  const clearable = clearableAssessment.length > 0 || items.some((n) => !n.readAt && !awaitsDecision(db, n));
 
   useEffect(() => {
-    if (!open || !showAssessment) return;
     let active = true;
-    void assessmentNotices().then((notices) => {
-      if (active) { setAssessmentItems(notices); setAssessmentError(false); }
-    }).catch(() => { if (active) setAssessmentError(true); });
-    return () => { active = false; };
-  }, [open, showAssessment, userId]);
+    const load = () => {
+      void assessmentNotices().then((notices) => {
+        if (active) { setAssessmentItems(notices); setAssessmentError(false); }
+      }).catch(() => { if (active) setAssessmentError(true); });
+    };
+    load();
+    const interval = window.setInterval(load, 20_000);
+    window.addEventListener("focus", load);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", load);
+    };
+  }, [open, pathname, userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +67,10 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
             {clearable && (
-              <button className="text-xs font-medium text-brand-600 hover:underline" onClick={() => markRead(userId)} title="Retake requests stay unread until you decide them">
+              <button className="text-xs font-medium text-brand-600 hover:underline" onClick={() => {
+                markRead(userId);
+                setSeen(ids => [...ids, ...clearableAssessment.map(item => item.id)]);
+              }} title="Retake requests stay unread until you decide them">
                 Mark all read
               </button>
             )}
@@ -67,14 +82,19 @@ export function NotificationBell({ userId, showAssessment = false }: { userId: s
               </button>
               {assessmentError && <p className="text-xs text-muted">Assessment notifications could not be loaded.</p>}
             </li>}
-            {showAssessment && assessmentItems.map(notice => <li key={notice.id}>
-              <button className="w-full px-4 py-3 text-left hover:bg-slate-50" onClick={() => { setOpen(false); router.push(notice.link); }}>
+            {assessmentItems.map(notice => <li key={notice.id}>
+              <button className={cn("w-full px-4 py-3 text-left hover:bg-slate-50",
+                (notice.awaitsDecision || !seen.includes(notice.id)) && "bg-brand-50/50")} onClick={() => {
+                setOpen(false);
+                if (!notice.awaitsDecision) setSeen(ids => [...ids, notice.id]);
+                router.push(notice.link);
+              }}>
                 <span className="block text-sm font-medium">{notice.title}</span>
                 <span className="block text-sm text-muted">{notice.message}</span>
                 <span className="block text-xs text-slate-400">{timeAgo(notice.createdAt)}</span>
               </button>
             </li>)}
-            {items.length === 0 && (!showAssessment || assessmentItems.length === 0) && <li className="px-4 py-8 text-center text-sm text-muted">You&apos;re all caught up.</li>}
+            {items.length === 0 && assessmentItems.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">You&apos;re all caught up.</li>}
             {items.map((n) => (
               <li key={n.id}>
                 <button

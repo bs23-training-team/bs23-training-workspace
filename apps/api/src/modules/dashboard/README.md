@@ -4,6 +4,18 @@
 
 PM dashboard (All Users, Skill reports, Course requests, Leave requests work cards + Needs your attention) and the personal trainee dashboard.
 
+## Routes
+
+| Route | Role | What it answers |
+|---|---|---|
+| `GET /dashboard/pm` | PM | Figures over the users the signed-in PM manages |
+| `GET /dashboard/me` | USER | The caller's own courses, assessments and this month's attendance |
+
+Both only read. Course progress comes from `LearningService`; day statuses come from the attendance
+module's `computeDayStatuses` (imported directly, because `AttendanceModule` exports no service, so
+that days are never counted a second way). Other modules' tables are read, never written
+(docs/architecture.md §3.3 rule 5).
+
 ## Suggested layout
 
 ```

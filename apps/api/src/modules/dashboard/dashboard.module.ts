@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
+import { IdentityModule } from '../identity/identity.module.js';
+import { LearningModule } from '../learning/learning.module.js';
+import { DashboardAttendanceReader } from './dashboard.attendance.js';
+import { DashboardController } from './dashboard.controller.js';
+import { DashboardService } from './dashboard.service.js';
 
 // Owner: E01. Already registered in src/app.module.ts: do not edit app.module.ts.
-// Add this module's controllers, providers (services) and exports here.
-// Reference shape: src/health/ (docs/architecture.md §3).
 @Module({
-  imports: [],
-  controllers: [],
-  providers: [],
+  // IdentityModule: the login guards. LearningModule: the course progress rule.
+  imports: [IdentityModule, LearningModule],
+  controllers: [DashboardController],
+  providers: [DashboardService, DashboardAttendanceReader],
   exports: [],
 })
 export class DashboardModule {}

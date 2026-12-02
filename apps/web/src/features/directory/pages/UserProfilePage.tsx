@@ -104,7 +104,7 @@ export default function TraineeProfilePM() {
       <BackLink href={p.archivedAt ? "/pm/archive" : "/pm/users"} label={p.archivedAt ? "Archive" : "All Users"} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar name={p.name} size={56} />
+          <Avatar name={p.name} src={p.photoPath ?? undefined} size={56} />
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-semibold">
               {p.name}

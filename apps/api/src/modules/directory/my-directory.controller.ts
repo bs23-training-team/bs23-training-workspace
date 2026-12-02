@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Put, Req, UseGuards } from '@nestjs/common';
 import type { MyDirectoryResponse } from '@bs23/contracts';
 import { MyDirectoryService } from './my-directory.service.js';
 import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard.js';
@@ -25,5 +25,15 @@ export class MyDirectoryController {
       typeof body?.name === 'string' ? body.name : '',
       typeof body?.bio === 'string' ? body.bio : '',
     );
+  }
+
+  @Put('photo')
+  setPhoto(@Req() req: RequestWithUser, @Body() body: Record<string, unknown> | undefined): Promise<MyDirectoryResponse> {
+    return this.mine.setPhoto(requireTrainee(req).userId, typeof body?.dataUrl === 'string' ? body.dataUrl : '');
+  }
+
+  @Delete('photo')
+  removePhoto(@Req() req: RequestWithUser): Promise<MyDirectoryResponse> {
+    return this.mine.removePhoto(requireTrainee(req).userId);
   }
 }

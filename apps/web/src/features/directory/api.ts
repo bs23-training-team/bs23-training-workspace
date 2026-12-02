@@ -4,7 +4,7 @@
 // the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
 // See docs/web-api-integration.md.
 
-import type { ArchivedUserListResponse, FeedbackVersionItem, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
+import type { ArchivedUserListResponse, FeedbackVersionItem, MyDirectoryResponse, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -149,6 +149,25 @@ export function saveMyPmPhoto(dataUrl: string): Promise<Result<MyPmProfileRespon
 
 export function removeMyPmPhoto(): Promise<Result<MyPmProfileResponse>> {
   return run(() => request<MyPmProfileResponse>("/directory/pm-me/photo", { method: "DELETE" }));
+}
+
+/** The signed-in user's own Profile & settings page. */
+export function getMyProfile(): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me"));
+}
+
+/** A user changes only the display name and the bio. */
+export function saveMyProfile(name: string, bio: string): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me", { method: "PUT", body: { name, bio } }));
+}
+
+/** Replaces the user's picture. `dataUrl` is a small JPG, PNG or WebP data URL (the API refuses more than 60 KB). */
+export function saveMyPhoto(dataUrl: string): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me/photo", { method: "PUT", body: { dataUrl } }));
+}
+
+export function removeMyPhoto(): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me/photo", { method: "DELETE" }));
 }
 
 /** Every user for "Export all user info". The page builds the XLSX file from these rows. */

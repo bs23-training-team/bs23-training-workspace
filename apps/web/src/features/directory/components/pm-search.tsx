@@ -108,7 +108,7 @@ export function PmSearch({}: { userId?: string }) {
             hits.map((u, i) => (
               <li key={u.userId} id={`${listId}-${u.userId}`} role="option" aria-selected={i === active}>
                 <button type="button" onMouseEnter={() => setActive(i)} onClick={() => go(u.userId)} className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm ${i === active ? "bg-slate-50" : ""}`}>
-                  <Avatar name={u.name} size={28} />
+                  <Avatar name={u.name} src={u.photoPath ?? undefined} size={28} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{u.name}</span>
                     <span className="block truncate text-xs text-muted">

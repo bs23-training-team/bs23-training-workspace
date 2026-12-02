@@ -2,12 +2,11 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { MyPmProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MAX_BIO_LENGTH, MAX_NAME_LENGTH } from './my-directory.service.js';
+import { checkPhotoDataUrl, MAX_PHOTO_BYTES } from './photo-data-url.js';
 
 const SELECT = { pmId: true, name: true, bio: true, photoPath: true, email: true } as const;
 
-/** The picture is kept in `Pm.photoPath` as a small data URL (there is no file storage yet). The web shrinks it first. */
-export const MAX_PHOTO_BYTES = 60 * 1024;
-const PHOTO_URL = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+export { MAX_PHOTO_BYTES };
 
 /** A PM's own profile (Settings > Account). Only the display name, the bio and the picture can change here. */
 @Injectable()
@@ -38,11 +37,7 @@ export class MyPmProfileService {
 
   /** Replaces the picture. Only a JPG, PNG or WebP data URL of at most MAX_PHOTO_BYTES is accepted. */
   async setPhoto(pmId: string, dataUrl: string): Promise<MyPmProfileResponse> {
-    const match = PHOTO_URL.exec(dataUrl);
-    if (!match) throw new BadRequestException('Choose a JPG, PNG or WebP image.');
-    if (Buffer.from(match[2]!, 'base64').length > MAX_PHOTO_BYTES) {
-      throw new BadRequestException(`The picture must be at most ${MAX_PHOTO_BYTES / 1024} KB.`);
-    }
+    checkPhotoDataUrl(dataUrl);
     return this.savePhoto(pmId, dataUrl);
   }
 

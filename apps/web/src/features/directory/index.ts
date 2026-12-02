@@ -2,5 +2,6 @@
 export * from "./mock-api";
 export { TraineeFormDialog } from "./components/trainee-form";
 export { AddPMDialog } from "./components/add-pm-dialog";
+export { PmProfileCard } from "./components/pm-profile-card";
 export { PmSearch } from "./components/pm-search";
 export { CredentialsDialog } from "./components/credentials-dialog";

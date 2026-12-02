@@ -1,6 +1,10 @@
 import type { Tx } from '../../growth-core/index.js';
 
-/** The notices engagement creates. Confirm the exact category strings with E01 (notifications). */
+/**
+ * The notices engagement creates. These are two of the types in `NOTIFICATION_TYPES` (packages/contracts):
+ * "Kudos received" is for a user and "Suspicious kudos" is for a PM. E01's service refuses a type or an audience
+ * that does not match, so keep these names equal to the list (the port spec checks it).
+ */
 export type EngagementNoticeCategory = 'Kudos received' | 'Suspicious kudos';
 
 export interface EngagementNotice {
@@ -12,7 +16,7 @@ export interface EngagementNotice {
 
 /**
  * Port to the notifications module (E01), called inside the same transaction as the change it
- * reports. Until E01 ships a real service, a no-op stands in and tests use a fake.
+ * reports. The real implementation is E01's `NotificationsService` (it has the same two methods); tests use a fake.
  */
 export interface EngagementNotificationPort {
   notifyUser(tx: Tx, notice: EngagementNotice & { userId: string }): Promise<void>;
@@ -20,9 +24,3 @@ export interface EngagementNotificationPort {
 }
 
 export const ENGAGEMENT_NOTIFICATIONS = Symbol('ENGAGEMENT_NOTIFICATIONS');
-
-/** Stand-in until E01's notifications service exists: swap this provider, nothing else. */
-export class NoopEngagementNotifications implements EngagementNotificationPort {
-  async notifyUser(): Promise<void> {}
-  async notifyPm(): Promise<void> {}
-}

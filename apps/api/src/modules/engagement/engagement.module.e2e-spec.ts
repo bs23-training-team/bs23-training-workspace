@@ -9,7 +9,9 @@ import { BadgesService } from '../growth-core/badges/badges.service.js';
 import { CLOCK, KUDOS } from '../growth-core/index.js';
 import { parseDay } from '../growth-core/time/org-time.js';
 import { XpReviewService } from '../growth-core/xp/xp-review.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { EngagementModule } from './engagement.module.js';
+import { ENGAGEMENT_NOTIFICATIONS } from './ports/engagement-notification.port.js';
 import { KudosQueryService } from './kudos/kudos-query.service.js';
 import { LeaderboardPreferenceService } from './leaderboard/leaderboard-preference.service.js';
 import { LeaderboardService } from './leaderboard/leaderboard.service.js';
@@ -75,6 +77,7 @@ describe('EngagementModule + GrowthCoreModule (wired, real database)', () => {
     await prisma.xpReview.deleteMany({ where: { workspaceId } });
     await prisma.xpEvent.deleteMany({ where: { workspaceId } });
     await prisma.kudos.deleteMany({ where: { workspaceId } });
+    await prisma.notification.deleteMany({ where: { workspaceId } });
     await prisma.user.deleteMany({ where: { workspaceId } });
     await prisma.xpRule.deleteMany({ where: { workspaceId } });
     await prisma.workspace.deleteMany({ where: { id: workspaceId } });
@@ -84,6 +87,15 @@ describe('EngagementModule + GrowthCoreModule (wired, real database)', () => {
   it('builds, and growth-core\'s KUDOS token is engagement\'s real IF-04 reader (not a stand-in)', () => {
     expect(kudos).toBeInstanceOf(KudosService);
     expect(moduleRef.get(KUDOS, { strict: false })).toBeInstanceOf(KudosQueryService);
+  });
+
+  it('sends its notices through E01\'s real NotificationsService (not a stand-in), and a kudos saves the receiver\'s notice', async () => {
+    expect(moduleRef.get(ENGAGEMENT_NOTIFICATIONS, { strict: false })).toBeInstanceOf(NotificationsService);
+
+    // S3 to S2: a pair the badge test below does not use, so its cooldown and mutual checks are not affected.
+    await kudos.send({ workspaceId, fromUserId: S3, toUserId: S2, category: 'HELPFUL', message: 'Wired notice' });
+    const row = await prisma.notification.findFirstOrThrow({ where: { workspaceId, userId: S2, category: 'Kudos received' } });
+    expect(row.message).toContain('Wired notice');
   });
 
   it('resolves the leaderboard, preference and quest services with their dependencies (IF-01, IF-02 through growth-core)', () => {

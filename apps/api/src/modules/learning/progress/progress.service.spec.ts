@@ -6,6 +6,7 @@ import type {
 
 import { AssignmentService, type AssignmentActor } from '../assignment/assignment.service.js';
 import { InMemoryAssignmentStore } from '../assignment/assignment-store.port.js';
+import { InMemoryUserDirectory } from '../assignment/user-directory.port.js';
 import { InMemoryLessonContentPort } from '../content/lesson-content.port.js';
 import { MockEvaluationProvider } from '../evaluation/evaluation-provider.port.js';
 import { type GenerationProvider } from '../generation/generation-provider.port.js';
@@ -70,11 +71,17 @@ describe('ProgressService', () => {
             new FixedProvider() as never,
             new GenerationPromptService(),
         );
+        // PM001 manages BS23001, so PM may grade that trainee's submissions.
+        const users = new InMemoryUserDirectory();
+        users.registerUser({ userId: 'BS23001', pmId: 'PM001', workspaceId: 'ws1' });
+        users.registerUser({ userId: 'BS23002', pmId: 'PM003', workspaceId: 'ws1' });
+
         assignments = new AssignmentService(
             store,
             generation,
             new MockEvaluationProvider(),
             new InMemoryLessonContentPort(),
+            users,
         );
         progress = new ProgressService(store);
     });

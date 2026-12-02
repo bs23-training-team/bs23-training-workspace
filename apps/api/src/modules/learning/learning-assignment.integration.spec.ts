@@ -9,6 +9,10 @@ import { AssignmentService, type AssignmentActor } from './assignment/assignment
 import { AssignmentController } from './assignment/assignment.controller.js';
 import { InMemoryAssignmentStore } from './assignment/assignment-store.port.js';
 import {
+    USER_DIRECTORY_PORT,
+    InMemoryUserDirectory,
+} from './assignment/user-directory.port.js';
+import {
     LESSON_CONTENT_PORT,
     InMemoryLessonContentPort,
 } from './content/lesson-content.port.js';
@@ -65,6 +69,9 @@ describe('LearningModule — the assignment workflow', () => {
                 { provide: GENERATION_PROVIDER, useClass: MockGenerationProvider },
                 { provide: EVALUATION_PROVIDER, useClass: MockEvaluationProvider },
                 { provide: LESSON_CONTENT_PORT, useClass: InMemoryLessonContentPort },
+                // The directory that says which PM manages a trainee. The in-memory one, because
+                // the Prisma-backed one would read the stubbed PrismaService.
+                { provide: USER_DIRECTORY_PORT, useClass: InMemoryUserDirectory },
                 // The guards are on the controllers; the guard needs a JwtService. The stub
                 // never signs anything: the test drives the services, not the HTTP layer.
                 { provide: JwtService, useValue: { sign: vi.fn(), verify: vi.fn() } },
@@ -78,6 +85,13 @@ describe('LearningModule — the assignment workflow', () => {
 
         moduleRef = built;
         assignments = moduleRef.get(AssignmentService);
+
+        // PM001 manages BS23001, so PM001 may grade that trainee's submissions.
+        moduleRef.get<InMemoryUserDirectory>(USER_DIRECTORY_PORT).registerUser({
+            userId: TRAINEE.accountId,
+            pmId: PM.accountId,
+            workspaceId: 'ws1',
+        });
     });
 
     afterEach(async () => {
@@ -91,6 +105,7 @@ describe('LearningModule — the assignment workflow', () => {
         expect(moduleRef.get(GENERATION_PROVIDER)).toBeInstanceOf(MockGenerationProvider);
         expect(moduleRef.get(EVALUATION_PROVIDER)).toBeInstanceOf(MockEvaluationProvider);
         expect(moduleRef.get(LESSON_CONTENT_PORT)).toBeInstanceOf(InMemoryLessonContentPort);
+        expect(moduleRef.get(USER_DIRECTORY_PORT)).toBeInstanceOf(InMemoryUserDirectory);
         expect(moduleRef.get(GenerationService)).toBeInstanceOf(GenerationService);
         expect(moduleRef.get(GenerationPromptService)).toBeInstanceOf(GenerationPromptService);
     });
@@ -115,6 +130,7 @@ describe('LearningModule — the assignment workflow', () => {
         expect(tokens).toContain(EVALUATION_PROVIDER);
         expect(tokens).toContain('E05_ASSIGNMENT_STORE');
         expect(tokens).toContain(LESSON_CONTENT_PORT);
+        expect(tokens).toContain(USER_DIRECTORY_PORT);
     });
 
     it('runs the whole flow: create, generate, review, publish, answer, grade', async () => {

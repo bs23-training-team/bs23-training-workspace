@@ -8,6 +8,10 @@ import { AssignmentController } from './assignment/assignment.controller.js';
 import { AssignmentService } from './assignment/assignment.service.js';
 import { InMemoryAssignmentStore } from './assignment/assignment-store.port.js';
 import {
+    USER_DIRECTORY_PORT,
+    PrismaUserDirectory,
+} from './assignment/user-directory.port.js';
+import {
     LESSON_CONTENT_PORT,
     InMemoryLessonContentPort,
 } from './content/lesson-content.port.js';
@@ -33,6 +37,8 @@ import { ProgressService } from './progress/progress.service.js';
  * - {@link EVALUATION_PROVIDER} — the AI that marks an answer against a rubric. It is the mock.
  * - {@link LESSON_CONTENT_PORT} — E04's authorized lesson-content read path. It is the in-memory
  *   implementation, because E04's `CourseService.getLessonContent` does not exist yet.
+ * - {@link USER_DIRECTORY_PORT} — the `User` table, read to learn which PM manages a trainee. It
+ *   is the Prisma-backed implementation: the table exists, and E05 reads two columns of it.
  *
  * ## The store
  *
@@ -63,6 +69,7 @@ import { ProgressService } from './progress/progress.service.js';
         },
         { provide: EVALUATION_PROVIDER, useClass: MockEvaluationProvider },
         { provide: LESSON_CONTENT_PORT, useClass: InMemoryLessonContentPort },
+        { provide: USER_DIRECTORY_PORT, useClass: PrismaUserDirectory },
     ],
     exports: [
         LearningService,

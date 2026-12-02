@@ -12,6 +12,7 @@ import { MockGenerationProvider } from '../generation/mock-generation.provider.j
 
 import { AssignmentService, type AssignmentActor } from './assignment.service.js';
 import { InMemoryAssignmentStore } from './assignment-store.port.js';
+import { InMemoryUserDirectory } from './user-directory.port.js';
 
 /**
  * The lesson the tests generate from.
@@ -37,6 +38,7 @@ const LESSON: LessonContent = {
 
 const PM: AssignmentActor = { accountId: 'PM001', workspaceId: 'ws1', role: 'PM' };
 const OTHER_PM: AssignmentActor = { accountId: 'PM002', workspaceId: 'ws2', role: 'PM' };
+const TRAINEE: AssignmentActor = { accountId: 'BS23001', workspaceId: 'ws1', role: 'USER' };
 
 /** The whole workflow, wired the way the module wires it. */
 function build() {
@@ -46,11 +48,19 @@ function build() {
         new MockGenerationProvider(),
         new GenerationPromptService(),
     );
+    const users = new InMemoryUserDirectory();
+    // PM001 manages the trainee, so PM001 may grade that trainee's submissions.
+    users.registerUser({
+        userId: TRAINEE.accountId,
+        pmId: PM.accountId,
+        workspaceId: 'ws1',
+    });
     const service = new AssignmentService(
         store,
         generation,
         new MockEvaluationProvider(),
         lessons,
+        users,
     );
     return { store, lessons, generation, service };
 }

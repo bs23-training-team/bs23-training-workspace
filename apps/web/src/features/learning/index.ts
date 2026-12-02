@@ -12,6 +12,12 @@ export {
   LearnerRoadmapEmpty,
   LearnerTopicView,
 } from "./components/learner-roadmap";
+export {
+  LearnerLessonActions,
+  LearnerLessonDone,
+  LearnerTopicActions,
+  LearnerTopicQuizEntry,
+} from "./components/learner-lesson-actions";
 export { completeLesson, errorText, getCourse, getLesson, getRoadmap, getTopic, setTopicState } from "./api";
 export {
   LearnerAssignmentBackLink,

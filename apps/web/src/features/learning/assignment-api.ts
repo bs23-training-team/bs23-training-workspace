@@ -1,9 +1,9 @@
 "use client";
 
-// The API client for the assignment workflow of E05.
+// The API client for the assignment and quiz workflows of E05.
 //
 // The routes are the ones in apps/api/src/modules/learning: the PM routes live under
-// /learning/assignments, and the learner routes under /learning/my.
+// /learning/assignments and /learning/quizzes, and the learner routes under /learning/my.
 //
 // - A read throws the shared client's ApiError (see ./hooks for the loading and error states).
 // - A change returns a `Result`, like ./mock-api, so a screen shows the API's own message. The API
@@ -119,6 +119,96 @@ export interface AssignmentProgress {
   }[];
 }
 
+/** One option of a quiz question, without saying which one is correct. */
+export interface QuizQuestionView {
+  id: string;
+  type: string;
+  text: string;
+  options: { id: string; text: string }[];
+}
+
+/** The quiz of a topic, as the learner reads it. */
+export interface TopicQuiz {
+  quiz: {
+    questionSetId: string;
+    title: string;
+    moduleId: string;
+    durationMin: number;
+    attemptLimit: number;
+    questions: QuizQuestionView[];
+  } | null;
+  attempts: {
+    id: string;
+    questionSetId: string;
+    attemptNo: number;
+    status: string;
+    finalScore: number | null;
+    isFinalised: boolean;
+    startedAt: string;
+    submittedAt: string | null;
+  }[];
+}
+
+/** One option of a generated question, as the PM reads it. */
+export interface GeneratedOption {
+  label: string;
+  text: string;
+  isCorrect: boolean;
+}
+
+/** One generated question, as the PM reads it. */
+export interface GeneratedQuestion {
+  position: number;
+  category: "THEORETICAL" | "ANALYTICAL";
+  text: string;
+  options: GeneratedOption[];
+  correctLabel: string;
+  marks: number;
+  explanation: string;
+}
+
+/** The outcome of a quiz generation, as the PM reads it. */
+export interface QuizGenerationOutcome {
+  status: string;
+  questions: GeneratedQuestion[];
+  totalCount: number;
+  theoreticalCount: number;
+  analyticalCount: number;
+  totalMarks: number;
+  provider: string;
+  model: string;
+  promptVersion: string;
+  jobVersion: string;
+  planVersion: string;
+  contentHash: string;
+  receipt: {
+    questionSetId: string;
+    contentVersion: string;
+    questionCount: number;
+    createdAt: string;
+  };
+  /** The request E05 made of E03, as the API answered it back. */
+  request: {
+    lessonId: string;
+    courseId: string;
+    moduleId: string;
+    title: string;
+    type: string;
+    source: string;
+    durationMin: number;
+    attemptLimit: number;
+    contentVersion: string;
+    questions: {
+      category: string;
+      text: string;
+      options: { label: string; text: string; isCorrect: boolean }[];
+      correctOption: string;
+      marks: number;
+      explanation: string;
+    }[];
+  };
+}
+
 // ---------- The learner reads ----------
 
 /** Every assignment the learner may answer. */
@@ -136,6 +226,11 @@ export function getAssignmentProgress(): Promise<AssignmentProgress> {
   return request<AssignmentProgress>("/learning/progress/assignments");
 }
 
+/** The quiz of a topic, with the learner's attempts of it. */
+export function getTopicQuiz(moduleId: string): Promise<TopicQuiz> {
+  return request<TopicQuiz>(`/learning/quiz/modules/${encodeURIComponent(moduleId)}`);
+}
+
 // ---------- The learner writes ----------
 
 /** Hand in an answer to an assignment. */
@@ -146,6 +241,29 @@ export function submitAssignment(
   return request<{ id: string; status: string; version: number }>(
     `/learning/my/assignments/${encodeURIComponent(assignmentId)}/submissions`,
     { method: "POST", body: { body } },
+  )
+    .then((data) => ok(data))
+    .catch((e: unknown) => fail(errorText(e)));
+}
+
+/** Start an attempt of the quiz of a topic. */
+export function startQuizAttempt(moduleId: string): Promise<Result<{ id: string; attemptNo: number }>> {
+  return request<{ id: string; attemptNo: number }>(
+    `/learning/quiz/modules/${encodeURIComponent(moduleId)}/attempts`,
+    { method: "POST" },
+  )
+    .then((data) => ok(data))
+    .catch((e: unknown) => fail(errorText(e)));
+}
+
+/** Hand in the answers of an attempt. */
+export function submitQuizAttempt(
+  attemptId: string,
+  answers: { questionId: string; selectedOptionId?: string }[],
+): Promise<Result<{ id: string; status: string; finalScore: number | null }>> {
+  return request<{ id: string; status: string; finalScore: number | null }>(
+    `/learning/quiz/attempts/${encodeURIComponent(attemptId)}/submit`,
+    { method: "POST", body: { answers } },
   )
     .then((data) => ok(data))
     .catch((e: unknown) => fail(errorText(e)));
@@ -260,6 +378,24 @@ export function gradeSubmission(
     `/learning/submissions/${encodeURIComponent(submissionId)}/grade`,
     { method: "POST", body: input },
   )
+    .then((data) => ok(data))
+    .catch((e: unknown) => fail(errorText(e)));
+}
+
+/**
+ * Generate a quiz for a lesson.
+ *
+ * The batch is 15 questions: 8 theoretical and 7 analytical, four options A to D, one correct
+ * answer each, one mark each, with an explanation. The API rejects the whole batch when any
+ * check fails, so this either returns a full batch or fails.
+ */
+export function generateQuiz(input: {
+  lessonId: string;
+  moduleId?: string;
+  courseId?: string;
+  title?: string;
+}): Promise<Result<QuizGenerationOutcome>> {
+  return request<QuizGenerationOutcome>("/learning/quizzes/generate", { method: "POST", body: input })
     .then((data) => ok(data))
     .catch((e: unknown) => fail(errorText(e)));
 }

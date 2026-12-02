@@ -10,8 +10,10 @@ import {
   getAssignments,
   getMyAssignment,
   getMyAssignments,
+  getTopicQuiz,
   type AssignmentProgress,
   type PmAssignment,
+  type TopicQuiz,
   type TraineeAssignment,
 } from "./assignment-api";
 
@@ -81,7 +83,7 @@ export function useLesson(courseId: string, lessonId: string) {
   return useRead(read);
 }
 
-// ---------- The assignment screens ----------
+// ---------- The assignment and quiz screens ----------
 
 /** Every assignment the learner may answer. */
 export const useMyAssignments = () => useRead(getMyAssignments);
@@ -94,3 +96,6 @@ export const useAssignmentProgress = () => useRead<AssignmentProgress>(getAssign
 
 /** Every assignment of the workspace, as the PM reads it. */
 export const usePmAssignments = () => useRead<PmAssignment[]>(getAssignments);
+
+/** The quiz of a topic, with the learner's attempts of it. */
+export const useTopicQuiz = (moduleId: string) => useRead<TopicQuiz>(() => getTopicQuiz(moduleId));

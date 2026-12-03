@@ -10,8 +10,10 @@ import {
 
 /** The default remote endpoint and model. E03 uses the same provider. */
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_MODEL = 'openai/gpt-4o-mini';
-const DEFAULT_TIMEOUT_MS = 30_000;
+/** `gpt-4o-mini` kept returning fewer than the 15 questions a quiz needs; this one returns them all. */
+const DEFAULT_MODEL = 'openai/gpt-4.1-mini';
+/** A 15-question quiz with explanations takes 30 to 50 seconds to write. */
+const DEFAULT_TIMEOUT_MS = 120_000;
 
 /**
  * The provider that talks to OpenRouter.
@@ -33,7 +35,8 @@ export class OpenRouterGenerationProvider implements GenerationProvider {
 
     constructor(
         private readonly apiKey: string | undefined = process.env.OPENROUTER_API_KEY,
-        private readonly model: string = process.env.E05_GENERATION_MODEL ?? DEFAULT_MODEL,
+        // `||`, not `??`: `.env.example` ships the variable empty, which means "the default".
+        private readonly model: string = process.env.E05_GENERATION_MODEL || DEFAULT_MODEL,
         private readonly timeoutMs: number = DEFAULT_TIMEOUT_MS,
     ) {}
 

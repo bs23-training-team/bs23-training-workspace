@@ -30,7 +30,7 @@ import {
  * 2. every question names one of the two categories, and the categories are 8 `THEORETICAL` and
  *    7 `ANALYTICAL`;
  * 3. every question has exactly four options, labelled A, B, C and D in that order;
- * 4. the four options are distinct from one another, after normalisation;
+ * 4. the four options are distinct from one another (case and spacing aside; symbols count);
  * 5. every question names exactly one correct option, and it is one of the four;
  * 6. every question is worth one mark;
  * 7. every question has an explanation;
@@ -349,7 +349,7 @@ function validateOptions(raw: unknown, field: string): QuizOptionContent[] {
     // The options must differ from one another: two identical options have no correct answer.
     const seen = new Set<string>();
     for (const option of options) {
-        const key = normalize(option.text);
+        const key = optionKey(option.text);
         if (seen.has(key)) {
             throw new QuizValidationError(field, 'must not repeat an option');
         }
@@ -357,6 +357,15 @@ function validateOptions(raw: unknown, field: string): QuizOptionContent[] {
     }
 
     return options;
+}
+
+/**
+ * The comparison form of an option. Unlike {@link normalize} it keeps symbols: in a code lesson
+ * `= NULL` and `!= NULL`, or `i++` and `i--`, are different answers. Only case, spacing and a
+ * closing full stop are ignored.
+ */
+function optionKey(value: string): string {
+    return value.toLowerCase().replace(/\s+/g, ' ').trim().replace(/\.$/, '');
 }
 
 /**

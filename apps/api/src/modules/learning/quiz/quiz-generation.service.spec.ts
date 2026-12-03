@@ -350,6 +350,35 @@ describe('QuizGenerationService', () => {
         );
     });
 
+    it('accepts options that differ only in symbols, as code answers do', async () => {
+        const batch = validBatch();
+        const [a, b, c, d] = batch.questions[2].options;
+        batch.questions[2] = {
+            ...batch.questions[2],
+            options: [
+                { ...a, text: 'WHERE name = NULL' },
+                { ...b, text: 'WHERE name != NULL' },
+                { ...c, text: 'WHERE name <> NULL' },
+                { ...d, text: 'WHERE name IS NULL' },
+            ],
+        };
+        const { service } = build(batch);
+
+        await expect(service.generate(REQUEST, { workspaceId: 'ws1' })).resolves.toMatchObject({ totalCount: 15 });
+    });
+
+    it('rejects options that differ only in case, spacing or a closing full stop', async () => {
+        const batch = validBatch();
+        const [a, b, c, d] = batch.questions[2].options;
+        batch.questions[2] = {
+            ...batch.questions[2],
+            options: [{ ...a, text: 'Use an index.' }, { ...b, text: 'use  an INDEX' }, c, d],
+        };
+        const { service } = build(batch);
+
+        await expect(service.generate(REQUEST, { workspaceId: 'ws1' })).rejects.toThrow('must not repeat an option');
+    });
+
     // ------------------------------------------------------------------
     // Grounding
     // ------------------------------------------------------------------

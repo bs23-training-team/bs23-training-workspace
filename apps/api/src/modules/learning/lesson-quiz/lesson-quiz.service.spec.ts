@@ -39,7 +39,7 @@ describe('LessonQuizService', () => {
             create: vi.fn(),
             update: vi.fn(),
         },
-        lessonQuizResponse: { create: vi.fn() },
+        lessonQuizResponse: { createMany: vi.fn() },
         // The per-user advisory lock that `lockUser` takes inside the transaction.
         $executeRaw: vi.fn(),
         $transaction: vi.fn(),
@@ -92,7 +92,7 @@ describe('LessonQuizService', () => {
         prisma.lessonQuizQuestion.findMany.mockResolvedValue([]);
         prisma.lessonQuizAttempt.findMany.mockResolvedValue([]);
         prisma.lessonQuizAttempt.findFirst.mockResolvedValue(null);
-        prisma.lessonQuizResponse.create.mockResolvedValue({});
+        prisma.lessonQuizResponse.createMany.mockResolvedValue({ count: 0 });
         // The created attempt carries the number and the marks the service computed, so the
         // mock echoes back what it was given.
         prisma.lessonQuizAttempt.create.mockImplementation(
@@ -314,7 +314,8 @@ describe('LessonQuizService', () => {
             expect(result.totalMarks).toBe(2);
             expect(result.scorePct).toBe(50);
             expect(result.responses).toHaveLength(2);
-            expect(prisma.lessonQuizResponse.create).toHaveBeenCalledTimes(2);
+            expect(prisma.lessonQuizResponse.createMany).toHaveBeenCalledTimes(1);
+            expect(prisma.lessonQuizResponse.createMany.mock.calls[0]![0].data).toHaveLength(2);
         });
 
         it('says why an answer was wrong', async () => {

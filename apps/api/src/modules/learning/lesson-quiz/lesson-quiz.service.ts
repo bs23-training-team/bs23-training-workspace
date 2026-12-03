@@ -223,18 +223,18 @@ export class LessonQuizService {
                 });
             }
 
-            for (const response of responses) {
-                await tx.lessonQuizResponse.create({
-                    data: {
-                        workspaceId: actor.workspaceId,
-                        attemptId: attempt.id,
-                        questionId: response.questionId,
-                        selectedOptionId: response.selectedOptionId,
-                        isCorrect: response.isCorrect,
-                        marksAwarded: response.marksAwarded,
-                    },
-                });
-            }
+            // One insert for all answers. One per question is fifteen round trips, which against a
+            // distant database is longer than the five seconds a transaction is allowed.
+            await tx.lessonQuizResponse.createMany({
+                data: responses.map((response) => ({
+                    workspaceId: actor.workspaceId,
+                    attemptId: attempt.id,
+                    questionId: response.questionId,
+                    selectedOptionId: response.selectedOptionId,
+                    isCorrect: response.isCorrect,
+                    marksAwarded: response.marksAwarded,
+                })),
+            });
 
             const submitted = await tx.lessonQuizAttempt.update({
                 where: { id: attempt.id },

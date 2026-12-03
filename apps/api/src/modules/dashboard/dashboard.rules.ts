@@ -63,6 +63,50 @@ export function tallyDays(days: DayResult[]): DashboardAttendanceTally {
   };
 }
 
+/** A submitted evaluation's marks: the PM's marks when there are some, otherwise the plain score. */
+export function evaluationMarks(e: {
+  score: number | null;
+  total: number | null;
+  marksObtained: unknown;
+  totalMarks: number | null;
+}): { marks: number; total: number } | null {
+  // Never one of each.
+  const proctored = e.marksObtained !== null && e.totalMarks !== null;
+  const marks = proctored ? Number(e.marksObtained) : e.score;
+  const total = proctored ? e.totalMarks : e.total;
+  return marks === null || !total ? null : { marks, total };
+}
+
+/** The sectors a snapshot can store. Position OTHER has none. */
+const SNAPSHOT_SECTOR = { FRONTEND: 'FRONTEND', BACKEND: 'BACKEND', FULLSTACK: 'FULLSTACK', QA: 'SQA' } as const;
+type SnapshotSector = (typeof SNAPSHOT_SECTOR)[keyof typeof SNAPSHOT_SECTOR];
+
+/**
+ * The average score (0-100) of each sector, from each user's newest submitted evaluation
+ * (`evaluations` must be ordered newest version first). A user without a score is left out.
+ */
+export function sectorAverages(
+  users: { userId: string; position: string }[],
+  evaluations: (Parameters<typeof evaluationMarks>[0] & { userId: string })[],
+): { sector: SnapshotSector; avgScore: number }[] {
+  const newest = new Map<string, (typeof evaluations)[number]>();
+  for (const e of evaluations) if (!newest.has(e.userId)) newest.set(e.userId, e);
+
+  const scores = new Map<SnapshotSector, number[]>();
+  for (const user of users) {
+    const sector = SNAPSHOT_SECTOR[user.position as keyof typeof SNAPSHOT_SECTOR];
+    const evaluation = newest.get(user.userId);
+    const result = evaluation && evaluationMarks(evaluation);
+    if (!sector || !result) continue;
+    scores.set(sector, [...(scores.get(sector) ?? []), (result.marks / result.total) * 100]);
+  }
+  return Object.values(SNAPSHOT_SECTOR).flatMap((sector) => {
+    const own = scores.get(sector);
+    if (!own) return [];
+    return [{ sector, avgScore: Math.round((own.reduce((a, b) => a + b, 0) / own.length) * 100) / 100 }];
+  });
+}
+
 export const growthPct = (current: number, base: number): number => (base > 0 ? ((current - base) / base) * 100 : 0);
 
 /** Monthly sector snapshots → one row per sector. A missing month repeats the value before it. */

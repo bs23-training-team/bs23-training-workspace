@@ -121,7 +121,11 @@ const LEGACY_SECTION_NAMES: Record<string, ReportSectionData['name']> = { 'RND f
  * the LND feedback section moved to the end (7th) and was renamed show the same way as a new one.
  */
 export function canonicalSections(sections: ReportSectionData[]): ReportSectionData[] {
-  const renamed = sections.map((s) => ({ ...s, name: LEGACY_SECTION_NAMES[s.name] ?? s.name }));
+  const renamed = sections.map((s) => {
+    if (!(s.name in LEGACY_SECTION_NAMES)) return s;
+    // The evidence lines of the old section carry the old word in their label too.
+    return { ...s, name: LEGACY_SECTION_NAMES[s.name], lines: s.lines.map((l) => ({ ...l, label: l.label.replace('RND feedback', 'LND feedback') })) };
+  });
   return [...renamed].sort((a, b) => REPORT_SECTION_NAMES.indexOf(a.name) - REPORT_SECTION_NAMES.indexOf(b.name));
 }
 

@@ -311,6 +311,30 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         expect(JSON.stringify(result)).not.toContain(TEMP);
     });
 
+    it('puts the team names and the account details in the new user email', async () => {
+        const { h, actor, workspace, team } = await withTeam();
+        const second = h.db.addTeam({ workspaceId: workspace.id, pmId: 'PM001', name: 'Team Beta' });
+        const departureDate = isoDay(365);
+
+        await h.provisioning.createTrainee(
+            actor,
+            traineeInput({ teamIds: [second.id, team.id], departureDate, position: 'OTHER', customPosition: 'DevOps' }),
+        );
+
+        const { text } = h.mail.send.mock.calls[0][0];
+        for (const line of [
+            'Team: Team Alpha, Team Beta',
+            'Position: DevOps',
+            'Resource: Trainee',
+            'Attendance mode: Online',
+            'Onboarding date: 2026-02-01',
+            `Departure date: ${departureDate}`,
+        ]) {
+            expect(text).toContain(`${line}
+`);
+        }
+    });
+
     it('does not depend on email: the credentials are mailed best effort, no token is created, and the trainee signs in with the Trainee ID', async () => {
         const { h, actor, input } = await withTeam();
 

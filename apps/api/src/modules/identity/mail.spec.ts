@@ -4,6 +4,8 @@ import { vi } from 'vitest';
 
 import { resolveMailProvider } from './mail-config.js';
 import {
+    BREVO_SEND_URL,
+    BrevoMailProvider,
     ConsoleMailProvider,
     DisabledMailProvider,
     MailService,
@@ -26,6 +28,20 @@ describe('resolveMailProvider', () => {
 
         const unknown = resolveMailProvider({ MAIL_PROVIDER: 'sendgrid' });
         expect(unknown.problems.some((p) => p.level === 'error')).toBe(true);
+    });
+
+    it('accepts brevo only with an API key and a sender address, and never repeats the values', () => {
+        const ready = resolveMailProvider({
+            NODE_ENV: 'production',
+            MAIL_PROVIDER: 'brevo',
+            BREVO_API_KEY: 'test-key',
+            MAIL_FROM: 'noreply@example.com',
+        });
+        expect(ready).toEqual({ name: 'brevo', problems: [] });
+
+        const missing = resolveMailProvider({ MAIL_PROVIDER: 'brevo', MAIL_FROM: 'not-an-address' });
+        expect(missing.problems.map((p) => p.level)).toEqual(['error', 'error']);
+        expect(JSON.stringify(missing.problems)).not.toContain('not-an-address');
     });
 
     it('is case-insensitive and ignores blanks', () => {
@@ -77,7 +93,42 @@ describe('mail providers', () => {
         expect(output).not.toContain('jane.doe');
     });
 
-    it('MailService reports delivery as not delivered for every available provider', async () => {
+    const brevo = (request: typeof fetch) =>
+        new BrevoMailProvider({ apiKey: 'test-key', from: 'noreply@example.com' }, request);
+
+    it('the brevo provider posts the message to the HTTPS API and reports an accepted one', async () => {
+        const request = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 201 }));
+
+        await expect(brevo(request).send(message)).resolves.toBe(true);
+
+        const [url, init] = request.mock.calls[0]!;
+        expect(url).toBe(BREVO_SEND_URL);
+        expect(init?.headers).toMatchObject({ 'api-key': 'test-key' });
+        expect(JSON.parse(String(init?.body))).toEqual({
+            sender: { name: 'BS23 Training Workspace', email: 'noreply@example.com' },
+            to: [{ email: message.to }],
+            subject: message.subject,
+            textContent: message.text,
+        });
+    });
+
+    it('the brevo provider reports a refusal or a network failure as not sent, without logging secrets', async () => {
+        const refused = vi.fn<typeof fetch>().mockResolvedValue(new Response('bad key test-key', { status: 401 }));
+        const offline = vi.fn<typeof fetch>().mockRejectedValue(new Error('offline'));
+
+        const output = await capture(async () => {
+            expect(await brevo(refused).send(message)).toBe(false);
+            expect(await brevo(offline).send(message)).toBe(false);
+        });
+
+        expect(output).toContain('HTTP 401');
+        expect(output).toContain('j***@example.com');
+        for (const secret of ['SECRETTOKEN123', 'test-key', 'jane.doe']) {
+            expect(output).not.toContain(secret);
+        }
+    });
+
+    it('MailService reports delivery as not delivered for the console and disabled providers', async () => {
         const dev = new MailService(new ConfigService({ MAIL_PROVIDER: 'console' }));
         const off = new MailService(new ConfigService({ MAIL_PROVIDER: 'disabled' }));
 

@@ -4,7 +4,8 @@ import type { MailService } from './mail.service.js';
  * The credentials email (PRD FR-AUTH-08: the PM learns whether the sign-in
  * email went out).
  *
- * It carries the account ID, the TEMPORARY password and the sign-in link, so
+ * It carries the account ID, the TEMPORARY password, the sign-in link and, for
+ * a new user, their team and account details, so
  * the PM does not have to pass the password on by hand. A new PM is also told
  * to sign in with the email address (`signInWithEmail`). The first sign-in
  * forces the user to choose a new password. The mail body is never written to a
@@ -23,9 +24,13 @@ export async function sendAccountCreatedMail(
         createdByPmId: string;
         temporaryPassword: string;
         signInWithEmail?: boolean;
+        /** Extra "Label: value" lines, such as the teams of a new user. */
+        details?: ReadonlyArray<readonly [label: string, value: string]>;
     },
 ): Promise<{ emailSent: boolean }> {
     const signIn = baseUrl ? `${baseUrl}/login` : 'the BS23 Training Workspace sign-in page';
+
+    const details = (account.details ?? []).map(([label, value]) => `${label}: ${value}\n`).join('');
 
     try {
         const result = await mail.send({
@@ -38,6 +43,7 @@ export async function sendAccountCreatedMail(
                 (account.signInWithEmail ? `Sign in with your email address: ${account.email}\n` : '') +
                 `Temporary password: ${account.temporaryPassword}\n` +
                 `Sign in at: ${signIn}\n\n` +
+                (details ? `Your details\n${details}\n` : '') +
                 'You will be asked to choose a new password the first time you sign in. ' +
                 'Do not share this email.',
         });

@@ -60,7 +60,71 @@ export class DisabledMailProvider implements MailProvider {
     }
 }
 
-export function createMailProvider(name: MailProviderName): MailProvider {
+export const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
+const SENDER_NAME = 'BS23 Training Workspace';
+const SEND_TIMEOUT_MS = 10_000;
+
+/**
+ * Real delivery through Brevo's HTTPS API. A failure is logged with the masked
+ * recipient and the HTTP status only: never the body (it can hold a temporary
+ * password or a single-use link), the API key or the provider's reply.
+ */
+export class BrevoMailProvider implements MailProvider {
+    readonly name = 'brevo' as const;
+    private readonly logger = new Logger('MailService');
+
+    constructor(
+        private readonly options: { apiKey: string; from: string },
+        private readonly request: typeof fetch = fetch,
+    ) { }
+
+    async send(message: MailMessage): Promise<boolean> {
+        let reason: string;
+
+        try {
+            const response = await this.request(BREVO_SEND_URL, {
+                method: 'POST',
+                headers: {
+                    'api-key': this.options.apiKey,
+                    'content-type': 'application/json',
+                    accept: 'application/json',
+                },
+                body: JSON.stringify({
+                    sender: { name: SENDER_NAME, email: this.options.from },
+                    to: [{ email: message.to }],
+                    subject: message.subject,
+                    textContent: message.text,
+                }),
+                signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+            });
+
+            if (response.ok) {
+                return true;
+            }
+            reason = `HTTP ${response.status}`;
+        } catch {
+            reason = 'request failed';
+        }
+
+        this.logger.warn(
+            `Email not sent (${reason}): to=${maskEmail(message.to)} subject="${message.subject}"`,
+        );
+
+        return false;
+    }
+}
+
+export function createMailProvider(
+    name: MailProviderName,
+    options: { apiKey?: string; from?: string } = {},
+): MailProvider {
+    if (name === 'brevo') {
+        return new BrevoMailProvider({
+            apiKey: options.apiKey?.trim() ?? '',
+            from: options.from?.trim() ?? '',
+        });
+    }
+
     return name === 'console'
         ? new ConsoleMailProvider()
         : new DisabledMailProvider();
@@ -68,9 +132,8 @@ export function createMailProvider(name: MailProviderName): MailProvider {
 
 /**
  * Outgoing-mail seam for the identity module. Which provider runs is decided
- * by MAIL_PROVIDER (see mail-config.ts). Delivery is BLOCKED until a provider
- * is approved and its credentials are supplied: with `console` or `disabled`
- * `delivered` is always false.
+ * by MAIL_PROVIDER (see mail-config.ts). Only `brevo` delivers: with `console`
+ * or `disabled` `delivered` is always false.
  */
 @Injectable()
 export class MailService {
@@ -82,7 +145,10 @@ export class MailService {
             NODE_ENV: config.get<string>('NODE_ENV') ?? process.env.NODE_ENV,
         });
 
-        this.provider = createMailProvider(name);
+        this.provider = createMailProvider(name, {
+            apiKey: config.get<string>('BREVO_API_KEY'),
+            from: config.get<string>('MAIL_FROM'),
+        });
     }
 
     async send(message: MailMessage): Promise<MailResult> {

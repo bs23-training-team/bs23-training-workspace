@@ -14,9 +14,9 @@ describe('PmUserSprintController', () => {
   });
 
   it('takes the PM from the guard and the user id from the URL', () => {
-    controller.getSummary(PM, 'BS23001');
-    controller.getHistory(PM, 'BS23001', { cursor: '2026-11-20', limit: 5 });
-    controller.getBoard(PM, 'BS23001', { date: '2026-11-20' });
+    void controller.getSummary(PM, 'BS23001');
+    void controller.getHistory(PM, 'BS23001', { cursor: '2026-11-20', limit: 5 });
+    void controller.getBoard(PM, 'BS23001', { date: '2026-11-20' });
     expect(sprint.getSummary).toHaveBeenCalledWith(PM, 'BS23001');
     expect(sprint.getHistory).toHaveBeenCalledWith(PM, 'BS23001', { cursor: '2026-11-20', limit: 5 });
     expect(sprint.getBoard).toHaveBeenCalledWith(PM, 'BS23001', '2026-11-20');

@@ -26,6 +26,7 @@ describe('UserProfileService.getProfile', () => {
     archivedAt: null,
     userSkills: [{ skill: { name: 'SQL' } }, { skill: { name: 'React' } }],
     memberships: [{ team: { id: 't2', name: 'Beta' } }, { team: { id: 't1', name: 'Alpha' } }],
+    expertiseVersions: [],
     feedbackVersions: [
       { version: 2, text: 'Better.', authorId: 'PM001', createdAt: new Date('2026-10-02T10:00:00Z'), author: { name: 'Sarah' } },
       { version: 1, text: 'Start.', authorId: 'PM001', createdAt: new Date('2026-10-01T10:00:00Z'), author: { name: 'Sarah' } },
@@ -75,18 +76,31 @@ describe('UserProfileService.getProfile', () => {
     ]);
   });
 
-  it('reads feedback only for the PM own users and says managedByYou', async () => {
+  it('shows the skills chosen in the Skill Assessment when no skill is saved on the user', async () => {
+    prisma.user.findFirst.mockResolvedValue(
+      row({ userSkills: [], expertiseVersions: [{ intake: { q4: ['React', 'I have not learned any of these yet', 'JavaScript'] } }] }),
+    );
+    expect((await service.getProfile(PM, 'BS23001')).skills).toEqual(['JavaScript', 'React']);
+  });
+
+  it('shows no skills for a form of another shape or no form at all', async () => {
+    prisma.user.findFirst.mockResolvedValue(row({ userSkills: [], expertiseVersions: [{ intake: { retakeIntakeSubmitted: true } }] }));
+    expect((await service.getProfile(PM, 'BS23001')).skills).toEqual([]);
+    prisma.user.findFirst.mockResolvedValue(row({ userSkills: [], expertiseVersions: [] }));
+    expect((await service.getProfile(PM, 'BS23001')).skills).toEqual([]);
+  });
+
+  it('reads the feedback history for every PM and says managedByYou', async () => {
     const own = await service.getProfile(PM, 'BS23001');
     expect(own.managedByYou).toBe(true);
-    expect(prisma.user.findFirst.mock.calls[0][0].select.feedbackVersions.where).toEqual({
-      user: { pmId: 'PM001' },
-    });
+    // No filter on the feedback rows: every PM reads the same history.
+    expect(prisma.user.findFirst.mock.calls[0][0].select.feedbackVersions).not.toHaveProperty('where');
 
-    // Another PM's user: the database returns no feedback rows because of that filter.
-    prisma.user.findFirst.mockResolvedValue(row({ pmId: 'PM002', feedbackVersions: [] }));
+    // Another PM's user: managedByYou is false, but the feedback is still returned.
+    prisma.user.findFirst.mockResolvedValue(row({ pmId: 'PM002' }));
     const other = await service.getProfile(PM, 'BS23002');
     expect(other.managedByYou).toBe(false);
-    expect(other.feedback).toEqual([]);
+    expect(other.feedback).toHaveLength(2);
   });
 
   it('opens an archived user and reactivated user (no departure date)', async () => {

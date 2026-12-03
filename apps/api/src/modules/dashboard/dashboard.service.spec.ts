@@ -165,6 +165,20 @@ describe('DashboardService.pmDashboard', () => {
     expect(result.growth.months).toEqual(['2026-10', '2026-11']);
     expect(result.growth.rows.find((r) => r.sector === 'backend')).toMatchObject({ base: 50, current: 60, growth: 20 });
   });
+
+  it('counts every user of the workspace in sector growth, but only the PM’s own elsewhere', async () => {
+    const { service, prisma } = setup();
+    // The PM manages nobody; another PM has one QA user.
+    prisma.user.findMany.mockImplementation(async ({ where }: { where: { pmId?: string } }) =>
+      where.pmId ? [] : [{ position: 'QA' }],
+    );
+
+    const result = await service.pmDashboard(PM);
+
+    expect(result.growth.rows.find((r) => r.sector === 'sqa')?.trainees).toBe(1);
+    expect(result.sectors.find((s) => s.sector === 'sqa')?.count).toBe(0);
+    expect(result.users.total).toBe(0);
+  });
 });
 
 describe('DashboardService.traineeDashboard', () => {

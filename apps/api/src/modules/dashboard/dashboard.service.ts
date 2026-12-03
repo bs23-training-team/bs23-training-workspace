@@ -6,7 +6,7 @@ import { dayOfWeek, todayDhaka } from '../attendance/calc/dhaka-date.js';
 import { LearningService } from '../learning/learning.service.js';
 import type { PmActor, UserActor } from './dashboard.actor.js';
 import { DashboardAttendanceReader } from './dashboard.attendance.js';
-import { dayKind, SECTORS, sectorGrowth, sectorOf, tallyDays } from './dashboard.rules.js';
+import { dayKind, evaluationMarks, SECTORS, sectorGrowth, sectorOf, tallyDays } from './dashboard.rules.js';
 
 const ymd = (d: Date): string => d.toISOString().slice(0, 10);
 const ymdToDate = (s: string): Date => new Date(`${s}T00:00:00Z`);
@@ -23,7 +23,10 @@ export class DashboardService {
     @Inject(DashboardAttendanceReader) private readonly attendance: DashboardAttendanceReader,
   ) {}
 
-  /** Scope is the users this PM manages. Everything below is limited to them. */
+  /**
+   * Scope is the users this PM manages. Everything below is limited to them, except the sector growth
+   * chart: its snapshots average every user of the workspace, so its user counts do too.
+   */
   async pmDashboard(actor: PmActor): Promise<PmDashboardResponse> {
     const { pmId, workspaceId } = actor;
     const today = todayDhaka(this.now());
@@ -54,6 +57,7 @@ export class DashboardService {
       snapshots,
       holiday,
       attendanceDays,
+      everyone,
     ] = await Promise.all([
       this.prisma.recommendation.count({ where: { ...mine, status: 'SUGGESTED' } }),
       this.prisma.courseRequest.count({ where: { ...mine, status: 'PENDING' } }),
@@ -74,6 +78,7 @@ export class DashboardService {
       }),
       this.prisma.publicHoliday.findFirst({ where: { workspaceId, date: ymdToDate(today) }, select: { id: true } }),
       this.attendance.days(workspaceId, active, today, today),
+      this.prisma.user.findMany({ where: { workspaceId, archivedAt: null }, select: { position: true } }),
     ]);
 
     const questionSets = await this.prisma.questionSet.findMany({
@@ -101,9 +106,11 @@ export class DashboardService {
       }
     }
 
-    const usersPerSector = Object.fromEntries(
-      SECTORS.map((sector) => [sector, active.filter((u) => sectorOf(u.position) === sector).length]),
-    ) as Record<DashboardSector, number>;
+    const countBySector = (list: { position: string }[]) =>
+      Object.fromEntries(
+        SECTORS.map((sector) => [sector, list.filter((u) => sectorOf(u.position) === sector).length]),
+      ) as Record<DashboardSector, number>;
+    const usersPerSector = countBySector(active);
 
     const eligible = active.filter((u) => ymd(u.onboardDate) <= today);
     const submitted = new Set(submissions.map((s) => s.userId));
@@ -115,12 +122,9 @@ export class DashboardService {
       .filter((e) => (seen.has(e.userId) ? false : (seen.add(e.userId), true)))
       .flatMap((e) => {
         const user = active.find((u) => u.userId === e.userId);
-        // Marks set by the PM when there are some, otherwise the plain score. Never one of each.
-        const proctored = e.marksObtained !== null && e.totalMarks !== null;
-        const marks = proctored ? Number(e.marksObtained) : e.score;
-        const total = proctored ? e.totalMarks : e.total;
-        if (!user || marks === null || !total) return [];
-        return [{ userId: e.userId, name: user.name, sector: sectorOf(user.position), marks, total }];
+        const result = evaluationMarks(e);
+        if (!user || !result) return [];
+        return [{ userId: e.userId, name: user.name, sector: sectorOf(user.position), ...result }];
       })
       .sort((a, b) => b.marks / b.total - a.marks / a.total || b.marks - a.marks || a.name.localeCompare(b.name))
       .slice(0, 3);
@@ -141,7 +145,7 @@ export class DashboardService {
       sprint: { done, notDone: eligible.length - done, eligible: eligible.length },
       growth: sectorGrowth(
         snapshots.map((s) => ({ month: s.month, sector: s.sector, avgScore: Number(s.avgScore) })),
-        usersPerSector,
+        countBySector(everyone),
       ),
     };
   }

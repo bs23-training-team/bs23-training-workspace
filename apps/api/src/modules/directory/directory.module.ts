@@ -20,6 +20,10 @@ import { SkillsController } from './skills.controller.js';
 import { SkillsService } from './skills.service.js';
 import { TeamsController } from './teams.controller.js';
 import { TeamsService } from './teams.service.js';
+import { UserActivateController } from './user-activate.controller.js';
+import { UserActivateService } from './user-activate.service.js';
+import { UserArchiveController } from './user-archive.controller.js';
+import { UserArchiveService } from './user-archive.service.js';
 import { UserEditController } from './user-edit.controller.js';
 import { UserEditService } from './user-edit.service.js';
 import { UserProfileController } from './user-profile.controller.js';
@@ -37,6 +41,8 @@ import { UserProfileService } from './user-profile.service.js';
     UserProfileController,
     FeedbackController,
     UserEditController,
+    UserArchiveController,
+    UserActivateController,
     ArchiveController,
     ExportController,
     MyDirectoryController,
@@ -51,6 +57,8 @@ import { UserProfileService } from './user-profile.service.js';
     UserProfileService,
     FeedbackService,
     UserEditService,
+    UserArchiveService,
+    UserActivateService,
     ArchiveService,
     ExportService,
     MyDirectoryService,

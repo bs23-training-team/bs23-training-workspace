@@ -4,7 +4,7 @@
 // the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
 // See docs/web-api-integration.md.
 
-import type { ArchivedUserListResponse, FeedbackVersionItem, MyDirectoryResponse, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
+import type { ActivateUserRequest, ArchiveUserRequest, ArchivedUserListResponse, FeedbackVersionItem, MyDirectoryResponse, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -120,6 +120,16 @@ export function saveFeedback(userId: string, text: string): Promise<Result<Feedb
 /** Edit user (FR-DIR-04). Only the PM who manages the user may do it. An archived user with a new departure date comes back. */
 export function updateUser(userId: string, input: UpdateUserRequest): Promise<Result<UserProfileResponse>> {
   return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}`, { method: "PUT", body: input }));
+}
+
+/** Archive a user by hand with a reason and a note. Only the PM who manages the user may do it. */
+export function archiveUser(userId: string, input: ArchiveUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}/archive`, { method: "POST", body: input }));
+}
+
+/** Bring an archived user back to All Users. A new departure date is needed when the old one has passed. */
+export function activateUser(userId: string, input: ActivateUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}/activate`, { method: "POST", body: input }));
 }
 
 /** The Archive: users whose departure date has passed. The API says `managedByYou` for each one. */

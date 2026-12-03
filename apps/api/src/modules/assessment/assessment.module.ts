@@ -12,12 +12,14 @@ import { ExpertiseProctoringService } from './expertise-proctoring.service.js';
 import { ExpertiseAnswersService } from './expertise-answers.service.js';
 import { ExpertiseQuestionsService } from './expertise-questions.service.js';
 import { ExpertiseTimerService } from './expertise-timer.service.js';
+import { ExpertiseSkillProfileController } from './expertise-skill-profile.controller.js';
+import { ExpertiseSkillProfileService } from './expertise-skill-profile.service.js';
 import { IntakeQuestionsService } from './intake-questions.service.js';
 
 // Owner: E03. Already registered in src/app.module.ts: do not edit app.module.ts.
 @Module({
   imports: [IdentityModule, NotificationsModule],
-  controllers: [AssessmentController],
+  controllers: [AssessmentController, ExpertiseSkillProfileController],
   providers: [
     AssessmentService,
     ExpertiseRecommendationsService,
@@ -29,6 +31,7 @@ import { IntakeQuestionsService } from './intake-questions.service.js';
     ExpertiseAnswersService,
     ExpertiseQuestionsService,
     ExpertiseTimerService,
+    ExpertiseSkillProfileService,
     IntakeQuestionsService,
   ],
 })

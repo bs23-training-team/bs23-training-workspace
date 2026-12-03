@@ -31,6 +31,11 @@ export class ExpertiseSkillResultsService {
     return this.calculate(this.prisma, skillResultScope(actor, id));
   }
 
+  /** The same result for a read-only view of the workspace (the directory's skill profile): scope is the workspace, nothing is written. */
+  readForReview(workspaceId: string, id: string) {
+    return this.calculate(this.prisma, { id, workspaceId });
+  }
+
   async recordGrading(
     tx: Prisma.TransactionClient,
     id: string,

@@ -46,3 +46,18 @@ query or body; no `req.user` means 401).
   every `User` (it was called TRAINEE before 2026-11-25); the resource type (TRAINEE, CENTRAL_RND, INDUSTRIAL_ATTACHMENT, SBU) stays in
   `User.resource`.
 - Protect a route with `@UseGuards(JwtAuthGuard, RolesGuard)` and `@Roles('PM')` or `@Roles('USER')`.
+
+## Email
+
+`MailService` sends the account email (new PM or user) and the password reset email. `MAIL_PROVIDER` picks how:
+
+| Value | What happens |
+| --- | --- |
+| `console` | Default in development. Nothing is sent; one line is logged (masked recipient, subject). Refused in production. |
+| `disabled` | Default in production. Nothing is sent. |
+| `brevo` | Sends through Brevo's HTTPS API. Needs `BREVO_API_KEY` and `MAIL_FROM` (a sender verified in Brevo); the API does not start without them. |
+
+Set these on the API host only, never in `apps/web`. `WEB_APP_URL` builds the links in the emails.
+A new user's email carries the user ID, the temporary password, the sign-in link, the team names,
+position, resource, attendance mode and dates. Sending is best effort: a failure never undoes the
+account, and the response's `emailSent` is `false`.

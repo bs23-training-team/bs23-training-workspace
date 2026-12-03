@@ -33,6 +33,22 @@ import {
     passwordProblem,
 } from './provisioning.js';
 
+/** Names used in the account email. */
+const POSITION_LABEL: Record<Position, string> = {
+    FRONTEND: 'Frontend Developer',
+    BACKEND: 'Backend Developer',
+    FULLSTACK: 'Full-Stack Developer',
+    QA: 'Quality Assurance',
+    OTHER: 'Other',
+};
+
+const RESOURCE_LABEL: Record<UserResource, string> = {
+    TRAINEE: 'Trainee',
+    CENTRAL_RND: 'Central RND',
+    INDUSTRIAL_ATTACHMENT: 'Industrial Attachment',
+    SBU: 'SBU',
+};
+
 /** `request.user` as JwtAuthGuard sets it. Re-checked against the database. */
 export type ProvisioningActor = {
     sub: string;
@@ -379,7 +395,7 @@ export class AccountProvisioningService {
         // PM scope (PRD FR-ROLE-02 / FR-DIR): only the acting PM's own teams.
         const teams = await this.prisma.team.findMany({
             where: { id: { in: teamIds }, workspaceId, pmId: actorPm.pmId, archivedAt: null },
-            select: { id: true },
+            select: { id: true, name: true },
         });
 
         if (teams.length !== teamIds.length) {
@@ -459,6 +475,14 @@ export class AccountProvisioningService {
             accountId: userId,
             createdByPmId: actorPm.pmId,
             temporaryPassword: input.temporaryPassword,
+            details: [
+                ['Team', teams.map((team) => team.name).sort().join(', ')],
+                ['Position', customPosition ?? POSITION_LABEL[input.position as Position]],
+                ['Resource', RESOURCE_LABEL[resource as UserResource]],
+                ['Attendance mode', input.attendanceMode === 'ONLINE' ? 'Online' : 'Physical'],
+                ['Onboarding date', input.onboardDate],
+                ['Departure date', input.departureDate],
+            ],
         });
 
         return {

@@ -34,6 +34,8 @@ const identityConfigCheck = {
             }),
             ...resolveMailProvider({
                 MAIL_PROVIDER: config.get<string>('MAIL_PROVIDER'),
+                BREVO_API_KEY: config.get<string>('BREVO_API_KEY'),
+                MAIL_FROM: config.get<string>('MAIL_FROM'),
                 NODE_ENV: nodeEnv,
             }).problems,
             ...resolveRateLimits((variable) => config.get<string>(variable)).problems,

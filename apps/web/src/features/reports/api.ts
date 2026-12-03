@@ -4,6 +4,7 @@
  */
 
 import type {
+  MyLiveReport,
   MailDeliveryDto,
   PmReportRecord,
   PmReportResponse,
@@ -125,4 +126,9 @@ export async function getTraineeReportDetail(
   versionId: string,
 ): Promise<TraineePublishedReportDetail> {
   return request<TraineePublishedReportDetail>(`/me/reports/${encodeURIComponent(versionId)}`);
+}
+
+/** The signed-in user's own live report: skill result, course and assessment results, XP and level. */
+export async function getMyLiveReport(): Promise<MyLiveReport> {
+  return request<MyLiveReport>('/me/reports/live');
 }

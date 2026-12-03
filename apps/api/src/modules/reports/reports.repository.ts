@@ -7,6 +7,14 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 export class ReportsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The signed-in user's own dates; identity comes from the token, not from a request value. */
+  findOwnUser(workspaceId: string, userId: string) {
+    return this.prisma.user.findFirst({
+      where: { workspaceId, userId },
+      select: { onboardDate: true, departureDate: true },
+    });
+  }
+
   findScopedUser(workspaceId: string, pmId: string, userId: string) {
     return this.prisma.user.findFirst({
       where: { workspaceId, pmId, userId },

@@ -18,6 +18,7 @@ import type {
   SaveReportVersionInput,
   SendReportEmailInput,
   TraineePublishedReportDetail,
+  MyLiveReport,
   TraineePublishedReportItem,
 } from '@bs23/contracts';
 import { MailService } from './mail.service.js';
@@ -434,6 +435,32 @@ export class ReportsService {
       publishedByName: row.publishedBy?.name ?? row.publishedById ?? '',
       publishedAt: row.publishedAt!.toISOString(),
     }));
+  }
+
+  /**
+   * The user's own report, live: skill result, courses and assessment results, XP and level, from the onboarding date
+   * until today (or the departure date). Never the PM's feedback or notes; nothing is saved.
+   */
+  async getMyLiveReport(actor: UserActor): Promise<MyLiveReport> {
+    const user = await this.repo.findOwnUser(actor.workspaceId, actor.userId);
+    if (!user) throw new NotFoundException('User not found.');
+    const todayIso = toIsoDate(new Date());
+    const departureIso = user.departureDate ? toIsoDate(user.departureDate) : null;
+    const startIso = toIsoDate(user.onboardDate);
+    const endIso = departureIso && departureIso < todayIso ? departureIso : todayIso;
+
+    const evidence = await this.aggregator.buildEvidence({
+      workspaceId: actor.workspaceId,
+      userId: actor.userId,
+      periodStart: parseIsoDate(startIso, 'periodStart'),
+      periodEnd: parseIsoDate(endIso, 'periodEnd'),
+    });
+    const OWN_SECTIONS = ['Skill analysis result', 'Courses result', 'Gamification'];
+    return {
+      periodStart: startIso,
+      periodEnd: endIso,
+      sections: evidence.sections.filter((s) => OWN_SECTIONS.includes(s.name)),
+    };
   }
 
   async getMyPublishedReport(

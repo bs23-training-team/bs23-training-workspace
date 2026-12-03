@@ -148,6 +148,13 @@ export interface TraineePublishedReportDetail extends TraineePublishedReportItem
   visualSummary: ReportVisualSummary;
 }
 
+/** The user's own live report: their skill result, course and assessment results and XP, from the start of training until today. */
+export interface MyLiveReport {
+  periodStart: string;
+  periodEnd: string;
+  sections: ReportSectionData[];
+}
+
 export interface PrepareReportInput {
   userId: string;
   periodType: ReportPeriodTypeDto;

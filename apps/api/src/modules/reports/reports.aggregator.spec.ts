@@ -15,7 +15,8 @@ function createMockPrisma() {
     attendance: { findMany: vi.fn().mockResolvedValue([]) },
     meetingAttendance: { findMany: vi.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: vi.fn().mockResolvedValue([]) },
-    xpEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    xpEvent: { findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }) },
+    level: { findMany: vi.fn().mockResolvedValue([]) },
     streak: { findUnique: vi.fn().mockResolvedValue(null) },
     badgeAward: { findMany: vi.fn().mockResolvedValue([]) },
     sprintSubmission: { findMany: vi.fn().mockResolvedValue([]) },
@@ -85,6 +86,10 @@ describe('ReportsAggregator', () => {
     prisma.learnerTopicState.findMany.mockResolvedValue([{ moduleId: 'm1', state: 'MASTERED' }]);
     prisma.attempt.findMany.mockResolvedValue([
       {
+        questionSet: { title: 'Git basics' },
+        attemptNo: 1,
+        mastered: true,
+        submittedAt: new Date('2026-11-04T10:00:00.000Z'),
         status: 'FINAL',
         finalScore: 88,
         objectiveScore: 8,
@@ -106,6 +111,8 @@ describe('ReportsAggregator', () => {
     ]);
     prisma.leaveRequest.findMany.mockResolvedValue([{ id: 'leave-1' }]);
     prisma.xpEvent.findMany.mockResolvedValue([{ amount: 100 }, { amount: 50 }]);
+    prisma.xpEvent.aggregate.mockResolvedValue({ _sum: { amount: 150 } });
+    prisma.level.findMany.mockResolvedValue([{ name: 'Starter', minXp: 0 }, { name: 'Builder', minXp: 100 }, { name: 'Pro', minXp: 500 }]);
     prisma.streak.findUnique.mockResolvedValue({ current: 4, longest: 7 });
     prisma.badgeAward.findMany.mockResolvedValue([{ badge: { name: 'Early Bird' } }]);
     prisma.sprintSubmission.findMany.mockResolvedValue([{ onTime: true }, { onTime: false }]);
@@ -142,6 +149,13 @@ describe('ReportsAggregator', () => {
         where: expect.objectContaining({ status: 'AWARDED' }),
       }),
     );
+
+    // Gamification shows the total XP with the level it reaches (150 XP is "Builder"), not only the period XP.
+    const gamification = evidence.sections.find((s) => s.name === 'Gamification');
+    expect(gamification?.lines.find((l) => l.label.startsWith('Total XP and level'))?.value).toBe('150 XP · Level: Builder');
+
+    const courses = evidence.sections.find((s) => s.name === 'Courses result');
+    expect(courses?.lines.find((l) => l.label === 'Assessment: Git basics (attempt 1)')?.value).toBe('88% · final · mastered');
 
     const skill = evidence.sections.find((s) => s.name === 'Skill analysis result');
     expect(skill?.lines[0]?.value).toBe('v2 · Intermediate (85.5/100)');

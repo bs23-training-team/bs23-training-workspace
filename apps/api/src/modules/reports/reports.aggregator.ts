@@ -71,6 +71,8 @@ export class ReportsAggregator {
       xpEvents,
       streak,
       badgeAwards,
+      totalXpAgg,
+      levels,
       sprintSubmissions,
       sprintTasks,
     ] = await Promise.all([
@@ -112,7 +114,9 @@ export class ReportsAggregator {
         include: {
           integrityEvents: true,
           appeals: true,
+          questionSet: { select: { title: true } },
         },
+        orderBy: { submittedAt: 'asc' },
       }),
       this.prisma.feedbackVersion.findMany({
         where: {
@@ -169,6 +173,16 @@ export class ReportsAggregator {
           awardedAt: { gte: periodStart, lte: periodEndInclusive },
         },
         include: { badge: { select: { name: true } } },
+      }),
+      // All awarded XP so far (not only the period): the level is calculated from it.
+      this.prisma.xpEvent.aggregate({
+        where: { workspaceId, userId, status: 'AWARDED', occurredOn: { lte: periodEnd } },
+        _sum: { amount: true },
+      }),
+      this.prisma.level.findMany({
+        where: { workspaceId, retiredAt: null },
+        orderBy: { minXp: 'asc' },
+        select: { name: true, minXp: true },
       }),
       this.prisma.sprintSubmission.findMany({
         where: {
@@ -288,6 +302,17 @@ export class ReportsAggregator {
                   : UNAVAILABLE_TEXT,
               source: attempts.length > 0 ? 'connected' : 'unavailable',
             },
+            // One line per assessment result: which course assessment, the score and the status.
+            ...attempts.map((a): ReportEvidenceLine => {
+              const pct =
+                a.finalScore ?? (a.objectiveTotal > 0 ? Math.round((a.objectiveScore / a.objectiveTotal) * 100) : null);
+              return {
+                label: `Assessment: ${a.questionSet.title} (attempt ${a.attemptNo})`,
+                value: `${pct !== null ? `${pct}%` : 'grading pending'} · ${a.status.toLowerCase()}${a.mastered ? ' · mastered' : ''}`,
+                source: 'connected',
+                note: `Submitted ${toIsoDate(a.submittedAt)}`,
+              };
+            }),
           ]
         : [
             {
@@ -390,12 +415,20 @@ export class ReportsAggregator {
 
     // 6. Gamification (engagement only, never a performance rating; AWARDED XP only)
     const awardedXpInPeriod = xpEvents.reduce((sum, e) => sum + e.amount, 0);
+    const totalXp = totalXpAgg._sum.amount ?? 0;
+    // The highest level whose threshold the total XP reaches (same rule as the leaderboard level).
+    const currentLevel = levels.filter((l) => l.minXp <= totalXp).at(-1) ?? null;
     const gamificationLines: ReportEvidenceLine[] = [
       {
         label: 'Awarded XP in period (engagement only, not a performance rating)',
         value: `${awardedXpInPeriod} XP`,
         source: 'connected',
         note: 'Pending and held XP is excluded.',
+      },
+      {
+        label: 'Total XP and level (awarded XP up to the end of the period)',
+        value: `${totalXp} XP${currentLevel ? ` · Level: ${currentLevel.name}` : ' · no level defined'}`,
+        source: 'connected',
       },
       {
         label: 'Current sprint streak',

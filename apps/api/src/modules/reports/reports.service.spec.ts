@@ -21,6 +21,7 @@ describe('ReportsService', () => {
 
   const repo = {
     findScopedUser: vi.fn(),
+    findOwnUser: vi.fn(),
     findReportByPeriod: vi.fn(),
     findScopedReportById: vi.fn(),
     createReport: vi.fn(),
@@ -209,5 +210,25 @@ describe('ReportsService', () => {
 
     const file = await service.generatePdfRecord(pmActor, 'rep-1', 'v1');
     expect(file.filePath).toBe('reports/BS23001_monthly_2026-11-01_2026-11-30.pdf');
+  });
+
+  describe('getMyLiveReport', () => {
+    it('shows only the own skill, course and XP sections for the signed-in user, never PM feedback', async () => {
+      repo.findOwnUser.mockResolvedValue({ onboardDate: new Date('2026-10-01T00:00:00.000Z'), departureDate: null });
+      aggregator.buildEvidence.mockResolvedValue({ sections: makeSections('secret PM note'), visualSummary: {} });
+
+      const report = await service.getMyLiveReport(userActor);
+
+      expect(report.sections.map((s) => s.name)).toEqual(['Skill analysis result', 'Courses result', 'Gamification']);
+      expect(report.periodStart).toBe('2026-10-01');
+      // identity comes from the actor, never from a request value
+      expect(repo.findOwnUser).toHaveBeenCalledWith('ws-1', 'BS23001');
+      expect(aggregator.buildEvidence).toHaveBeenCalledWith(expect.objectContaining({ userId: 'BS23001', workspaceId: 'ws-1' }));
+    });
+
+    it('is not found for an unknown user', async () => {
+      repo.findOwnUser.mockResolvedValue(null);
+      await expect(service.getMyLiveReport(userActor)).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });

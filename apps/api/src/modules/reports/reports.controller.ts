@@ -11,6 +11,7 @@ import type {
   SaveReportVersionInput,
   SendReportEmailInput,
   TraineePublishedReportDetail,
+  MyLiveReport,
   TraineePublishedReportItem,
 } from '@bs23/contracts';
 import { Roles } from '../identity/decorators/access.decorators.js';
@@ -138,6 +139,13 @@ export class MyReportsController {
   listMyReports(@Req() req: RequestWithActor): Promise<TraineePublishedReportItem[]> {
     const actor = requireUserActor(req);
     return this.reports.listMyPublishedReports(actor);
+  }
+
+  // Declared before ':versionId', so "live" is not read as a version id.
+  @Get('live')
+  getMyLiveReport(@Req() req: RequestWithActor): Promise<MyLiveReport> {
+    const actor = requireUserActor(req);
+    return this.reports.getMyLiveReport(actor);
   }
 
   @Get(':versionId')

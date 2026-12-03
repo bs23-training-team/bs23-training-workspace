@@ -8,6 +8,7 @@ export {
   type MailAttemptDto,
   type MailDeliveryDto,
   type MailPurposeDto,
+  type MyLiveReport,
   type MailStatusDto,
   type PmReportRecord,
   type PmReportResponse,

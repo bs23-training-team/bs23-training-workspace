@@ -7,6 +7,8 @@ interface ReportSectionItemProps {
   sectionIndex: number;
   section: ReportSectionData;
   isEditable?: boolean;
+  /** The user's own live report has no PM notes box. */
+  showPmNote?: boolean;
   onNoteChange?: (newNote: string) => void;
 }
 
@@ -44,6 +46,7 @@ export function ReportSectionItem({
   sectionIndex,
   section,
   isEditable = false,
+  showPmNote = true,
   onNoteChange,
 }: ReportSectionItemProps) {
   const sectionId = `section-${sectionIndex + 1}`;
@@ -84,6 +87,7 @@ export function ReportSectionItem({
       </div>
 
       {/* PM Note Area */}
+      {showPmNote && (
       <div className="pt-2 border-t border-gray-100">
         <label htmlFor={`pm-note-${sectionIndex}`} className="block text-xs font-semibold text-gray-700 mb-1">
           PM Evaluation & Notes
@@ -108,6 +112,7 @@ export function ReportSectionItem({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

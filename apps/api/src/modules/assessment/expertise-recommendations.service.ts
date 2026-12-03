@@ -18,6 +18,7 @@ import {
 } from './expertise-course-proposals.js';
 import { skillResultScope } from './expertise-skill-results.service.js';
 import { parseIntakeContext } from './intake-input.js';
+import { assessmentOpenRouterKey } from './assessment-openrouter-config.js';
 import { openRouterJson } from './openrouter.js';
 
 @Injectable()
@@ -131,7 +132,7 @@ export class ExpertiseRecommendationsService {
     evidence: ReturnType<typeof proposalEvidence>,
     roles: string[],
   ) {
-    const key = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
+    const key = assessmentOpenRouterKey(this.config);
     if (!key)
       throw new ServiceUnavailableException(
         'Course recommendations are unavailable.',

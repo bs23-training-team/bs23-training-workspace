@@ -17,6 +17,7 @@ import { RateLimitStore } from '../identity/rate-limit.js';
 import { validateExpertiseQuestions } from './expertise-question-output.js';
 import { planExpertiseQuestions } from './expertise-question-plan.js';
 import { needsRetakeIntake, parseIntake } from './intake-input.js';
+import { assessmentOpenRouterKey } from './assessment-openrouter-config.js';
 import { openRouterJson } from './openrouter.js';
 import { ownedAssessment, timing } from './expertise-timer.service.js';
 
@@ -141,7 +142,7 @@ export class ExpertiseQuestionsService {
       durationMin,
       totalMarks,
     );
-    const apiKey = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
+    const apiKey = assessmentOpenRouterKey(this.config);
     if (!apiKey)
       throw new ServiceUnavailableException(
         'Question generation is unavailable.',

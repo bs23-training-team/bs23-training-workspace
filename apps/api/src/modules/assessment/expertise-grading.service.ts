@@ -18,6 +18,7 @@ import {
 } from './expertise-grading-output.js';
 import { ExpertiseSkillResultsService } from './expertise-skill-results.service.js';
 import { ownedAssessment } from './expertise-timer.service.js';
+import { assessmentOpenRouterKey } from './assessment-openrouter-config.js';
 import { openRouterJson } from './openrouter.js';
 
 type Grade = {
@@ -197,7 +198,7 @@ export class ExpertiseGradingService {
   }
 
   private async gradeWritten(written: WrittenAnswer[]) {
-    const key = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
+    const key = assessmentOpenRouterKey(this.config);
     if (!key)
       throw new ServiceUnavailableException('Written grading is unavailable.');
     let received = false;

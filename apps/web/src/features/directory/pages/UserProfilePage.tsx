@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { UserProfileResponse } from "@bs23/contracts";
+import { SYSTEM_FEEDBACK_PREFIX, type UserProfileResponse } from "@bs23/contracts";
 import { BackLink } from "@/features/learning";
 import { UserRecognitionCard } from "@/features/gamification-core";
 import { UserAttendance } from "@/features/attendance";
 import { getUserProfile, saveFeedback } from "../api";
+import { ArchiveUserDialog } from "../components/archive-user-dialog";
 import { EditUserDialog } from "../components/edit-user-dialog";
 import { UserLearning } from "../components/user-learning";
 import { UserSkills } from "../components/user-skills";
@@ -15,7 +16,7 @@ import { UserSprint } from "../components/user-sprint";
 import { Avatar, Badge, Button, Card, EmptyState, KeyValue, Tabs, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, formatDateTime, MODE_LABEL, POSITION_LABEL, RESOURCE_LABEL, tenureLabel } from "@/lib/utils";
-import { Pencil } from "lucide-react";
+import { Archive, Pencil } from "lucide-react";
 
 type Part = "personal" | "skills" | "learning" | "sprint" | "attendance" | "feedback";
 
@@ -27,6 +28,7 @@ export default function TraineeProfilePM() {
   const toast = useToast();
   const [part, setPart] = useState<Part>("personal");
   const [editOpen, setEditOpen] = useState(0);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [fbText, setFbText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -66,7 +68,8 @@ export default function TraineeProfilePM() {
   }
 
   const archivedDay = p.archivedAt ? p.archivedAt.slice(0, 10) : null;
-  const latest = p.feedback[0]?.text ?? "";
+  // Lines the directory wrote by itself (archive, activate) are history, not the PM's own latest feedback.
+  const latest = p.feedback.find((f) => !f.text.startsWith(SYSTEM_FEEDBACK_PREFIX))?.text ?? "";
   const fbValue = fbText ?? latest;
 
   const onSave = async () => {
@@ -117,7 +120,7 @@ export default function TraineeProfilePM() {
       />
 
       {part === "personal" && (
-        <Card title="Personal information" action={p.managedByYou ? <Button size="sm" variant="secondary" onClick={() => setEditOpen(editOpen + 1)}><Pencil className="h-4 w-4" /> Edit</Button> : undefined}>
+        <Card title="Personal information" action={p.managedByYou ? <span className="flex flex-col items-end gap-2"><Button size="sm" variant="secondary" onClick={() => setEditOpen(editOpen + 1)}><Pencil className="h-4 w-4" /> Edit</Button>{!p.archivedAt && <Button size="sm" variant="secondary" onClick={() => setArchiveOpen(true)}><Archive className="h-4 w-4" /> Archive</Button>}</span> : undefined}>
           <KeyValue
             items={[
               ["Full name", p.name],
@@ -166,7 +169,7 @@ export default function TraineeProfilePM() {
                     <p className="text-xs text-muted">
                       v{f.version} · {f.authorName} · {formatDateTime(f.createdAt)}
                     </p>
-                    <p className="mt-1">{f.text}</p>
+                    <p className="mt-1">{f.text.startsWith(SYSTEM_FEEDBACK_PREFIX) ? f.text.slice(SYSTEM_FEEDBACK_PREFIX.length) : f.text}</p>
                   </li>
                 ))}
               </ul>
@@ -179,6 +182,7 @@ export default function TraineeProfilePM() {
           <UserRecognitionCard userId={p.userId} />
         </div>
       )}
+      {archiveOpen && <ArchiveUserDialog userId={p.userId} name={p.name} onClose={() => setArchiveOpen(false)} onArchived={() => { setArchiveOpen(false); setReloadKey((k) => k + 1); toast(`${p.name} was archived.`); }} />}
       {editOpen > 0 && <EditUserDialog key={editOpen} profile={p} onClose={() => setEditOpen(0)} onSaved={(m) => { toast(m); setReloadKey((k) => k + 1); }} />}
     </div>
   );

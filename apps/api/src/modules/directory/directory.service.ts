@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { UserListItem, UserListQuery, UserListResponse } from '@bs23/contracts';
+import { SYSTEM_FEEDBACK_PREFIX, type UserListItem, type UserListQuery, type UserListResponse } from '@bs23/contracts';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PmActor } from './directory.actor.js';
@@ -63,6 +63,7 @@ export class DirectoryService {
         departureDate: true,
         userSkills: { select: { skill: { select: { name: true } } } },
         feedbackVersions: {
+          where: { NOT: { text: { startsWith: SYSTEM_FEEDBACK_PREFIX } } },
           orderBy: { version: 'desc' },
           take: 1,
           select: { text: true },

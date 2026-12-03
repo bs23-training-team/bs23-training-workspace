@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { UpdateUserRequest, UserProfileResponse } from '@bs23/contracts';
+import { SYSTEM_FEEDBACK_PREFIX, type UpdateUserRequest, type UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { orgToday } from '../identity/account.js';
 import { forbiddenScope, type PmActor } from './directory.actor.js';
+import { checkDepartureDate } from './departure-rules.js';
 import { UserProfileService } from './user-profile.service.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -59,7 +61,7 @@ export class UserEditService {
       throw new BadRequestException('Enter dates as YYYY-MM-DD.');
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = orgToday().toISOString().slice(0, 10);
     const currentDeparture = current.departureDate ? current.departureDate.toISOString().slice(0, 10) : null;
     if (current.archivedAt && (!departure || departure <= today)) {
       throw new BadRequestException('Set a new departure date after today to move this user back to All Users.');
@@ -67,10 +69,8 @@ export class UserEditService {
     if (!departure) {
       if (currentDeparture) throw new BadRequestException('Choose a departure date.');
     } else {
-      if (departure <= onboard) throw new BadRequestException('The departure date must be after the onboarding date.');
-      if (currentDeparture !== departure && departure <= today) {
-        throw new BadRequestException('The departure date has already passed. Choose a date after today.');
-      }
+      // The same rules as Active on the Archive page; an unchanged date may already be in the past.
+      checkDepartureDate(departure, onboard, today, currentDeparture !== departure);
     }
 
     // One email belongs to one account: a user OR a PM (case does not matter).
@@ -104,6 +104,14 @@ export class UserEditService {
           ...(current.archivedAt && { archivedAt: null }), // a new departure date reactivates the user
         },
       });
+
+      if (current.archivedAt) {
+        // Bringing a user back by Edit leaves the same history line as Active does.
+        const latest = await tx.feedbackVersion.findFirst({ where: { userId }, orderBy: { version: 'desc' }, select: { version: true } });
+        await tx.feedbackVersion.create({
+          data: { workspaceId, userId, authorId: actor.pmId, version: (latest?.version ?? 0) + 1, text: `${SYSTEM_FEEDBACK_PREFIX}Activated. Departure date ${departure}.` },
+        });
+      }
 
       const now = await tx.membership.findMany({
         where: { userId, leftAt: null },

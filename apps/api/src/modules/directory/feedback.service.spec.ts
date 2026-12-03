@@ -33,6 +33,11 @@ describe('FeedbackService.saveFeedback', () => {
     expect(prisma.feedbackVersion.create).not.toHaveBeenCalled();
   });
 
+  it('refuses feedback that starts like the lines the directory writes itself', async () => {
+    await expect(service.saveFeedback(PM, 'BS23001', '[System] Archived - Other. x')).rejects.toThrow('cannot start with');
+    await expect(service.saveFeedback(PM, 'BS23001', '  [System] hello')).rejects.toThrow('cannot start with');
+  });
+
   it('rejects feedback that is too long', async () => {
     await expect(
       service.saveFeedback(PM, 'BS23001', 'x'.repeat(MAX_FEEDBACK_LENGTH + 1)),

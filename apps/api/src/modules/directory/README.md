@@ -25,6 +25,8 @@ manages a user (`User.pmId`) changes it. Another PM gets `403` with the body cod
 | `POST /directory/teams` | PM | Creates a team. The caller becomes its PM |
 | `PATCH /directory/teams/:id` | PM (own team) | Renames a team |
 | `DELETE /directory/teams/:id` | PM (own team) | Deletes a team |
+| `POST /directory/users/:userId/archive` | PM (managing PM) | Archives a user by hand. Body: `reason` and `note` |
+| `POST /directory/users/:userId/activate` | PM (managing PM) | Brings an archived user back. Body: `departureDate` when the old one has passed |
 | `GET /directory/me` | USER | Own profile |
 | `PUT /directory/me` | USER | Changes only the own `name` and `bio` |
 | `GET /directory/peers?cursor=&limit=` | USER | Kudos picker: active users of the same workspace with the same `resource` as the caller, without the caller. Only `userId` and `name` |
@@ -35,8 +37,12 @@ manages a user (`User.pmId`) changes it. Another PM gets `403` with the body cod
 - Check role, workspace and record access on every route.
 - The search text (`q`, header search) finds by name or User ID only, never by email (PRD FR-DIR-02). `%` and `_` are ordinary
   characters in it, not SQL wildcards (real-database test `apps/api/test/directory-search-wildcards.e2e-spec.ts`).
-- Moving a user to the Archive is not done here: the departure-date job of E01 (`identity/lifecycle.ts` and its CLI) sets
-  `archivedAt`. This module lists the archived users and clears `archivedAt` when a PM gives a new departure date after today.
+- A user is archived in two ways. The departure-date job of E01 (`identity/lifecycle.ts` and its CLI) archives users whose
+  departure date has passed. A PM archives a user by hand with `POST /directory/users/:userId/archive` (a reason and a note
+  are required; an archived user cannot sign in, by E01's `isUserInactive`). Both set `archivedAt`; nothing is deleted. A PM brings a user back
+  with Edit user or `POST /directory/users/:userId/activate`; a departure date after today is needed when the old one has passed.
+- The archive and activate lines are saved in the RND feedback history, starting with `[System] `. All Users and the feedback
+  box skip them when they show the latest feedback of the PM.
 - Talk to another module only through its exported service or an outbox event, never by writing to its tables.
 - Imports between our own files end in `.js` (ESM): `import { DirectoryService } from './directory.service.js';`
 - Database models for this module: your section in `apps/api/prisma/schema/` (see its README).

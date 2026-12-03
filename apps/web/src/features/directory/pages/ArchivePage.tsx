@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ArchivedUserItem, UserProfileResponse } from "@bs23/contracts";
 import { Pencil } from "lucide-react";
 import { getUserProfile, listArchivedUsers } from "../api";
+import { ActivateUserDialog } from "../components/activate-user-dialog";
 import { EditUserDialog } from "../components/edit-user-dialog";
 import { Avatar, Badge, Button, EmptyState, PageHeader, Table, Td } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
@@ -22,6 +23,7 @@ export default function ArchivePage() {
   // The profile of the user being edited: the Edit form needs all of its fields.
   const [editing, setEditing] = useState<{ profile: UserProfileResponse; key: number } | null>(null);
   const [opening, setOpening] = useState("");
+  const [activating, setActivating] = useState<ArchivedUserItem | null>(null);
 
   useEffect(() => {
     let outdated = false; // a newer read, or leaving the page, wins over this answer
@@ -44,7 +46,7 @@ export default function ArchivePage() {
 
   return (
     <div>
-      <PageHeader title="Archive" description="Inactive users whose departure date has passed. Click a name to view the full profile. Use Edit to set a new departure date and move a user back to All Users." />
+      <PageHeader title="Archive" description="Inactive users whose departure date has passed. Click a name to view the full profile. Use Active to move a user back to All Users." />
       {error ? (
         <EmptyState title="Could not load the archive." description={error} action={<Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>} />
       ) : !rows ? (
@@ -75,14 +77,32 @@ export default function ArchivePage() {
               </Td>
               <Td>
                 {u.managedByYou && (
-                  <Button size="sm" variant="secondary" aria-label={`Edit ${u.name}`} disabled={opening === u.userId} onClick={() => void openEdit(u.userId)}>
-                    <Pencil className="h-4 w-4" /> Edit
-                  </Button>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="success" aria-label={`Make ${u.name} active`} onClick={() => setActivating(u)}>
+                      Active
+                    </Button>
+                    <Button size="sm" variant="secondary" aria-label={`Edit ${u.name}`} disabled={opening === u.userId} onClick={() => void openEdit(u.userId)}>
+                      <Pencil className="h-4 w-4" /> Edit
+                    </Button>
+                  </span>
                 )}
               </Td>
             </tr>
           ))}
         </Table>
+      )}
+      {activating && (
+        <ActivateUserDialog
+          userId={activating.userId}
+          name={activating.name}
+          departureDate={activating.departureDate}
+          onClose={() => setActivating(null)}
+          onActivated={() => {
+            toast(`${activating.name} is active again.`);
+            setActivating(null);
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
       {editing && (
         <EditUserDialog

@@ -20,7 +20,7 @@ import { Archive, Pencil } from "lucide-react";
 
 type Part = "personal" | "skills" | "learning" | "sprint" | "attendance" | "feedback";
 
-// Personal information and the RND feedback come from the directory API. The Skills, Learning, Sprint and Attendance parts are read-only
+// Personal information and the LND feedback come from the directory API. The Skills, Learning, Sprint and Attendance parts are read-only
 // views of what the owning modules (assessment, learning, sprint, attendance) answer for this user. Every PM sees every user; only the
 // managing PM edits or writes (the API checks it).
 export default function TraineeProfilePM() {
@@ -147,10 +147,10 @@ export default function TraineeProfilePM() {
 
 
       {part === "feedback" && (
-        <Card title="RND feedback" description="Kept separate from AI findings and report comments. Every save creates a new version.">
+        <Card title="LND feedback" description="Kept separate from AI findings and report comments. Every save creates a new version.">
           {p.managedByYou ? (
             <>
-              <Textarea aria-label="RND feedback" rows={5} value={fbValue} onChange={(e) => setFbText(e.target.value)} />
+              <Textarea aria-label="LND feedback" rows={5} value={fbValue} onChange={(e) => setFbText(e.target.value)} />
               <div className="mt-3 flex justify-end">
                 <Button disabled={saving || fbText == null || fbText === latest || !fbText.trim()} onClick={onSave}>
                   Save feedback

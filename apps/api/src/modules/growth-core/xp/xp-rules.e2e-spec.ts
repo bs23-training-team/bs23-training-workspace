@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
+import { FakeLevelsPort } from '../testing/fake-levels-port.js';
+import { FakeNotificationPort } from '../testing/fake-notification-port.js';
 import { createTestPrisma } from '../testing/test-db.js';
 import { parseDay } from '../time/org-time.js';
 import { RewardService } from './reward.service.js';
@@ -81,7 +83,7 @@ describe('XpRulesService update (database)', () => {
 
   it('a new amount only applies to FUTURE events: the earlier event keeps its amount', async () => {
     const ledger = new XpLedgerService(prisma);
-    const reward = new RewardService(ledger, rules, new PrismaUserDirectory(prisma));
+    const reward = new RewardService(ledger, rules, new PrismaUserDirectory(prisma), new FakeLevelsPort(new FakeNotificationPort()), prisma);
     await rules.update(workspaceId, 'PM001', { onTimeSprint: 20, sprintCutoff: '10:00' });
     await reward.recordSprint({ workspaceId, userId: USER, submittedAt: new Date('2031-09-01T03:00:00Z') }); // 09:00 Dhaka
     await rules.update(workspaceId, 'PM001', { onTimeSprint: 50 });
@@ -93,7 +95,7 @@ describe('XpRulesService update (database)', () => {
 
   it('changing the five unenforced rules has no effect on any event', async () => {
     const ledger = new XpLedgerService(prisma);
-    const reward = new RewardService(ledger, rules, new PrismaUserDirectory(prisma));
+    const reward = new RewardService(ledger, rules, new PrismaUserDirectory(prisma), new FakeLevelsPort(new FakeNotificationPort()), prisma);
     await rules.update(workspaceId, 'PM001', { onTimeSprint: 20 });
     await rules.update(workspaceId, 'PM001', {
       pmReviewMultiplier: 3,

@@ -66,7 +66,8 @@ export class StreakService {
     const today = asOf ?? orgToday(this.clock.now());
     const run = async (t: Tx): Promise<StreakResult> => {
       await lockUser(t, userId);
-      const { any: result } = await this.measure(workspaceId, userId, today, t);
+      // The daily streak counts on-time sprints only: a late day is a missed day.
+      const { onTime: result } = await this.measure(workspaceId, userId, today, t);
       const last = result.lastSubmissionDate ? parseDay(result.lastSubmissionDate) : null;
       await t.streak.upsert({
         where: { userId },
@@ -80,8 +81,8 @@ export class StreakService {
 
   /**
    * The streak numbers, read from the sprint and calendar sources and the PM freezes, without
-   * saving anything: `any` counts every submission, `onTime` only on-time ones. Badge rules use
-   * the `longest` of each.
+   * saving anything: `any` counts every submission, `onTime` only on-time ones. The saved daily
+   * streak is `onTime`; badge rules use the `longest` of each.
    */
   async measure(
     workspaceId: string,

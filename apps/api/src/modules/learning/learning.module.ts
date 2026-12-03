@@ -23,6 +23,8 @@ import { MockGenerationProvider } from './generation/mock-generation.provider.js
 import { OpenRouterGenerationProvider } from './generation/openrouter-generation.provider.js';
 import { LearningController } from './learning.controller.js';
 import { LearningService } from './learning.service.js';
+import { PmLearnerController } from './pm-learner/pm-learner.controller.js';
+import { PmLearnerService } from './pm-learner/pm-learner.service.js';
 import { ProgressController } from './progress/progress.controller.js';
 import { ProgressService } from './progress/progress.service.js';
 import { QUIZ_GATEWAY } from './quiz/quiz-gateway.port.js';
@@ -72,6 +74,7 @@ import {
         QuizController,
         QuizAdminController,
         ProgressController,
+        PmLearnerController,
     ],
     providers: [
         LearningService,
@@ -83,6 +86,7 @@ import {
         QuizGenerationService,
         QuizPromptService,
         ProgressService,
+        PmLearnerService,
         { provide: 'E05_ASSIGNMENT_STORE', useClass: InMemoryAssignmentStore },
         {
             provide: GENERATION_PROVIDER,

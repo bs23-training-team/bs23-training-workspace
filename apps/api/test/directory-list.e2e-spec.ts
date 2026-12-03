@@ -128,7 +128,7 @@ suite('directory All Users list against real PostgreSQL', () => {
     const { items } = await service.listUsers(actor, {});
     const byId = Object.fromEntries(items.map((u) => [u.userId, u]));
     expect(byId[id(1)]).toMatchObject({ latestFeedback: 'Own feedback.', managedByYou: true });
-    expect(byId[id(6)]).toMatchObject({ latestFeedback: null, managedByYou: false });
+    expect(byId[id(6)]).toMatchObject({ latestFeedback: 'Other PM feedback.', managedByYou: false });
   });
 
   it('searches name and user ID case-insensitively, and never by email', async () => {

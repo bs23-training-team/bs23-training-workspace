@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { parseIntakeContext } from '../assessment/intake-input.js';
 import type { PmActor } from './directory.actor.js';
 
 /** Rules of the user profile page (personal information + RND feedback history). */
@@ -11,8 +12,8 @@ export class UserProfileService {
   /**
    * One user of the PM's workspace. An archived user can be opened too
    * (the Archive page uses the same profile). Another workspace's user is "not found".
-   * Every PM can open any user, but the feedback history is only for the managing PM: for another
-   * PM's user it is never read from the database and `feedback` is empty.
+   * Every PM can open any user and read the whole feedback history (every PM sees the same things).
+   * Only the managing PM writes feedback (see FeedbackService).
    */
   async getProfile(actor: PmActor, userId: string): Promise<UserProfileResponse> {
     const user = await this.prisma.user.findFirst({
@@ -35,12 +36,13 @@ export class UserProfileService {
         mustChangePassword: true,
         archivedAt: true,
         userSkills: { select: { skill: { select: { name: true } } } },
+        // The skills the user chose in the first-login Skill Assessment (E03's form), used when no skill was saved on the user.
+        expertiseVersions: { orderBy: { version: 'desc' }, take: 1, select: { intake: true } },
         memberships: {
           where: { leftAt: null, team: { archivedAt: null } },
           select: { team: { select: { id: true, name: true } } },
         },
         feedbackVersions: {
-          where: { user: { pmId: actor.pmId } },
           orderBy: { version: 'desc' },
           select: {
             version: true,
@@ -68,7 +70,9 @@ export class UserProfileService {
       departureDate: user.departureDate ? toDateOnly(user.departureDate) : null,
       skillAssessmentMinutes: user.skillAssessmentMinutes,
       skillAssessmentMarks: user.skillAssessmentMarks,
-      skills: user.userSkills.map((s) => s.skill.name).sort(),
+      skills: user.userSkills.length
+        ? user.userSkills.map((s) => s.skill.name).sort()
+        : chosenSkills(user.expertiseVersions[0]?.intake),
       teams: user.memberships.map((m) => m.team).sort((a, b) => a.name.localeCompare(b.name)),
       mustChangePassword: user.mustChangePassword,
       archivedAt: user.archivedAt ? user.archivedAt.toISOString() : null,
@@ -86,4 +90,14 @@ export class UserProfileService {
 
 function toDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+/** The skills picked in the Skill Assessment form, read by E03's own parser. A form of another shape (a retake) gives no skills. */
+function chosenSkills(intake: unknown): string[] {
+  if (!intake) return [];
+  try {
+    return [...parseIntakeContext(intake).selectedSkills].sort();
+  } catch {
+    return [];
+  }
 }

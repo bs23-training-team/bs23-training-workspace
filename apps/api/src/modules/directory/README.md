@@ -14,7 +14,7 @@ manages a user (`User.pmId`) changes it. Another PM gets `403` with the body cod
 | Route | Role | What it does |
 |---|---|---|
 | `GET /directory/users` | PM | All Users: active users, filters `q` (name or User ID), `position`, `resource`, `skill`, paging. `managedByYou` per row |
-| `GET /directory/users/:userId` | PM | Profile and feedback history. Feedback of another PM's user is left out |
+| `GET /directory/users/:userId` | PM | Profile and feedback history. Every PM reads the same history; only the managing PM writes feedback |
 | `PUT /directory/users/:userId` | PM (own users) | Edit user. A new departure date after today brings an archived user back to All Users |
 | `POST /directory/users/:userId/feedback` | PM (own users) | Saves RND feedback as a new version (old versions are never changed) |
 | `GET /directory/archive` | PM | Archived users (`archivedAt` set). `managedByYou` per row |

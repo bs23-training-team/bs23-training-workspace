@@ -60,10 +60,10 @@ describe('DirectoryService.listUsers', () => {
     ]);
   });
 
-  it('hides feedback and says managedByYou: false for a user managed by another PM', async () => {
+  it('shows the feedback of every user to every PM, and says managedByYou: false for another PM\'s user', async () => {
     prisma.user.findMany.mockResolvedValue([row({ pmId: 'PM002' }), row({ userId: 'BS23002' })]);
     const { items } = await service.listUsers(PM, {});
-    expect(items[0]).toMatchObject({ userId: 'BS23001', latestFeedback: null, managedByYou: false });
+    expect(items[0]).toMatchObject({ userId: 'BS23001', latestFeedback: 'Good progress.', managedByYou: false });
     expect(items[1]).toMatchObject({ userId: 'BS23002', latestFeedback: 'Good progress.', managedByYou: true });
   });
 
@@ -119,10 +119,10 @@ describe('DirectoryService.listUsers', () => {
     ]);
   });
 
-  it('never searches by email and reads feedback only for the PM own users', async () => {
+  it('never searches by email and reads the latest feedback of every user', async () => {
     await service.listUsers(PM, { q: 'bris' });
     const args = prisma.user.findMany.mock.calls[0][0];
     expect(JSON.stringify(args.where.OR)).not.toContain('email');
-    expect(args.select.feedbackVersions.where).toEqual({ user: { pmId: 'PM001' } });
+    expect(args.select.feedbackVersions).not.toHaveProperty('where');
   });
 });

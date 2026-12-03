@@ -17,8 +17,8 @@ export class DirectoryService {
    * The All Users list: every active (not archived) user of the PM's workspace.
    * Decision (architecture owner, relayed by E11 in the PR #31 review): every PM sees every active
    * user of the workspace in this list. This deviates from PRD FR-ROLE-02 and FR-DIR-01; the PRD
-   * update is with the team lead. Writes and `latestFeedback` stay scoped to the PM's own users
-   * (pmId): feedback is written by the managing PM, so for another PM's user it is null.
+   * update is with the team lead. Writes stay scoped to the PM's own users (pmId); reading is open:
+   * `latestFeedback` is shown to every PM (every PM sees the same things).
    */
   async listUsers(actor: PmActor, query: UserListQuery): Promise<UserListResponse> {
     const q = query.q?.trim();
@@ -62,9 +62,7 @@ export class DirectoryService {
         onboardDate: true,
         departureDate: true,
         userSkills: { select: { skill: { select: { name: true } } } },
-        // Only the PM's own users: another PM's feedback text is never read from the database.
         feedbackVersions: {
-          where: { user: { pmId: actor.pmId } },
           orderBy: { version: 'desc' },
           take: 1,
           select: { text: true },
@@ -83,7 +81,7 @@ export class DirectoryService {
       skills: row.userSkills.map((s) => s.skill.name).sort(),
       onboardDate: toDateOnly(row.onboardDate),
       departureDate: row.departureDate ? toDateOnly(row.departureDate) : null,
-      latestFeedback: row.pmId === actor.pmId ? (row.feedbackVersions[0]?.text ?? null) : null,
+      latestFeedback: row.feedbackVersions[0]?.text ?? null,
       managedByYou: row.pmId === actor.pmId,
     }));
 

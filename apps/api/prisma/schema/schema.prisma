@@ -48,6 +48,7 @@ model Workspace {
   learnerTopicStates         LearnerTopicState[]
   lessonProgresses           LessonProgress[]
   completionEvents           CompletionEvent[]
+  lessonQuizAttempts         LessonQuizAttempt[]
   taskOwners                 TaskOwner[]
   sprintTasks                SprintTask[]
   sprintSubmissions          SprintSubmission[]
@@ -84,6 +85,10 @@ model Workspace {
   kudos                      Kudos[]
   policyVersions             PolicyVersion[]
   policyFiles                PolicyFile[]
+  lessonQuizzes              LessonQuiz[]
+  lessonQuizQuestions        LessonQuizQuestion[]
+  lessonQuizOptions          LessonQuizOption[]
+  lessonQuizResponses        LessonQuizResponse[]
 }
 
 
@@ -207,6 +212,7 @@ model User {
   learnerTopicStates     LearnerTopicState[]
   lessonProgresses       LessonProgress[]
   completionEvents       CompletionEvent[]
+  lessonQuizAttempts     LessonQuizAttempt[]
   sprintTasks            SprintTask[]
   sprintSubmissions      SprintSubmission[]
   identityMappings       IdentityMapping[]
@@ -1127,6 +1133,8 @@ model LessonContent {
   // back-relations (generated)
   lessonProgresses LessonProgress[]
   completionEvents CompletionEvent[]
+  // E05's lesson quiz: the one quiz of this lesson, if it has one.
+  lessonQuizzes LessonQuiz[]
 
   @@unique([moduleId, order])
   @@index([workspaceId])
@@ -1252,6 +1260,162 @@ model CompletionEvent {
 
   @@index([userId, occurredAt, moduleId])
   @@index([moduleId])
+}
+
+// ---------------------------------------------------------------------------
+// E05 · learning · The lesson quiz
+//
+// The quiz of one lesson, its questions and their options, and the attempts a User
+// makes of it.
+//
+// ## What this is, and what it is not
+//
+// This is **not** E03's question set. `QuestionSet`, `Question`, `QuestionOption`,
+// `Attempt` and `Response` are E03's models, in E03's section of the schema, and nothing
+// here writes any of them. E05's topic quiz (see `learning/quiz/`) asks E03 for those
+// through a port, because E03 exports no service yet.
+//
+// The lesson quiz is a different thing with a different owner: it is generated from the
+// markdown of **one lesson**, it is graded **by E05**, and it is stored **by E05**. E05
+// writes its own rows because there is nothing to write to.
+//
+// ## One quiz per lesson
+//
+// `@@unique([workspaceId, lessonId])` is the rule "a lesson has exactly one quiz". It is
+// enforced by the database, so two requests that race to generate the quiz of the same
+// lesson cannot both succeed: the second one loses the insert and reads the winner.
+//
+// ## The attempt does not belong to the quiz
+//
+// `LessonQuizAttempt.quizId` is a **plain column, not a Prisma relation**. A quiz is never
+// deleted while it has attempts, so the database needs no referential rule there, and an
+// attempt stands on its own even when the quiz row is gone. The only relations the attempt
+// has are to the workspace, to the User who made it, and to its responses.
+// ---------------------------------------------------------------------------
+
+enum LessonQuizQuestionType {
+  THEORETICAL
+  ANALYTICAL
+}
+
+enum LessonQuizAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+model LessonQuiz {
+  id               String   @id @default(uuid())
+  workspaceId      String
+  lessonId         String
+  contentHash      String
+  totalQuestions   Int      @default(15)
+  theoreticalCount Int      @default(8)
+  analyticalCount  Int      @default(7)
+  generatedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  lesson    LessonContent @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  questions LessonQuizQuestion[]
+
+  @@unique([workspaceId, lessonId])
+  @@index([lessonId])
+  @@index([workspaceId])
+}
+
+model LessonQuizQuestion {
+  id          String                 @id @default(uuid())
+  workspaceId String
+  quizId      String
+  position    Int
+  type        LessonQuizQuestionType
+  text        String                 @db.Text
+  explanation String                 @db.Text
+  marks       Int                    @default(1)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  quiz      LessonQuiz @relation(fields: [quizId], references: [id], onDelete: Restrict)
+
+  options   LessonQuizOption[]
+  responses LessonQuizResponse[]
+
+  @@unique([quizId, position])
+  @@index([workspaceId])
+  @@index([quizId])
+}
+
+model LessonQuizOption {
+  id          String   @id @default(uuid())
+  workspaceId String
+  questionId  String
+  label       String
+  text        String   @db.Text
+  isCorrect   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  question  LessonQuizQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  responses LessonQuizResponse[]
+
+  @@unique([questionId, label])
+  @@index([workspaceId])
+  @@index([questionId])
+}
+
+model LessonQuizAttempt {
+  id          String                  @id @default(uuid())
+  workspaceId String
+  // The quiz this attempt is of. A plain column, NOT a Prisma relation: a quiz is never
+  // deleted while it has attempts, so the database does not need the relation, and the
+  // attempt stands on its own even when the quiz row is gone.
+  quizId      String
+  userId      String
+  attemptNo   Int
+  status      LessonQuizAttemptStatus @default(IN_PROGRESS)
+  score       Int?
+  totalMarks  Int
+  startedAt   DateTime                @default(now())
+  submittedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  responses LessonQuizResponse[]
+
+  @@unique([quizId, userId, attemptNo])
+  @@index([workspaceId])
+  @@index([userId, status])
+  @@index([quizId])
+}
+
+model LessonQuizResponse {
+  id               String   @id @default(uuid())
+  workspaceId      String
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  isCorrect        Boolean?
+  marksAwarded     Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  attempt        LessonQuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question       LessonQuizQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption LessonQuizOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([workspaceId])
+  @@index([questionId])
+  @@index([selectedOptionId])
 }
 
 // ============================================================================

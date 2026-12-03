@@ -1,7 +1,15 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": "./src"
+    "rootDir": "./src",
+    // The build is a one-shot: it always writes the whole output, so it keeps no incremental
+    // state of its own. A buildinfo that outlived the output directory is what made `tsc`
+    // skip re-emitting files that were gone, and the runtime then failed with
+    // ERR_MODULE_NOT_FOUND on a file the compiler was sure it had already written.
+    "incremental": false,
+    // The buildinfo of the base config is kept inside `dist`, so it is removed together with the
+    // output it describes. It can never describe an output directory that no longer exists.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
   },
   "include": ["src"],
   "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]

@@ -137,3 +137,10 @@ export interface LessonCompletionResult {
 
 export * from './generation.js';
 export * from './assignment.js';
+
+// ---------- Lesson quiz ----------
+//
+// The quiz of one lesson: its questions, the attempts a learner makes of it and the graded
+// result. See ./quiz.ts.
+
+export * from './quiz.js';

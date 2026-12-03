@@ -1,10 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { ARCHIVE_REASONS, type ArchiveUserRequest, type UserProfileResponse } from '@bs23/contracts';
+import { ARCHIVE_NOTE_MAX, ARCHIVE_REASONS, SYSTEM_FEEDBACK_PREFIX, type ArchiveUserRequest, type UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { forbiddenScope, type PmActor } from './directory.actor.js';
 import { UserProfileService } from './user-profile.service.js';
-
-export const ARCHIVE_NOTE_MAX = 500;
 
 /** The words written into the history, one per reason. */
 const REASON_TEXT: Record<ArchiveUserRequest['reason'], string> = {
@@ -61,7 +59,7 @@ export class UserArchiveService {
             userId,
             authorId: actor.pmId,
             version: (latest?.version ?? 0) + 1,
-            text: `Archived - ${REASON_TEXT[input.reason]}. ${note}`,
+            text: `${SYSTEM_FEEDBACK_PREFIX}Archived - ${REASON_TEXT[input.reason]}. ${note}`,
           },
         });
       });

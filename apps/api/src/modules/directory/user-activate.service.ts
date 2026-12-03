@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { ActivateUserRequest, UserProfileResponse } from '@bs23/contracts';
+import { SYSTEM_FEEDBACK_PREFIX, type ActivateUserRequest, type UserProfileResponse } from '@bs23/contracts';
+import { orgToday } from '../identity/account.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { forbiddenScope, type PmActor } from './directory.actor.js';
+import { checkDepartureDate } from './departure-rules.js';
 import { UserProfileService } from './user-profile.service.js';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Bring an archived user back to All Users (the "Active" button on the Archive page).
@@ -31,14 +31,12 @@ export class UserActivateService {
     if (user.pmId !== actor.pmId) throw forbiddenScope('user');
     if (!user.archivedAt) throw new ConflictException('This user is not archived.');
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = orgToday().toISOString().slice(0, 10);
     const current = user.departureDate ? user.departureDate.toISOString().slice(0, 10) : null;
     const given = input.departureDate?.trim() || null;
     const departure = given ?? (current && current > today ? current : null);
     if (!departure) throw new BadRequestException('Set a new departure date after today to bring this user back.');
-    if (!DATE.test(departure) || Number.isNaN(Date.parse(`${departure}T00:00:00Z`))) throw new BadRequestException('Enter the date as YYYY-MM-DD.');
-    if (departure <= today) throw new BadRequestException('The departure date must be after today.');
-    if (departure <= user.onboardDate.toISOString().slice(0, 10)) throw new BadRequestException('The departure date must be after the onboarding date.');
+    checkDepartureDate(departure, user.onboardDate.toISOString().slice(0, 10), today, true);
 
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -50,7 +48,7 @@ export class UserActivateService {
         if (done.count === 0) throw new ConflictException('This user is not archived.');
         const latest = await tx.feedbackVersion.findFirst({ where: { userId }, orderBy: { version: 'desc' }, select: { version: true } });
         await tx.feedbackVersion.create({
-          data: { workspaceId: actor.workspaceId, userId, authorId: actor.pmId, version: (latest?.version ?? 0) + 1, text: `Activated. Departure date ${departure}.` },
+          data: { workspaceId: actor.workspaceId, userId, authorId: actor.pmId, version: (latest?.version ?? 0) + 1, text: `${SYSTEM_FEEDBACK_PREFIX}Activated. Departure date ${departure}.` },
         });
       });
     } catch (error) {

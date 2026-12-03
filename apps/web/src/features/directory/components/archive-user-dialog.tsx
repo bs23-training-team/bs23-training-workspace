@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ARCHIVE_REASONS, type ArchiveReason } from "@bs23/contracts";
+import { ARCHIVE_NOTE_MAX, ARCHIVE_REASONS, type ArchiveReason } from "@bs23/contracts";
 import { archiveUser } from "../api";
 import { Alert, Button, Field, Select, Textarea } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,8 +13,6 @@ const REASON_LABEL: Record<ArchiveReason, string> = {
   LEFT_COMPANY: "Left the company",
   OTHER: "Other",
 };
-
-const NOTE_MAX = 500;
 
 /**
  * Archive a user by hand (POST /directory/users/:userId/archive). A reason and a note are required: the note says why.
@@ -66,7 +64,7 @@ export function ArchiveUserDialog({ userId, name, onClose, onArchived }: { userI
         </Select>
       </Field>
       <Field label="Note" htmlFor="arch-note" required error={error}>
-        <Textarea id="arch-note" rows={4} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why is this user archived?" />
+        <Textarea id="arch-note" rows={4} maxLength={ARCHIVE_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why is this user archived?" />
       </Field>
       <p className="text-xs text-muted">The reason and the note are saved in the Feedback history.</p>
     </Dialog>

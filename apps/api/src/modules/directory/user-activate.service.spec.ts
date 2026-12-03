@@ -25,7 +25,7 @@ describe('UserActivateService', () => {
     await expect(service.activateUser(PM, 'BS23001', { departureDate: later })).resolves.toEqual({ userId: 'BS23001' });
     expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ userId: 'BS23001', workspaceId: 'ws1' });
     expect(tx.user.updateMany.mock.calls[0][0].data).toEqual({ archivedAt: null, departureDate: day(later) });
-    expect(tx.feedbackVersion.create.mock.calls[0][0].data).toMatchObject({ authorId: 'PM001', version: 5, text: `Activated. Departure date ${later}.` });
+    expect(tx.feedbackVersion.create.mock.calls[0][0].data).toMatchObject({ authorId: 'PM001', version: 5, text: `[System] Activated. Departure date ${later}.` });
   });
 
   it('keeps the departure date of a user archived by hand before it', async () => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { UserProfileResponse } from "@bs23/contracts";
+import { SYSTEM_FEEDBACK_PREFIX, type UserProfileResponse } from "@bs23/contracts";
 import { BackLink } from "@/features/learning";
 import { UserRecognitionCard } from "@/features/gamification-core";
 import { UserAttendance } from "@/features/attendance";
@@ -68,7 +68,8 @@ export default function TraineeProfilePM() {
   }
 
   const archivedDay = p.archivedAt ? p.archivedAt.slice(0, 10) : null;
-  const latest = p.feedback[0]?.text ?? "";
+  // Lines the directory wrote by itself (archive, activate) are history, not the PM's own latest feedback.
+  const latest = p.feedback.find((f) => !f.text.startsWith(SYSTEM_FEEDBACK_PREFIX))?.text ?? "";
   const fbValue = fbText ?? latest;
 
   const onSave = async () => {
@@ -168,7 +169,7 @@ export default function TraineeProfilePM() {
                     <p className="text-xs text-muted">
                       v{f.version} · {f.authorName} · {formatDateTime(f.createdAt)}
                     </p>
-                    <p className="mt-1">{f.text}</p>
+                    <p className="mt-1">{f.text.startsWith(SYSTEM_FEEDBACK_PREFIX) ? f.text.slice(SYSTEM_FEEDBACK_PREFIX.length) : f.text}</p>
                   </li>
                 ))}
               </ul>

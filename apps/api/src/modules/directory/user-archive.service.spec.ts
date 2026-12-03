@@ -34,7 +34,7 @@ describe('UserArchiveService', () => {
       userId: 'BS23001',
       authorId: 'PM001',
       version: 3,
-      text: 'Archived - Moved to SBU. Moves to the SBU team.',
+      text: '[System] Archived - Moved to SBU. Moves to the SBU team.',
     });
   });
 

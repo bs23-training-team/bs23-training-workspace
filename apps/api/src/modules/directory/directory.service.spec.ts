@@ -123,6 +123,8 @@ describe('DirectoryService.listUsers', () => {
     await service.listUsers(PM, { q: 'bris' });
     const args = prisma.user.findMany.mock.calls[0][0];
     expect(JSON.stringify(args.where.OR)).not.toContain('email');
-    expect(args.select.feedbackVersions).not.toHaveProperty('where');
+    // No filter by PM (every PM reads the same feedback); only the lines the directory wrote itself are skipped.
+    expect(JSON.stringify(args.select.feedbackVersions.where)).not.toContain('pmId');
+    expect(args.select.feedbackVersions.where).toEqual({ NOT: { text: { startsWith: '[System] ' } } });
   });
 });

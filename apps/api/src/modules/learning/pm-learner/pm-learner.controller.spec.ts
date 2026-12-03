@@ -20,8 +20,8 @@ describe('PmLearnerController', () => {
     });
 
     it('takes the workspace from req.user and the user id from the URL', () => {
-        controller.getRoadmap(pm as never, 'BS23001');
-        controller.getProgress(pm as never, 'BS23001');
+        void controller.getRoadmap(pm as never, 'BS23001');
+        void controller.getProgress(pm as never, 'BS23001');
         expect(learner.getRoadmap).toHaveBeenCalledWith('ws1', 'BS23001');
         expect(learner.getProgress).toHaveBeenCalledWith('ws1', 'BS23001');
     });

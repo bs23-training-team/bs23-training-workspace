@@ -78,7 +78,7 @@ describe('UserProfileService.getProfile', () => {
 
   it('shows the skills chosen in the Skill Assessment when no skill is saved on the user', async () => {
     prisma.user.findFirst.mockResolvedValue(
-      row({ userSkills: [], expertiseVersions: [{ intake: { q4: ['React', 'I have not learned any of these yet', 'JavaScript'] } }] }),
+      row({ userSkills: [], expertiseVersions: [{ intake: { q1: 'Currently learning', q2: ['Web Development'], q3: ['Backend'], q4: ['React', 'JavaScript'] } }] }),
     );
     expect((await service.getProfile(PM, 'BS23001')).skills).toEqual(['JavaScript', 'React']);
   });

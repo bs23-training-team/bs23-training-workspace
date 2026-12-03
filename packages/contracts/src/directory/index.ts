@@ -10,6 +10,7 @@ export * from './me.js';
 export * from './search.js';
 export * from './skills.js';
 export * from './peers.js';
+export * from './profile-parts.js';
 
 export const POSITIONS = ['FRONTEND', 'BACKEND', 'FULLSTACK', 'QA', 'OTHER'] as const;
 export type Position = (typeof POSITIONS)[number];
@@ -43,10 +44,7 @@ export interface UserListItem {
   skills: string[];
   onboardDate: string;
   departureDate: string | null;
-  /**
-   * Text of the newest RND feedback version. null when there is none, and always null for a user
-   * managed by another PM (feedback is written by the managing PM).
-   */
+  /** Text of the newest RND feedback version, shown to every PM. null when there is none. Only the managing PM writes it. */
   latestFeedback: string | null;
   /** true when the calling PM manages this user: only then may the UI offer edit and archive. */
   managedByYou: boolean;

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { parseIntakeContext } from '../assessment/intake-input.js';
 import type { PmActor } from './directory.actor.js';
 
 /** Rules of the user profile page (personal information + RND feedback history). */
@@ -91,9 +92,12 @@ function toDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** The skills picked in the Skill Assessment form (`q4`), without the "none of these" answer. Anything of another shape gives no skills. */
+/** The skills picked in the Skill Assessment form, read by E03's own parser. A form of another shape (a retake) gives no skills. */
 function chosenSkills(intake: unknown): string[] {
-  const q4 = (intake as { q4?: unknown } | null | undefined)?.q4;
-  if (!Array.isArray(q4)) return [];
-  return q4.filter((s): s is string => typeof s === 'string' && s !== 'I have not learned any of these yet').sort();
+  if (!intake) return [];
+  try {
+    return [...parseIntakeContext(intake).selectedSkills].sort();
+  } catch {
+    return [];
+  }
 }

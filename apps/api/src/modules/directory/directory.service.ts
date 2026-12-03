@@ -18,7 +18,7 @@ export class DirectoryService {
    * Decision (architecture owner, relayed by E11 in the PR #31 review): every PM sees every active
    * user of the workspace in this list. This deviates from PRD FR-ROLE-02 and FR-DIR-01; the PRD
    * update is with the team lead. Writes stay scoped to the PM's own users (pmId); reading is open:
-   * `latestFeedback` is shown to every PM (decision: every PM sees the same things).
+   * `latestFeedback` is shown to every PM (every PM sees the same things).
    */
   async listUsers(actor: PmActor, query: UserListQuery): Promise<UserListResponse> {
     const q = query.q?.trim();

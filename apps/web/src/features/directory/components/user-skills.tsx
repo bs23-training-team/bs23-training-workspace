@@ -2,7 +2,8 @@
 
 import { Badge, Card, EmptyState, ErrorState, KeyValue, Loading, Table, Td } from "@/components/ui/ui";
 import { formatDateTime } from "@/lib/utils";
-import { getUserSkillProfile, type SkillAnalysisItem, type SkillResultItem } from "../profile-parts-api";
+import type { SkillAnalysisItem, SkillResultItem } from "@bs23/contracts";
+import { getUserSkillProfile } from "../profile-parts-api";
 import { useRead } from "../use-read";
 
 const STATUS: Record<SkillResultItem["status"], { label: string; tone: "green" | "amber" | "red" | "gray" }> = {

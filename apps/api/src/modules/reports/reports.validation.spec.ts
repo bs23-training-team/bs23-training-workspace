@@ -1,11 +1,14 @@
 import { BadRequestException } from '@nestjs/common';
+import { REPORT_SECTION_NAMES } from '@bs23/contracts';
 import {
   buildReportPdfFilePath,
+  canonicalSections,
   evaluateTrainingPeriod,
   nextVersionString,
   sectionsEqual,
   validateEmailAddress,
   validatePeriodType,
+  validateSectionsInput,
 } from './reports.validation.js';
 
 describe('reports.validation', () => {
@@ -136,5 +139,25 @@ describe('reports.validation', () => {
       },
     ];
     expect(sectionsEqual(a, b)).toBe(true);
+  });
+
+  describe('section order and the old section name', () => {
+    const sec = (name: string) => ({ name, lines: [], pmNote: '' });
+    const OLD_ORDER = ['Skill analysis result', 'Courses result', 'Proctoring result', 'RND feedback', 'Attendance', 'Gamification', 'Sprint'];
+
+    it('puts LND feedback last (7th)', () => {
+      expect(REPORT_SECTION_NAMES[6]).toBe('LND feedback');
+      expect(REPORT_SECTION_NAMES).not.toContain('RND feedback');
+    });
+
+    it('reads a report saved with the old name and order as the new one', () => {
+      const names = canonicalSections(OLD_ORDER.map(sec) as never).map((s) => s.name);
+      expect(names).toEqual([...REPORT_SECTION_NAMES]);
+    });
+
+    it('accepts the old name on input and answers in the new order', () => {
+      const names = validateSectionsInput(OLD_ORDER.map(sec)).map((s) => s.name);
+      expect(names).toEqual([...REPORT_SECTION_NAMES]);
+    });
   });
 });

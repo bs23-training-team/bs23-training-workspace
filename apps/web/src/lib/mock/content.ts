@@ -121,10 +121,10 @@ export const REPORT_SECTIONS = [
   "Skill analysis result",
   "Courses result",
   "Proctoring result",
-  "RND feedback",
   "Attendance",
   "Gamification",
   "Sprint",
+  "LND feedback",
 ];
 
 export const NOTIFICATION_CATEGORIES = [

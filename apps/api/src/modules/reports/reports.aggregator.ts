@@ -118,8 +118,10 @@ export class ReportsAggregator {
         where: {
           workspaceId,
           userId,
-          createdAt: { gte: periodStart, lte: periodEndInclusive },
-          // Lines the directory writes itself (archive, activate) are history, not RND feedback.
+          // The latest feedback the PM has written for the user up to the end of the period, not only inside it:
+          // the report shows what the user's profile shows.
+          createdAt: { lte: periodEndInclusive },
+          // Lines the directory writes itself (archive, activate) are history, not LND feedback.
           NOT: { text: { startsWith: SYSTEM_FEEDBACK_PREFIX } },
         },
         orderBy: { version: 'desc' },
@@ -331,12 +333,12 @@ export class ReportsAggregator {
           },
         ];
 
-    // 4. RND feedback
+    // 7. LND feedback (the last section of the report)
     const latestFeedback = feedbackVersions[0] ?? null;
     const feedbackLines: ReportEvidenceLine[] = latestFeedback
       ? [
           {
-            label: `Latest RND feedback (v${latestFeedback.version})`,
+            label: `Latest LND feedback (v${latestFeedback.version})`,
             value: latestFeedback.text,
             source: 'PM-entered',
             note: `By ${latestFeedback.author.name}`,
@@ -344,7 +346,7 @@ export class ReportsAggregator {
         ]
       : [
           {
-            label: 'RND feedback',
+            label: 'LND feedback',
             value: UNAVAILABLE_TEXT,
             source: 'unavailable',
           },
@@ -451,10 +453,10 @@ export class ReportsAggregator {
       { name: 'Skill analysis result', lines: skillLines, pmNote: '' },
       { name: 'Courses result', lines: courseLines, pmNote: '' },
       { name: 'Proctoring result', lines: proctoringLines, pmNote: '' },
-      { name: 'RND feedback', lines: feedbackLines, pmNote: '' },
       { name: 'Attendance', lines: attendanceLines, pmNote: '' },
       { name: 'Gamification', lines: gamificationLines, pmNote: '' },
       { name: 'Sprint', lines: sprintLines, pmNote: '' },
+      { name: 'LND feedback', lines: feedbackLines, pmNote: '' },
     ];
 
     const officeLateMinutes: ReportDailyLatePoint[] = attendances.map((a) => ({

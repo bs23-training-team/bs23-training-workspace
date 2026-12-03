@@ -5,10 +5,10 @@ export const REPORT_SECTION_NAMES = [
   'Skill analysis result',
   'Courses result',
   'Proctoring result',
-  'RND feedback',
   'Attendance',
   'Gamification',
   'Sprint',
+  'LND feedback',
 ] as const;
 
 export type ReportSectionName = (typeof REPORT_SECTION_NAMES)[number];

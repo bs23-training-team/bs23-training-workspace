@@ -1,3 +1,6 @@
+import type { PrismaService } from '../../../prisma/prisma.service.js';
+import { FakeLevelsPort } from '../testing/fake-levels-port.js';
+import { FakeNotificationPort } from '../testing/fake-notification-port.js';
 import { FakeUserDirectory } from '../testing/fake-user-directory.js';
 import { FakeXpLedger } from '../testing/fake-xp-ledger.js';
 import { DEFAULT_RULES, FakeXpRules } from '../testing/fake-xp-rules.js';
@@ -13,11 +16,15 @@ function setup() {
   const rules = new FakeXpRules();
   const users = new FakeUserDirectory();
   users.add(USER, 'BS23002');
-  return { ledger, rules, users, reward: new RewardService(ledger, rules, users) };
+  const notices = new FakeNotificationPort();
+  const tx = { $executeRaw: async () => 0 }; // the per-user lock
+  const prisma = { $transaction: async (work: (t: typeof tx) => unknown) => work(tx) } as unknown as PrismaService;
+  const reward = new RewardService(ledger, rules, users, new FakeLevelsPort(notices), prisma);
+  return { ledger, rules, users, notices, reward };
 }
 
 describe('RewardService.recordSprint', () => {
-  it('creates one pending on-time-sprint event for a submission before the cutoff', async () => {
+  it('awards one on-time-sprint event at once for a submission before the cutoff', async () => {
     const { reward, ledger } = setup();
     const out = await reward.recordSprint({ workspaceId: WS, userId: USER, submittedAt: at('03:59') }); // 09:59
     expect(out.created).toBe(true);
@@ -28,9 +35,18 @@ describe('RewardService.recordSprint', () => {
       source: 'ON_TIME_SPRINT',
       amount: DEFAULT_RULES.onTimeSprint,
       key: `sprint:${USER}:2026-11-18`,
-      status: 'PENDING',
+      status: 'AWARDED',
     });
+    expect(await ledger.awardedTotal(USER)).toBe(DEFAULT_RULES.onTimeSprint);
     expect(ledger.events[0]?.occurredOn.toISOString()).toBe('2026-11-18T00:00:00.000Z');
+  });
+
+  it('announces a level once when the sprint XP crosses it, and not when reported again', async () => {
+    const { reward, rules, notices } = setup();
+    rules.values = { ...rules.values, onTimeSprint: 250 }; // exactly the Builder threshold
+    await reward.recordSprint({ workspaceId: WS, userId: USER, submittedAt: at('03:00') });
+    await reward.recordSprint({ workspaceId: WS, userId: USER, submittedAt: at('03:10') });
+    expect(notices.userNotices.map((n) => n.category)).toEqual(['Level up']);
   });
 
   it('creates no event at exactly 10:00 or after (strictly before)', async () => {

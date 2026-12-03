@@ -10,7 +10,7 @@ export interface StreakResult {
   lastSubmissionDate: DayString | null;
 }
 
-/** 'ANY' counts every submission; 'ON_TIME' only on-time ones (for the on-time streak badge). */
+/** 'ANY' counts every submission (the sprint streak badge); 'ON_TIME' only on-time ones (the daily streak and its badge). */
 export type StreakMode = 'ANY' | 'ON_TIME';
 
 /**

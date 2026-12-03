@@ -75,16 +75,16 @@ describe('PrismaSprintSource (database)', () => {
     expect(await source.submissionsOf(prisma, USER)).toEqual([]);
   });
 
-  it('feeds the streak: every submission counts for it, only on-time ones for the on-time run', async () => {
+  it('feeds the streak: the daily streak counts on-time submissions only, so a late day breaks it', async () => {
     await submit(USER, '16');
     await submit(USER, '17');
     await submit(USER, '18', false);
     await submit(USER, '19');
     const streaks = new StreakService(prisma, source, new FakeCalendarSource(), { now: () => new Date(`${d('19')}T06:00:00Z`) });
 
-    expect(await streaks.recalc(workspaceId, USER)).toMatchObject({ current: 4, longest: 4, lastSubmissionDate: d('19') });
-    expect(await prisma.streak.findUnique({ where: { userId: USER } })).toMatchObject({ current: 4, longest: 4 });
-    const { onTime } = await streaks.measure(workspaceId, USER, d('19'), prisma);
-    expect(onTime).toMatchObject({ current: 1, longest: 2 });
+    expect(await streaks.recalc(workspaceId, USER)).toMatchObject({ current: 1, longest: 2, lastSubmissionDate: d('19') });
+    expect(await prisma.streak.findUnique({ where: { userId: USER } })).toMatchObject({ current: 1, longest: 2 });
+    const { any } = await streaks.measure(workspaceId, USER, d('19'), prisma);
+    expect(any).toMatchObject({ current: 4, longest: 4 }); // still read by the sprint streak badge
   });
 });

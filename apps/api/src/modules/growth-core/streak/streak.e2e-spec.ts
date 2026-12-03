@@ -104,6 +104,12 @@ describe('StreakService (database)', () => {
       expect((await streaks.recalc(workspaceId, USER)).current).toBe(3);
     });
 
+    it('does not count a late sprint: it adds nothing today and breaks the run the next day', async () => {
+      sprints.set(USER, [sub('17'), sub('18'), sub('19', false)]);
+      expect((await streaks.recalc(workspaceId, USER, d('19'))).current).toBe(2); // today is not over
+      expect((await streaks.recalc(workspaceId, USER, d('22'))).current).toBe(0); // Thu 19 counts as missed
+    });
+
     it('creates no XP, even for a run of 10 working days', async () => {
       const days = ['15', '16', '17', '18', '19', '22', '23', '24', '25', '26'];
       sprints.set(USER, days.map((n) => sub(n)));

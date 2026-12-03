@@ -30,7 +30,8 @@ export class AttendanceService {
     const { from, to } = this.parseRange(query);
     const { workspaceId } = actor;
 
-    // Scope: a trainee reads only the own data (traineeId is ignored); a PM reads only own trainees.
+    // Scope: a trainee reads only the own data (traineeId is ignored); a PM reads any user of the workspace (every PM sees every
+    // user, docs/architecture.md section 4.3). Only reading is open: PM-entered attendance, leave and reconciliation stay with the managing PM.
     let userId: string;
     if (actor.role === 'USER') {
       userId = actor.sub;
@@ -39,7 +40,7 @@ export class AttendanceService {
       userId = query.traineeId;
     }
     const user = await this.prisma.user.findFirst({
-      where: actor.role === 'PM' ? { userId, workspaceId, pmId: actor.sub } : { userId, workspaceId },
+      where: { userId, workspaceId },
       select: { userId: true, name: true, attendanceMode: true, onboardDate: true, departureDate: true },
     });
     if (!user) throw new ForbiddenException('You do not have access to this trainee.');

@@ -123,9 +123,10 @@ describe('GET /attendance/erp: access', () => {
     expect(presentOn(res.body, '2026-11-16')).toBe('10:00:00');
   });
 
-  it('a PM gets 403 for a trainee of another PM', async () => {
-    await as('PM001', `/attendance/erp?traineeId=BS3&${Q}`).expect(403);
-    await as('PM002', `/attendance/erp?traineeId=BS1&${Q}`).expect(403);
+  it('every PM can read a user of another PM (every PM sees every user)', async () => {
+    const other = await as('PM002', `/attendance/erp?traineeId=BS1&${Q}`).expect(200);
+    expect(presentOn(other.body, '2026-11-16')).toBe('09:00:00');
+    await as('PM001', `/attendance/erp?traineeId=BS3&${Q}`).expect(200);
   });
 
   it('a PM without traineeId gets 400', async () => {

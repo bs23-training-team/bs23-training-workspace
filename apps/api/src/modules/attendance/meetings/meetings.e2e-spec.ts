@@ -173,9 +173,9 @@ describe('GET /attendance/meetings: access', () => {
     expect(pm.body.items[0].text).toBe('Did not attend the DS meeting. Private remark: on a performance plan');
   });
 
-  it('403 when the trainee belongs to another PM', async () => {
-    await get('PM001', `/attendance/meetings?traineeId=BS3&${Q}`).expect(403);
-    await get('PM002', `/attendance/meetings?traineeId=BS1&${Q}`).expect(403);
+  it('every PM can read the notes of a user of another PM (every PM sees every user)', async () => {
+    await get('PM001', `/attendance/meetings?traineeId=BS3&${Q}`).expect(200);
+    await get('PM002', `/attendance/meetings?traineeId=BS1&${Q}`).expect(200);
   });
 
   it('403 across workspaces, and no cell of another workspace comes back', async () => {

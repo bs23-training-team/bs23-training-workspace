@@ -18,13 +18,14 @@ export class MeetingsService {
     const { from, to } = this.parseRange(query);
     const { workspaceId } = actor;
 
-    // A trainee sees only their own notes. A PM sees one managed trainee, or all of them when traineeId is left out.
+    // A trainee sees only their own notes. A PM sees any user of the workspace when traineeId is given (every PM sees every user),
+    // or all of the users the PM manages when traineeId is left out.
     let users: { userId: string; name: string }[];
     if (actor.role === 'USER') {
       users = await this.prisma.user.findMany({ where: { userId: actor.sub, workspaceId }, select: { userId: true, name: true } });
     } else if (query.traineeId) {
       users = await this.prisma.user.findMany({
-        where: { userId: query.traineeId, workspaceId, pmId: actor.sub },
+        where: { userId: query.traineeId, workspaceId },
         select: { userId: true, name: true },
       });
       if (!users.length) throw new ForbiddenException('You do not have access to this trainee.');

@@ -22,6 +22,7 @@ import { GenerationPromptService } from './generation/generation-prompt.service.
 import { GenerationService } from './generation/generation.service.js';
 import { MockGenerationProvider } from './generation/mock-generation.provider.js';
 import { LearningModule } from './learning.module.js';
+import { PmLearnerController } from './pm-learner/pm-learner.controller.js';
 import { ProgressController } from './progress/progress.controller.js';
 import { ProgressService } from './progress/progress.service.js';
 import { QuizAdminController } from './quiz/quiz-admin.controller.js';
@@ -116,11 +117,12 @@ describe('LearningModule — the assignment workflow', () => {
 
     it('registers the controllers in the module', () => {
         const controllers = Reflect.getMetadata('controllers', LearningModule) as unknown[];
-        expect(controllers).toHaveLength(5);
+        expect(controllers).toHaveLength(6);
         expect(controllers).toContain(AssignmentController);
         expect(controllers).toContain(QuizController);
         expect(controllers).toContain(QuizAdminController);
         expect(controllers).toContain(ProgressController);
+        expect(controllers).toContain(PmLearnerController);
     });
 
     it('binds the same providers in the module as this test uses', () => {

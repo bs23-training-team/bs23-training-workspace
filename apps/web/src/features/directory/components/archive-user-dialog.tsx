@@ -17,7 +17,7 @@ const REASON_LABEL: Record<ArchiveReason, string> = {
 /**
  * Archive a user by hand (POST /directory/users/:userId/archive). A reason and a note are required: the note says why.
  * The API checks every rule (only the managing PM, not archived yet); this dialog only shows what came back.
- * The user is signed out and moves to the Archive; Edit user brings them back.
+ * The user can no longer sign in and moves to the Archive; Active or Edit user brings them back.
  */
 export function ArchiveUserDialog({ userId, name, onClose, onArchived }: { userId: string; name: string; onClose: () => void; onArchived: () => void }) {
   const [reason, setReason] = useState<ArchiveReason>("COMPLETED_TRAINING");
@@ -52,7 +52,7 @@ export function ArchiveUserDialog({ userId, name, onClose, onArchived }: { userI
       }
     >
       <Alert tone="amber">
-        {name} will be signed out and moved to the Archive. You can bring them back with Edit user.
+        {name} can no longer sign in and moves to the Archive. Nothing is deleted. You can bring them back with Active on the Archive page.
       </Alert>
       <Field label="Reason" htmlFor="arch-reason" required>
         <Select id="arch-reason" value={reason} onChange={(e) => setReason(e.target.value as ArchiveReason)}>

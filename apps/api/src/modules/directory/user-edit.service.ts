@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { UpdateUserRequest, UserProfileResponse } from '@bs23/contracts';
+import { SYSTEM_FEEDBACK_PREFIX, type UpdateUserRequest, type UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { orgToday } from '../identity/account.js';
 import { forbiddenScope, type PmActor } from './directory.actor.js';
@@ -104,6 +104,14 @@ export class UserEditService {
           ...(current.archivedAt && { archivedAt: null }), // a new departure date reactivates the user
         },
       });
+
+      if (current.archivedAt) {
+        // Bringing a user back by Edit leaves the same history line as Active does.
+        const latest = await tx.feedbackVersion.findFirst({ where: { userId }, orderBy: { version: 'desc' }, select: { version: true } });
+        await tx.feedbackVersion.create({
+          data: { workspaceId, userId, authorId: actor.pmId, version: (latest?.version ?? 0) + 1, text: `${SYSTEM_FEEDBACK_PREFIX}Activated. Departure date ${departure}.` },
+        });
+      }
 
       const now = await tx.membership.findMany({
         where: { userId, leftAt: null },

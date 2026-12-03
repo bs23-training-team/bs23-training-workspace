@@ -42,7 +42,7 @@ export class UserActivateService {
       await this.prisma.$transaction(async (tx) => {
         // Conditional write: two PMs clicking at once activate once.
         const done = await tx.user.updateMany({
-          where: { userId, archivedAt: { not: null } },
+          where: { userId, workspaceId: actor.workspaceId, archivedAt: { not: null } },
           data: { archivedAt: null, departureDate: new Date(`${departure}T00:00:00Z`) },
         });
         if (done.count === 0) throw new ConflictException('This user is not archived.');

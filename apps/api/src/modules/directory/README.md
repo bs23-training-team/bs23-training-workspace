@@ -39,7 +39,7 @@ manages a user (`User.pmId`) changes it. Another PM gets `403` with the body cod
   characters in it, not SQL wildcards (real-database test `apps/api/test/directory-search-wildcards.e2e-spec.ts`).
 - A user is archived in two ways. The departure-date job of E01 (`identity/lifecycle.ts` and its CLI) archives users whose
   departure date has passed. A PM archives a user by hand with `POST /directory/users/:userId/archive` (a reason and a note
-  are required; the user is signed out like the job does). Both set `archivedAt`; nothing is deleted. A PM brings a user back
+  are required; an archived user cannot sign in, by E01's `isUserInactive`). Both set `archivedAt`; nothing is deleted. A PM brings a user back
   with Edit user or `POST /directory/users/:userId/activate`; a departure date after today is needed when the old one has passed.
 - The archive and activate lines are saved in the RND feedback history, starting with `[System] `. All Users and the feedback
   box skip them when they show the latest feedback of the PM.

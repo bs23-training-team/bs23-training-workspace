@@ -6,8 +6,6 @@ const PM = { pmId: 'PM001', workspaceId: 'ws1' };
 describe('UserArchiveService', () => {
   const tx = {
     user: { updateMany: vi.fn() },
-    session: { updateMany: vi.fn() },
-    authToken: { updateMany: vi.fn() },
     feedbackVersion: { findFirst: vi.fn(), create: vi.fn() },
   };
   const prisma = { user: { findFirst: vi.fn() }, $transaction: vi.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
@@ -23,12 +21,11 @@ describe('UserArchiveService', () => {
     profiles.getProfile.mockResolvedValue({ userId: 'BS23001' });
   });
 
-  it('archives the user, signs them out and writes the reason and note into the history', async () => {
+  it('archives the user and writes the reason and note into the history, without touching the identity tables', async () => {
     await expect(service.archiveUser(PM, 'BS23001', input)).resolves.toEqual({ userId: 'BS23001' });
     expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ userId: 'BS23001', workspaceId: 'ws1' });
-    expect(tx.user.updateMany.mock.calls[0][0].where).toEqual({ userId: 'BS23001', archivedAt: null });
-    expect(tx.session.updateMany).toHaveBeenCalled();
-    expect(tx.authToken.updateMany).toHaveBeenCalled();
+    expect(tx.user.updateMany.mock.calls[0][0].where).toEqual({ userId: 'BS23001', workspaceId: 'ws1', archivedAt: null });
+    expect(Object.keys(tx).sort()).toEqual(['feedbackVersion', 'user']);
     expect(tx.feedbackVersion.create.mock.calls[0][0].data).toEqual({
       workspaceId: 'ws1',
       userId: 'BS23001',

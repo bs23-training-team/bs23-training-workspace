@@ -12,6 +12,7 @@ describe('UserEditService.updateUser', () => {
     pm: { findFirst: vi.fn() },
     user: { findFirst: vi.fn(), update: vi.fn() },
     team: { findMany: vi.fn() },
+    feedbackVersion: { findFirst: vi.fn(), create: vi.fn() },
     membership: { findMany: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -173,8 +174,11 @@ describe('UserEditService.updateUser', () => {
     });
 
     it('is reactivated (archivedAt cleared) by a new departure date', async () => {
+      prisma.feedbackVersion.findFirst.mockResolvedValue({ version: 6 });
       await run({ departureDate: '2027-03-01' });
       expect(prisma.user.update.mock.calls[0][0].data).toMatchObject({ archivedAt: null });
+      // The same history line as Active leaves.
+      expect(prisma.feedbackVersion.create.mock.calls[0][0].data).toMatchObject({ version: 7, text: '[System] Activated. Departure date 2027-03-01.' });
     });
   });
 

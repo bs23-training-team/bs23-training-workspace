@@ -4,7 +4,10 @@ import { useState } from "react";
 import { activateUser } from "../api";
 import { Button, Field, Input } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
-import { addDays, todayISO } from "@/lib/utils";
+import { addDays } from "@/lib/utils";
+
+// The API decides with the organisation's today (Asia/Dhaka); the dialog asks the same way so it only offers what the API accepts.
+const orgToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 /**
  * Bring an archived user back to All Users (POST /directory/users/:userId/activate). When the departure date has passed or
@@ -12,8 +15,8 @@ import { addDays, todayISO } from "@/lib/utils";
  * before the departure date keeps it. The API checks every rule; this dialog only shows what came back.
  */
 export function ActivateUserDialog({ userId, name, departureDate, onClose, onActivated }: { userId: string; name: string; departureDate: string | null; onClose: () => void; onActivated: () => void }) {
-  const tomorrow = addDays(todayISO(), 1);
-  const needsDate = !departureDate || departureDate <= todayISO();
+  const tomorrow = addDays(orgToday(), 1);
+  const needsDate = !departureDate || departureDate <= orgToday();
   const [date, setDate] = useState(needsDate ? "" : departureDate!);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);

@@ -213,4 +213,15 @@ describe('ReportsAggregator', () => {
     });
     expect(legacyResult.sections[0]?.lines[0]?.value).toBe('v1 · Intermediate (78/100)');
   });
+
+  it('never reads the lines the directory writes itself (archive, activate) as RND feedback', async () => {
+    await aggregator.buildEvidence({
+      workspaceId: 'ws-1',
+      userId: 'BS23001',
+      periodStart: new Date('2026-11-01T00:00:00.000Z'),
+      periodEnd: new Date('2026-11-07T00:00:00.000Z'),
+    });
+    const calls = prisma.feedbackVersion.findMany.mock.calls;
+    expect(calls[calls.length - 1]?.[0].where.NOT).toEqual({ text: { startsWith: '[System] ' } });
+  });
 });

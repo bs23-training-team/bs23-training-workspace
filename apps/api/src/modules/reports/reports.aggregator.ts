@@ -6,6 +6,7 @@ import type {
   ReportSourceStatus,
   ReportVisualSummary,
 } from '@bs23/contracts';
+import { SYSTEM_FEEDBACK_PREFIX } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { toIsoDate } from './reports.validation.js';
 
@@ -118,6 +119,8 @@ export class ReportsAggregator {
           workspaceId,
           userId,
           createdAt: { gte: periodStart, lte: periodEndInclusive },
+          // Lines the directory writes itself (archive, activate) are history, not RND feedback.
+          NOT: { text: { startsWith: SYSTEM_FEEDBACK_PREFIX } },
         },
         orderBy: { version: 'desc' },
         include: { author: { select: { name: true } } },

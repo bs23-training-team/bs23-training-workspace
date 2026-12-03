@@ -2,7 +2,7 @@
 
 **Owner:** E08 · **Requirements:** SRS REPORT-01–05, PDF-01, MAIL-01–04 · PRD US25–US28
 
-Weekly / Bi-weekly / Monthly / Full-period evaluation reports across 7 areas (`Skill analysis result`, `Courses result`, `Proctoring result`, `RND feedback`, `Attendance`, `Gamification`, `Sprint`), report-copy versions, publishing with trainee draft isolation, PDF export metadata, and internal mail delivery tracking.
+Weekly / Bi-weekly / Monthly / Full-period evaluation reports across 7 areas (`Skill analysis result`, `Courses result`, `Proctoring result`, `Attendance`, `Gamification`, `Sprint`, `LND feedback`), report-copy versions, publishing with trainee draft isolation, PDF export metadata, and internal mail delivery tracking.
 
 ## Layout
 

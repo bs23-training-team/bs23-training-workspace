@@ -386,6 +386,90 @@ export function PmReportView() {
         </div>
       )}
 
+      {/* Version note, above the visual summary */}
+      {!isReadOnly && (
+        <div className="no-print bg-white border border-gray-200 rounded-lg p-4 shadow-sm flex flex-col sm:flex-row sm:items-center gap-3">
+          <label htmlFor="report-version-note" className="text-xs font-medium text-gray-700 shrink-0">
+            Version Note (optional):
+          </label>
+          <input
+            id="report-version-note"
+            type="text"
+            value={versionNote}
+            onChange={(e) => setVersionNote(e.target.value)}
+            placeholder="e.g. Updated after LND review"
+            className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {reportData?.report && (
+            <button
+              type="button"
+              onClick={handleResetToLive}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium px-3 py-1.5 rounded transition-colors shrink-0"
+            >
+              Refresh Live Evidence
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Actions (email, PDF, save draft, publish), right below the version note */}
+      <div className="no-print bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="text-xs text-gray-500">
+            {isReadOnly ? (
+              <span className="text-amber-700 font-semibold">
+                Viewing a saved version in read-only mode.
+              </span>
+            ) : (
+              <span>
+                Every save creates a new draft version. Publish makes it visible to the user.
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsEmailModalOpen(true)}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors"
+            >
+              Email Report ({reportData?.mailDeliveries.length ?? 0})
+            </button>
+
+            <button
+              type="button"
+              onClick={handleMakePdf}
+              disabled={pdfGenerating}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
+            >
+              {pdfGenerating ? 'Generating PDF...' : 'Make PDF'}
+            </button>
+
+            {!isReadOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  disabled={saving}
+                  className="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Draft'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePublish}
+                  disabled={publishing}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors disabled:opacity-50"
+                >
+                  {publishing ? 'Publishing...' : 'Publish Report'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Visual Summary */}
       <VisualSummaryCard summary={reportData?.visualSummary ?? null} />
 
@@ -401,89 +485,6 @@ export function PmReportView() {
               onNoteChange={(newNote) => handleNoteChange(idx, newNote)}
             />
           ))}
-
-          {/* Action Bar at the end of Section 7 */}
-          <div className="no-print bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
-            {!isReadOnly && (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <label htmlFor="report-version-note" className="text-xs font-medium text-gray-700 shrink-0">
-                  Version Note (optional):
-                </label>
-                <input
-                  id="report-version-note"
-                  type="text"
-                  value={versionNote}
-                  onChange={(e) => setVersionNote(e.target.value)}
-                  placeholder="e.g. Updated after RND review"
-                  className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {reportData?.report && (
-                  <button
-                    type="button"
-                    onClick={handleResetToLive}
-                    className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium px-3 py-1.5 rounded transition-colors shrink-0"
-                  >
-                    Refresh Live Evidence
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="text-xs text-gray-500">
-                {isReadOnly ? (
-                  <span className="text-amber-700 font-semibold">
-                    Viewing a saved version in read-only mode.
-                  </span>
-                ) : (
-                  <span>
-                    Every save creates a new draft version. Publish makes it visible to the user.
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsEmailModalOpen(true)}
-                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors"
-                >
-                  Email Report ({reportData?.mailDeliveries.length ?? 0})
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleMakePdf}
-                  disabled={pdfGenerating}
-                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
-                >
-                  {pdfGenerating ? 'Generating PDF...' : 'Make PDF'}
-                </button>
-
-                {!isReadOnly && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleSaveDraft}
-                      disabled={saving}
-                      className="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
-                    >
-                      {saving ? 'Saving...' : 'Save Draft'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handlePublish}
-                      disabled={publishing}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors disabled:opacity-50"
-                    >
-                      {publishing ? 'Publishing...' : 'Publish Report'}
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
         </main>
 
         {/* Section Navigation Index on the Right */}

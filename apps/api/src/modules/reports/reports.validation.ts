@@ -113,6 +113,22 @@ export function evaluateTrainingPeriod(params: {
   };
 }
 
+/** Section names saved before a rename. A saved report keeps working: the old name is read as the new one. */
+const LEGACY_SECTION_NAMES: Record<string, ReportSectionData['name']> = { 'RND feedback': 'LND feedback' };
+
+/**
+ * The sections in the order of REPORT_SECTION_NAMES, with a legacy section name read as its new name. Reports saved before
+ * the LND feedback section moved to the end (7th) and was renamed show the same way as a new one.
+ */
+export function canonicalSections(sections: ReportSectionData[]): ReportSectionData[] {
+  const renamed = sections.map((s) => {
+    if (!(s.name in LEGACY_SECTION_NAMES)) return s;
+    // The evidence lines of the old section carry the old word in their label too.
+    return { ...s, name: LEGACY_SECTION_NAMES[s.name], lines: s.lines.map((l) => ({ ...l, label: l.label.replace('RND feedback', 'LND feedback') })) };
+  });
+  return [...renamed].sort((a, b) => REPORT_SECTION_NAMES.indexOf(a.name) - REPORT_SECTION_NAMES.indexOf(b.name));
+}
+
 export function validateSectionsInput(sections: unknown): ReportSectionData[] {
   if (!Array.isArray(sections) || sections.length !== REPORT_SECTION_NAMES.length) {
     throw new BadRequestException(
@@ -129,10 +145,11 @@ export function validateSectionsInput(sections: unknown): ReportSectionData[] {
       throw new BadRequestException('Each report section must be an object.');
     }
     const sec = raw as Record<string, unknown>;
-    if (typeof sec.name !== 'string' || !expected.has(sec.name) || seen.has(sec.name)) {
+    const name = typeof sec.name === 'string' ? (LEGACY_SECTION_NAMES[sec.name] ?? sec.name) : sec.name;
+    if (typeof name !== 'string' || !expected.has(name) || seen.has(name)) {
       throw new BadRequestException(`Invalid or duplicate report section name.`);
     }
-    const sectionName = sec.name as ReportSectionData['name'];
+    const sectionName = name as ReportSectionData['name'];
     seen.add(sectionName);
 
     if (!Array.isArray(sec.lines)) {
@@ -170,7 +187,7 @@ export function validateSectionsInput(sections: unknown): ReportSectionData[] {
     });
   }
 
-  return normalized;
+  return canonicalSections(normalized);
 }
 
 /**

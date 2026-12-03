@@ -146,7 +146,7 @@ describe('ReportsAggregator', () => {
     const skill = evidence.sections.find((s) => s.name === 'Skill analysis result');
     expect(skill?.lines[0]?.value).toBe('v2 · Intermediate (85.5/100)');
 
-    const rnd = evidence.sections.find((s) => s.name === 'RND feedback');
+    const rnd = evidence.sections.find((s) => s.name === 'LND feedback');
     expect(rnd?.lines[0]?.value).toBe('Solid PR reviews');
     expect(rnd?.lines[0]?.source).toBe('PM-entered');
 
@@ -214,7 +214,7 @@ describe('ReportsAggregator', () => {
     expect(legacyResult.sections[0]?.lines[0]?.value).toBe('v1 · Intermediate (78/100)');
   });
 
-  it('never reads the lines the directory writes itself (archive, activate) as RND feedback', async () => {
+  it('never reads the lines the directory writes itself (archive, activate) as LND feedback', async () => {
     await aggregator.buildEvidence({
       workspaceId: 'ws-1',
       userId: 'BS23001',

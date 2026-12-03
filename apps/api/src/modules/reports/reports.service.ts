@@ -27,6 +27,7 @@ import { ReportsRepository } from './reports.repository.js';
 import {
   buildReportPdfFilePath,
   evaluateTrainingPeriod,
+  canonicalSections,
   nextVersionString,
   parseIsoDate,
   sectionsEqual,
@@ -269,14 +270,14 @@ export class ReportsService {
     const incomingSections =
       input.sections !== undefined
         ? validateSectionsInput(input.sections)
-        : (report.sections as unknown as ReportSectionData[]);
+        : canonicalSections(report.sections as unknown as ReportSectionData[]);
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : null;
 
     const latestVersion = report.reportVersions[0] ?? null;
 
     if (
       !latestVersion ||
-      !sectionsEqual(incomingSections, latestVersion.sections as unknown as ReportSectionData[])
+      !sectionsEqual(incomingSections, canonicalSections(latestVersion.sections as unknown as ReportSectionData[]))
     ) {
       const version = nextVersionString(report.reportVersions.map((v) => v.version));
       const created = await this.repo.createVersionAndUpdateReport({
@@ -465,7 +466,7 @@ export class ReportsService {
       publishedById: row.publishedById ?? row.savedById,
       publishedByName: row.publishedBy?.name ?? row.publishedById ?? '',
       publishedAt: row.publishedAt.toISOString(),
-      sections: row.sections as unknown as ReportSectionData[],
+      sections: canonicalSections(row.sections as unknown as ReportSectionData[]),
       visualSummary: evidence.visualSummary,
     };
   }
@@ -485,7 +486,7 @@ export class ReportsService {
       periodType: report.periodType as ReportPeriodTypeDto,
       periodStart: toIsoDate(report.periodStart),
       periodEnd: toIsoDate(report.periodEnd),
-      sections: report.sections as ReportSectionData[],
+      sections: canonicalSections(report.sections as ReportSectionData[]),
       updatedAt: report.updatedAt.toISOString(),
     };
   }
@@ -528,7 +529,7 @@ export class ReportsService {
   }): ReportVersionDetail {
     return {
       ...this.toVersionSummary(v),
-      sections: v.sections as ReportSectionData[],
+      sections: canonicalSections(v.sections as ReportSectionData[]),
     };
   }
 }

@@ -18,6 +18,8 @@ import { LESSON_CONTENT_PORT } from './content/lesson-content.port.js';
 import { EVALUATION_PROVIDER, MockEvaluationProvider } from './evaluation/evaluation-provider.port.js';
 import { GENERATION_PROVIDER } from './generation/generation-provider.port.js';
 import { GenerationPromptService } from './generation/generation-prompt.service.js';
+import { LessonQuizController } from './lesson-quiz/lesson-quiz.controller.js';
+import { LessonQuizService } from './lesson-quiz/lesson-quiz.service.js';
 import { GenerationService } from './generation/generation.service.js';
 import { MockGenerationProvider } from './generation/mock-generation.provider.js';
 import { OpenRouterGenerationProvider } from './generation/openrouter-generation.provider.js';
@@ -75,6 +77,7 @@ import {
         QuizAdminController,
         ProgressController,
         PmLearnerController,
+        LessonQuizController,
     ],
     providers: [
         LearningService,
@@ -87,6 +90,7 @@ import {
         QuizPromptService,
         ProgressService,
         PmLearnerService,
+        LessonQuizService,
         { provide: 'E05_ASSIGNMENT_STORE', useClass: InMemoryAssignmentStore },
         {
             provide: GENERATION_PROVIDER,

@@ -4,6 +4,7 @@
 // After a change (see ./api), call `reload()` on every read the change touches.
 
 import { useCallback, useEffect, useState } from "react";
+import type { LessonQuizResult } from "@bs23/contracts";
 import { errorText, getCourse, getLesson, getRoadmap, getTopic } from "./api";
 import {
   getAssignmentProgress,
@@ -16,6 +17,7 @@ import {
   type TopicQuiz,
   type TraineeAssignment,
 } from "./assignment-api";
+import { getLessonQuiz } from "./lesson-quiz-api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -121,4 +123,19 @@ export const usePmAssignments = (enabled = true) => useRead<PmAssignment[]>(getA
 export function useTopicQuiz(moduleId: string, enabled = true) {
   const read = useCallback(() => getTopicQuiz(moduleId), [moduleId]);
   return useRead<TopicQuiz>(read, enabled);
+}
+
+/**
+ * The quiz of one lesson, with the learner's attempts of it.
+ *
+ * The lesson quiz is stored in PostgreSQL, so it is not behind a flag: the API generates it when
+ * the lesson has none yet, and the read always answers with a quiz.
+ *
+ * The read is kept in a `useCallback`, for the same reason as in {@link useCourse}: a new function
+ * on every render would restart `useRead`'s effect on every render, and the request it starts
+ * would set the state that renders again.
+ */
+export function useLessonQuiz(lessonId: string, enabled = true) {
+  const read = useCallback(() => getLessonQuiz(lessonId), [lessonId]);
+  return useRead<LessonQuizResult>(read, enabled);
 }

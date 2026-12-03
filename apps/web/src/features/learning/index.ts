@@ -26,6 +26,14 @@ export {
   LearnerAssignmentView,
 } from "./components/learner-assignments";
 export { LearnerTopicQuiz } from "./components/learner-quiz";
+export { LearnerLessonQuiz } from "./components/learner-lesson-quiz";
+export {
+  getLessonQuiz,
+  getLessonQuizAttempt,
+  lessonQuizErrorText,
+  startLessonQuizAttempt,
+  submitLessonQuizAttempt,
+} from "./lesson-quiz-api";
 export {
   AssignmentIcon,
   PmAssignmentList,
@@ -57,6 +65,7 @@ export {
   useAssignmentProgress,
   useCourse,
   useLesson,
+  useLessonQuiz,
   useMyAssignment,
   useMyAssignments,
   usePmAssignments,

@@ -17,6 +17,7 @@ import {
   skillResultScope,
 } from './expertise-skill-results.service.js';
 import { isIntakeSkillLabel, parseIntakeContext } from './intake-input.js';
+import { assessmentOpenRouterKey } from './assessment-openrouter-config.js';
 import { openRouterJson } from './openrouter.js';
 
 const comments = {
@@ -141,7 +142,7 @@ export class ExpertiseSkillAnalysisService {
     } catch {
       throw new ConflictException('Saved About you answers are incomplete.');
     }
-    const key = this.config.get<string>('OPENROUTER_API_KEY')?.trim();
+    const key = assessmentOpenRouterKey(this.config);
     if (!key)
       throw new ServiceUnavailableException('Skill analysis is unavailable.');
 

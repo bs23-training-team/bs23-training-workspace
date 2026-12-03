@@ -6,6 +6,7 @@ import {
   parseIntakeContext,
   recencies,
 } from './intake-input.js';
+import { assessmentOpenRouterKey } from './assessment-openrouter-config.js';
 import { openRouterJson } from './openrouter.js';
 
 const questions = [
@@ -102,7 +103,7 @@ export class IntakeQuestionsService {
     q3: string[];
     skills: string[];
   }) {
-    const apiKey = this.config.get<string>('E03_OPENROUTER_API_KEY')?.trim();
+    const apiKey = assessmentOpenRouterKey(this.config);
     if (!apiKey) return;
 
     try {

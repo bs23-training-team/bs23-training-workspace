@@ -60,8 +60,8 @@ export function PmAssessmentResults({ assessment }: { assessment: ResultVersion 
   return <Results key={assessment.id} attempt={assessment} current manager canGenerate />;
 }
 
-export function SubmittedAssessmentResults({ assessment }: { assessment: ResultVersion }) {
-  return <Results key={assessment.id} attempt={assessment} current guided />;
+export function SubmittedAssessmentResults({ assessment, onReady }: { assessment: ResultVersion; onReady?: () => void }) {
+  return <Results key={assessment.id} attempt={assessment} current guided onReady={onReady} />;
 }
 
 export function UserAssessmentResults({ userId }: { userId: string }) {
@@ -135,7 +135,7 @@ function PmProctoringReport({ id }: { id: string }) {
   </Card>;
 }
 
-function Results({ attempt, current, manager = false, canGenerate = false, guided = false }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean; guided?: boolean }) {
+function Results({ attempt, current, manager = false, canGenerate = false, guided = false, onReady }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean; guided?: boolean; onReady?: () => void }) {
   const base = intakePath(attempt.id);
   const [grade, setGrade] = useState<Grade>();
   const [report, setReport] = useState<Report>();
@@ -179,6 +179,9 @@ function Results({ attempt, current, manager = false, canGenerate = false, guide
     });
   }
 
+  const everythingReady = !!grade && !!report && !!suggestions;
+  useEffect(() => { if (everythingReady) onReady?.(); }, [everythingReady, onReady]);
+
   const retakePending = retakes.some(item => item.status === "PENDING" || item.status === "APPROVED");
   if (guided && loading) return <Loading label="Checking assessment results…" />;
   if (guided && (!grade || !report || !suggestions)) return <div className="space-y-3">
@@ -189,7 +192,7 @@ function Results({ attempt, current, manager = false, canGenerate = false, guide
     {error && <Alert tone="red">{error}</Alert>}
     <Card title={`Attempt ${attempt.version}`}>
       {(grade ?? report) && <p className="text-3xl font-bold">{(grade ?? report)?.marksObtained} / {(grade ?? report)?.totalMarks}</p>}
-      {report && ([["Strengths", report.strengths], ["Practice", report.practice], ["Not assessed", report.notAssessed]] as const)
+      {report && ([["Strengths", report.strengths], ["Practice", report.practice]] as const)
         .filter(([, skills]) => skills.length > 0)
         .map(([label, skills]) => <section key={label} className="my-4">
           <h3 className="font-semibold">{label}</h3>

@@ -24,19 +24,22 @@ const daysSince = (from: Date, to: Date) => Math.max(0, Math.floor((to.getTime()
  * Reads what one user did in the last week or month: the sprint tasks and the courses (assigned or with lessons finished).
  * Read only. TODO: ask E06 (sprint) and E05 (learning) for these through their exported services; until then the two reads
  * are kept here on purpose, like the report aggregator does (docs/architecture.md section 3).
- * Who may be assessed is checked by the caller (FinalAssessmentService: the user must be managed by the PM).
+ * Reading is limited to the users the PM manages (`User.pmId`), checked here before anything is read, so no route can skip it.
+ * If section 4.3 of docs/architecture.md decides that every PM reads every user, change the one `where` in readWork.
  */
 @Injectable()
 export class AiAssessmentEvidenceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async readWork(workspaceId: string, userId: string, period: AiAssessmentPeriod, today: Date): Promise<AssessmentWork> {
+  async readWork(pm: { pmId: string; workspaceId: string }, userId: string, period: AiAssessmentPeriod, today: Date): Promise<AssessmentWork> {
+    // Only a user this PM manages (and who is not archived); anyone else is "not found". Nothing is read or sent to the AI before this.
     const user = await this.prisma.user.findFirst({
-      where: { workspaceId, userId },
+      where: { workspaceId: pm.workspaceId, userId, pmId: pm.pmId, archivedAt: null },
       select: { userId: true, name: true, onboardDate: true },
     });
     if (!user) throw new NotFoundException('User not found.');
 
+    const { workspaceId } = pm;
     const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
     const start = new Date(end.getTime() - (PERIOD_DAYS[period] - 1) * 86_400_000);
     const endInclusive = new Date(end.getTime() + 86_399_999);

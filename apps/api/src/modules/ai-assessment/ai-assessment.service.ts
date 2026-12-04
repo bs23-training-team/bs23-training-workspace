@@ -58,9 +58,9 @@ export class AiAssessmentService {
   ) {}
 
   /** Reads the user's work of the last week or month, then asks the AI for questions on it. */
-  async createQuestionsForUser(workspaceId: string, start: AiAssessmentStart): Promise<AiAssessmentQuestionsResponse> {
+  async createQuestionsForUser(pm: { pmId: string; workspaceId: string }, start: AiAssessmentStart): Promise<AiAssessmentQuestionsResponse> {
     const key = this.key();
-    const work = await this.evidence.readWork(workspaceId, start.userId, start.period, new Date());
+    const work = await this.evidence.readWork(pm, start.userId, start.period, new Date());
     const count = questionCount(start.period, work.taskCount + work.courseCount);
     const draft: AiAssessmentSetup = { ...work.setup, depth: start.depth, durationMin: count * 5, types: start.types };
     const { durationMin, ...questions } = await this.createQuestions(draft, key, count, start.instruction);

@@ -242,12 +242,13 @@ export class FinalAssessmentService {
     });
     if (locked.count === 0) return;
     await this.grade(await this.reload(row.id));
+    const graded = await this.reload(row.id);
     await this.notifications.notifyPm(this.prisma, {
       workspaceId: row.workspaceId,
       pmId: row.createdById,
       category: 'Final Assessment submitted',
       title: 'Final Assessment handed in',
-      message: `${row.user.name} handed in the ${row.period.toLowerCase()} assessment${reason === 'TIME_UP' ? ' (the time was over)' : ''}. The report is ready.`,
+      message: `${row.user.name} handed in the ${row.period.toLowerCase()} assessment${reason === 'TIME_UP' ? ' (the time was over)' : ''}. ${graded.report === null ? 'The report is pending: open it to write the report again.' : 'The report is ready.'}`,
       link: '/pm/final-assessment',
     });
   }

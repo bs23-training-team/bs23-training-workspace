@@ -28,7 +28,7 @@ export class AiAssessmentController {
   @Post('questions')
   createQuestions(@Req() req: RequestWithActor, @Body() body: unknown): Promise<AiAssessmentQuestionsResponse> {
     const pm = requirePmActor(req);
-    return this.ai.createQuestionsForUser(pm.workspaceId, validateStart(body));
+    return this.ai.createQuestionsForUser(pm, validateStart(body));
   }
 
   /** Gives the reviewed questions to the user. The user gets a notice; the time starts when the user presses Start. */

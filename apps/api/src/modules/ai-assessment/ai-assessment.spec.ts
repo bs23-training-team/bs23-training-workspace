@@ -92,7 +92,7 @@ describe('AiAssessmentService', () => {
 
   it('needs the AI key', async () => {
     config.get.mockReturnValue(undefined);
-    await expect(service.createQuestionsForUser('ws-1', { userId: 'u', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.createQuestionsForUser({ pmId: 'PM001', workspaceId: 'ws-1' }, { userId: 'u', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('reads the user work of the period, numbers the questions and drops a broken multiple choice', async () => {
@@ -107,8 +107,8 @@ describe('AiAssessmentService', () => {
       ],
     });
     openRouterJson.mockResolvedValue({ questions: [] }); // the asks for the missing questions find nothing more
-    const r = await service.createQuestionsForUser('ws-1', { userId: 'BS23001', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] });
-    expect(evidence.readWork).toHaveBeenCalledWith('ws-1', 'BS23001', 'WEEKLY', expect.any(Date));
+    const r = await service.createQuestionsForUser({ pmId: 'PM001', workspaceId: 'ws-1' }, { userId: 'BS23001', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] });
+    expect(evidence.readWork).toHaveBeenCalledWith({ pmId: 'PM001', workspaceId: 'ws-1' }, 'BS23001', 'WEEKLY', expect.any(Date));
     expect(r.questions.map((q) => [q.id, q.type, q.topic, q.correctOption])).toEqual([[1, 'MCQ', 'Git basics', 0], [2, 'PSEUDOCODE', 'Sprint work', null]]);
     expect(r.taskCount).toBe(3);
     expect(r.setup.depth).toBe('DEEP');
@@ -119,7 +119,7 @@ describe('AiAssessmentService', () => {
     openRouterJson.mockRejectedValueOnce(new Error('bad json')).mockResolvedValue({
       questions: [{ type: 'MCQ', topic: 'Git basics', text: 'Q?', options: ['a', 'b', 'c', 'd'], correctOption: 1 }],
     });
-    const r = await service.createQuestionsForUser('ws-1', { userId: 'BS23001', period: 'WEEKLY', depth: 'DEEP', durationMin: 5, types: ['MCQ'] });
+    const r = await service.createQuestionsForUser({ pmId: 'PM001', workspaceId: 'ws-1' }, { userId: 'BS23001', period: 'WEEKLY', depth: 'DEEP', durationMin: 5, types: ['MCQ'] });
     expect(r.questions).toHaveLength(2); // three asks at most: the first failed, the next two gave one each
     expect(r.questions.map((q) => q.id)).toEqual([1, 2]);
   });

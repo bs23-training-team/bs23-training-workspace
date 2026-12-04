@@ -14,6 +14,7 @@ import type {
   KudosView,
   LeaderboardPreference,
   LeaderboardResponse,
+  LeaderboardStanding,
   LeaderboardWindow,
   PeerItem,
   PeerLeaderboardRow,
@@ -70,6 +71,9 @@ async function change<T>(path: string, body: unknown, method: "POST" | "PUT" = "
 const id = encodeURIComponent;
 
 // ---------- Quests ----------
+
+/** The signed-in user's own rank, how it moved this week and the XP to the rank above. */
+export const getMyStanding = () => request<LeaderboardStanding>("/me/leaderboard-standing");
 
 const getQuestPage = (cursor: string | null) => request<QuestPage>(withQuery("/quests", { cursor }));
 

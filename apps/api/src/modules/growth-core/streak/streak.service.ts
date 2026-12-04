@@ -7,7 +7,7 @@ import { CALENDAR_SOURCE, type CalendarSourcePort } from '../ports/calendar-sour
 import type { Db, Tx } from '../ports/db.js';
 import { SPRINT_SOURCE, type SprintSourcePort } from '../ports/sprint-source.port.js';
 import { CLOCK, type ClockPort } from '../time/clock.port.js';
-import { orgToday, parseDay, type DayString } from '../time/org-time.js';
+import { isWeekend, orgToday, parseDay, sundayWeek, type DayString } from '../time/org-time.js';
 import { pmMayRead } from '../visibility/pm-visible-users.js';
 import { computeStreak, type StreakResult } from './compute-streak.js';
 
@@ -20,6 +20,15 @@ export interface GrantFreezeInput {
   source: FreezeSource;
   /** Private: only PMs ever see it. */
   reason: string;
+}
+
+/**
+ * One day of the streak week. DONE: an on-time sprint. FROZEN: leave, holiday or PM freeze. MISSED: a past working
+ * day without an on-time sprint. UPCOMING: today without one yet, or a later working day.
+ */
+export interface StreakWeekDay {
+  date: DayString;
+  state: 'DONE' | 'FROZEN' | 'WEEKEND' | 'MISSED' | 'UPCOMING';
 }
 
 /** What a PM sees of a freeze. */
@@ -79,6 +88,29 @@ export class StreakService {
     return tx ? run(tx) : this.prisma.$transaction(run);
   }
 
+  /** The Sunday-to-Saturday week around `today`, day by day, by the same rules the daily streak counts with. */
+  async weekOf(workspaceId: string, userId: string, today: DayString): Promise<StreakWeekDay[]> {
+    const [submissions, frozen] = await Promise.all([
+      this.sprints.submissionsOf(this.prisma, userId),
+      this.frozenDays(workspaceId, userId, this.prisma),
+    ]);
+    const onTime = new Set(submissions.filter((s) => s.onTime).map((s) => s.day));
+    return sundayWeek(today).map((date) => {
+      if (isWeekend(date)) return { date, state: 'WEEKEND' };
+      if (frozen.has(date)) return { date, state: 'FROZEN' };
+      if (date <= today && onTime.has(date)) return { date, state: 'DONE' };
+      return { date, state: date < today ? 'MISSED' : 'UPCOMING' };
+    });
+  }
+
+  private async frozenDays(workspaceId: string, userId: string, db: Db): Promise<Set<DayString>> {
+    const [calendarDays, freezes] = await Promise.all([
+      this.calendar.frozenDays(db, userId, workspaceId),
+      db.streakFreeze.findMany({ where: { userId }, select: { date: true } }),
+    ]);
+    return new Set<DayString>([...calendarDays, ...freezes.map((f) => dayOf(f.date))]);
+  }
+
   /**
    * The streak numbers, read from the sprint and calendar sources and the PM freezes, without
    * saving anything: `any` counts every submission, `onTime` only on-time ones. The saved daily
@@ -90,12 +122,10 @@ export class StreakService {
     asOf: DayString,
     db: Db,
   ): Promise<{ any: StreakResult; onTime: StreakResult }> {
-    const [submissions, calendarDays, freezes] = await Promise.all([
+    const [submissions, frozen] = await Promise.all([
       this.sprints.submissionsOf(db, userId),
-      this.calendar.frozenDays(db, userId, workspaceId),
-      db.streakFreeze.findMany({ where: { userId }, select: { date: true } }),
+      this.frozenDays(workspaceId, userId, db),
     ]);
-    const frozen = new Set<DayString>([...calendarDays, ...freezes.map((f) => dayOf(f.date))]);
     return {
       any: computeStreak(submissions, frozen, asOf),
       onTime: computeStreak(submissions, frozen, asOf, 'ON_TIME'),

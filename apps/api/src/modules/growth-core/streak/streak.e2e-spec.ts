@@ -207,4 +207,24 @@ describe('StreakService (database)', () => {
       expect(await prisma.streakFreeze.count({ where: { userId: USER } })).toBe(0);
     });
   });
+  describe('weekOf (the streak dots)', () => {
+    it('gives Sunday to Saturday with done, frozen, missed, upcoming and weekend days', async () => {
+      // As of Thu 19: Sun on time, Mon late, Tue on leave, Wed nothing, Thu not yet.
+      sprints.set(USER, [sub('15'), sub('16', false)]);
+      calendar.setFrozenDays(USER, [d('17')]);
+
+      const week = await streaks.weekOf(workspaceId, USER, d('19'));
+
+      expect(week.map((x) => `${x.date.slice(8)} ${x.state}`)).toEqual([
+        '15 DONE',
+        '16 MISSED',
+        '17 FROZEN',
+        '18 MISSED',
+        '19 UPCOMING',
+        '20 WEEKEND',
+        '21 WEEKEND',
+      ]);
+    });
+  });
+
 });

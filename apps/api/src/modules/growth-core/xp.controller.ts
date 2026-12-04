@@ -4,6 +4,7 @@ import { CurrentActor, GamificationHttp, Roles } from './http/actor.guard.js';
 import { pmIdOf, userIdOf, type Actor } from './http/actor.js';
 import { bodyOf, num, oneOf, query, str } from './http/parse.js';
 import { parseLimit } from './paging.js';
+import { GrowthInsightsService } from './xp/growth-insights.service.js';
 import { GrowthTriggersService } from './triggers/growth-triggers.service.js';
 import { PmGrowthSummaryService } from './xp/pm-growth-summary.service.js';
 import { XpAdjustmentService } from './xp/xp-adjustment.service.js';
@@ -23,6 +24,7 @@ export class XpController {
     private readonly xp: XpQueryService,
     private readonly summaries: PmGrowthSummaryService,
     private readonly triggers: GrowthTriggersService,
+    private readonly insights: GrowthInsightsService,
   ) {}
 
   /**
@@ -105,6 +107,13 @@ export class XpController {
   @Roles('USER')
   growth(@CurrentActor() actor: Actor) {
     return this.xp.myGrowth(actor.workspaceId, userIdOf(actor));
+  }
+
+  /** The streak week, XP per source and the XP of received kudos, for the user's own page. */
+  @Get('me/growth/insights')
+  @Roles('USER')
+  ownInsights(@CurrentActor() actor: Actor) {
+    return this.insights.forUser(actor.workspaceId, userIdOf(actor));
   }
 
   /** A user's own XP events. */

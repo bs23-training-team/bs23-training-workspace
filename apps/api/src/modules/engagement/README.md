@@ -44,6 +44,7 @@ engagement/
 | `GET /quests?cursor=` | any | Quests of the workspace |
 | `GET /me/quest-progress`, `GET /pm/quest-progress` | user, PM | Own progress / the progress of every active user, each row marked `managedByYou`. Verifying stays limited to the managing PM (403 `FORBIDDEN_SCOPE` for another PM). |
 | `GET /leaderboard?window=weekly\|monthly\|all&cursor=` | any | The board for the caller's PM group |
+| `GET /me/leaderboard-standing` | user | Own all-time `rank`, `of`, `xp`, `rankChange` since last week, `ahead` (rank above and XP short of it); no names |
 | `GET` / `PUT /me/leaderboard-preference` | user | `{ hidden }` |
 
 ## Rules for this module

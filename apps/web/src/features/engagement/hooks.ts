@@ -12,6 +12,7 @@ import {
   getLeaderboardPreference,
   getMyKudos,
   getMyQuestProgress,
+  getMyStanding,
   getMyUserId,
   getPeers,
   getPmKudos,
@@ -76,6 +77,8 @@ export const useMyKudos = (refreshKey?: number) => useRead(getMyKudos, refreshKe
 export const usePeers = (refreshKey?: number) => useRead(getPeers, refreshKey);
 
 export const useMyUserId = () => useRead(getMyUserId);
+
+export const useMyStanding = () => useRead(getMyStanding);
 
 export function useLeaderboard(window: LeaderboardWindow, refreshKey?: number) {
   const read = useCallback(() => getLeaderboard(window), [window]);

@@ -10,15 +10,19 @@
 // `refreshKey`: change it to make the panel read again.
 
 import { useState } from "react";
-import { Heart } from "lucide-react";
 import { KUDOS_CATEGORIES, type KudosCategory } from "@bs23/contracts";
-import { Button, Card, ErrorState, Field, Loading, Select, Textarea } from "@/components/ui/ui";
+import { Badge, Button, ErrorState, Field, Loading, Select, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { postKudos } from "../api";
 import { useKudosLimits, useMyKudos, useMyUserId, usePeers } from "../hooks";
+import { DesignCard } from "./design-card";
 
-export type KudosPanelProps = { refreshKey?: number };
+export type KudosPanelProps = {
+  refreshKey?: number;
+  /** The AWARDED XP of each received kudos, by kudos id (the page reads it from growth). */
+  xpByKudos?: Record<string, number>;
+};
 
 const CATEGORY_LABEL: Record<KudosCategory, string> = {
   HELPFUL: "Helpful",
@@ -26,7 +30,7 @@ const CATEGORY_LABEL: Record<KudosCategory, string> = {
   TEAMWORK: "Teamwork",
 };
 
-export function KudosPanel({ refreshKey }: KudosPanelProps) {
+export function KudosPanel({ refreshKey, xpByKudos = {} }: KudosPanelProps) {
   const toast = useToast();
   const limits = useKudosLimits(refreshKey);
   const peers = usePeers(refreshKey);
@@ -35,6 +39,7 @@ export function KudosPanel({ refreshKey }: KudosPanelProps) {
   const [form, setForm] = useState<{ toUserId: string; category: KudosCategory; message: string }>({ toUserId: "", category: "HELPFUL", message: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false); // the receiver and message fields open on "Send kudos"
 
   const readError = limits.error ?? peers.error ?? kudos.error ?? me.error;
   const retry = () => {
@@ -47,6 +52,7 @@ export function KudosPanel({ refreshKey }: KudosPanelProps) {
   const received = me.data === undefined ? [] : (kudos.data ?? []).filter((k) => k.toUserId === me.data).slice(0, 5);
 
   async function submit() {
+    if (!writing) return setWriting(true);
     if (!form.toUserId) return setError("Choose a person."); // quick feedback only: the API decides everything else
     setBusy(true);
     const result = await postKudos(form);
@@ -54,15 +60,16 @@ export function KudosPanel({ refreshKey }: KudosPanelProps) {
     if (!result.ok) return setError(result.error);
     setError("");
     setForm({ ...form, toUserId: "", message: "" });
+    setWriting(false);
     toast("Kudos sent.");
     limits.reload(); // the weekly count changed
     kudos.reload();
   }
 
-  const description = limits.data ? `${limits.data.sentThisWeek}/${limits.data.sendLimitPerWeek} sent this week · ${limits.data.cooldownDays}-day cooldown per person` : undefined;
+  const left = limits.data ? Math.max(0, limits.data.sendLimitPerWeek - limits.data.sentThisWeek) : 0;
 
   return (
-    <Card title="Send kudos" description={description}>
+    <DesignCard title="Peer kudos">
       {limits.data === undefined || peers.data === undefined ? (
         readError ? <ErrorState message={readError} onRetry={retry} /> : <Loading />
       ) : (
@@ -73,8 +80,38 @@ export function KudosPanel({ refreshKey }: KudosPanelProps) {
               {error}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="To" htmlFor="kt">
+          {kudos.data === undefined || me.data === undefined ? (
+            <p className="text-sm text-muted">{readError ? "Could not load your kudos." : "Loading…"}</p>
+          ) : received.length === 0 ? (
+            <p className="text-sm text-muted">No kudos received yet.</p>
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {received.map((k) => (
+                <li key={k.id} className="flex items-center justify-between gap-2 py-3" title={`${CATEGORY_LABEL[k.category]} · ${formatDate(k.sentOn)}`}>
+                  <span className="min-w-0 break-words">
+                    {k.fromName}: {k.message}
+                  </span>
+                  {xpByKudos[k.id] ? <Badge tone="green">+{xpByKudos[k.id]} XP</Badge> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
+            {KUDOS_CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={form.category === c}
+                onClick={() => setForm({ ...form, category: c })}
+                className={cn("rounded-full px-3 py-1 text-xs font-medium", writing && form.category === c ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700")}
+              >
+                {CATEGORY_LABEL[c]}
+              </button>
+            ))}
+          </div>
+          {writing && (
+            <>
+          <Field label="To" htmlFor="kt">
               <Select id="kt" value={form.toUserId} onChange={(e) => setForm({ ...form, toUserId: e.target.value })}>
                 <option value="">Choose a person</option>
                 {peers.data.map((p) => (
@@ -83,42 +120,33 @@ export function KudosPanel({ refreshKey }: KudosPanelProps) {
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="Category" htmlFor="kc">
-              <Select id="kc" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as KudosCategory })}>
-                {KUDOS_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_LABEL[c]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
+          </Field>
           <Field label="Message" htmlFor="km">
             <Textarea id="km" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
           </Field>
-          <Button loading={busy} onClick={submit}>
-            <Heart className="h-4 w-4" /> Send kudos
-          </Button>
-          <div className="pt-2">
-            <p className="mb-2 text-sm font-medium">Kudos received</p>
-            {kudos.data === undefined || me.data === undefined ? (
-              <p className="text-sm text-muted">{readError ? "Could not load your kudos." : "Loading…"}</p>
-            ) : received.length === 0 ? (
-              <p className="text-sm text-muted">No kudos received yet.</p>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {received.map((k) => (
-                  <li key={k.id} className="rounded-lg bg-slate-50 p-2">
-                    <span className="font-medium">{k.fromName}</span> · {CATEGORY_LABEL[k.category]} · {formatDate(k.sentOn)}
-                    <span className="block text-muted">{k.message}</span>
-                  </li>
-                ))}
-              </ul>
+            </>
+          )}
+          <p className="text-xs text-muted">
+            {left} kudos left this week{writing && ` · ${limits.data.cooldownDays}-day cooldown per person`}
+          </p>
+          <div className="flex gap-2">
+            <Button loading={busy} onClick={submit}>
+              Send kudos
+            </Button>
+            {writing && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setWriting(false);
+                  setError("");
+                }}
+              >
+                Cancel
+              </Button>
             )}
           </div>
         </div>
       )}
-    </Card>
+    </DesignCard>
   );
 }

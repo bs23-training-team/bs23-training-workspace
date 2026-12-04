@@ -5,8 +5,10 @@ import {
   GrowthError,
   LEVELS,
   XpLedgerService,
+  addDays,
   orgToday,
   parseDay,
+  weekStart,
   type ClockPort,
   type LevelsPort,
   type XpLedger,
@@ -40,6 +42,18 @@ export type LeaderboardPage =
   | { window: LeaderboardWindow; viewer: 'PM'; rows: PmRow[]; nextCursor: string | null };
 
 const WINDOWS: LeaderboardWindow[] = ['weekly', 'monthly', 'all'];
+
+/** The signed-in user's own place on the all-time board. It names nobody else. */
+export interface LeaderboardStanding {
+  rank: number;
+  /** People ranked in the group, the user included. */
+  of: number;
+  xp: number;
+  /** Places gained since the end of last week (negative: places lost). */
+  rankChange: number;
+  /** The nearest rank above, and the XP the user is short of it. Null for the first rank. */
+  ahead: { rank: number; xpBehind: number } | null;
+}
 
 /**
  * The leaderboard: AWARDED XP only, ranked inside the viewer's PM group, with the privacy rules
@@ -94,6 +108,32 @@ export class LeaderboardService {
     return input.viewer.role === 'PM'
       ? { window: input.window, viewer: 'PM', rows: toPmRows(rows), nextCursor }
       : { window: input.window, viewer: 'USER', rows: toPeerRows(rows, input.viewer.userId), nextCursor };
+  }
+
+  async standing(workspaceId: string, userId: string): Promise<LeaderboardStanding> {
+    const pmId = await this.groupPmId(workspaceId, { role: 'USER', userId });
+    const people = await this.prisma.user.findMany({
+      where: { workspaceId, pmId, archivedAt: null },
+      select: { userId: true, name: true },
+    });
+    const userIds = people.map((p) => p.userId);
+    const lastSunday = addDays(weekStart(orgToday(this.clock.now())), -1);
+    const [now, before] = await Promise.all([
+      this.ledger.awardedTotals({ workspaceId, userIds }),
+      this.ledger.awardedTotals({ workspaceId, userIds, to: parseDay(lastSunday) }),
+    ]);
+    const rankWith = (totals: Map<string, number>) =>
+      rankCandidates(people.map((p) => ({ ...p, xp: totals.get(p.userId) ?? 0, level: null, hidden: false })));
+    const ranked = rankWith(now);
+    const me = ranked.find((c) => c.userId === userId)!;
+    const above = ranked.filter((c) => c.xp > me.xp).at(-1);
+    return {
+      rank: me.rank,
+      of: ranked.length,
+      xp: me.xp,
+      rankChange: rankWith(before).find((c) => c.userId === userId)!.rank - me.rank,
+      ahead: above ? { rank: above.rank, xpBehind: above.xp - me.xp } : null,
+    };
   }
 
   /** A PM sees their own users; a user sees the group of their own PM. */

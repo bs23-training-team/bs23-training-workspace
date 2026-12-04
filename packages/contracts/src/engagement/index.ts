@@ -167,3 +167,13 @@ export interface QuestProgressView {
 export interface PmQuestProgressView extends QuestProgressView {
   managedByYou: boolean;
 }
+
+/** Answer of GET /me/leaderboard-standing: the user's own place on the all-time board. */
+export interface LeaderboardStanding {
+  rank: number;
+  of: number;
+  xp: number;
+  /** Places gained since the end of last week (negative: places lost). */
+  rankChange: number;
+  ahead: { rank: number; xpBehind: number } | null;
+}

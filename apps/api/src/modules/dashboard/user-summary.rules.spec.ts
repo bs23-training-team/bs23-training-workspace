@@ -28,6 +28,26 @@ describe('sprintSummary', () => {
     expect(result.submittedDays).toBe(2);
   });
 
+  it('never counts more submitted days than workdays: weekend, holiday and pre-onboarding submissions are left out', () => {
+    const result = sprintSummary({
+      ...base,
+      holidays: new Set(['2026-11-24']),
+      submittedDates: [
+        '2026-11-30', // Monday: a workday
+        '2026-11-24', // the public holiday
+        '2026-11-27', // Friday: weekend
+        '2026-11-28', // Saturday: weekend
+      ],
+    });
+    expect(result.submittedDays).toBe(1);
+    expect(result.submittedDays).toBeLessThanOrEqual(result.workdays);
+  });
+
+  it('leaves out a submission from before the onboarding date', () => {
+    const result = sprintSummary({ ...base, onboardDate: '2026-12-01', submittedDates: ['2026-11-30', '2026-12-01'] });
+    expect(result.submittedDays).toBe(1);
+  });
+
   it('counts tasks, done tasks, verified tasks and tasks still awaiting the owner', () => {
     const result = sprintSummary({
       ...base,

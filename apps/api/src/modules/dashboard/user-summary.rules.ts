@@ -29,8 +29,9 @@ export function sprintSummary(input: SprintInput): UserProgressSummary['sprint']
     if (day < input.onboardDate || WEEKEND_DAYS.includes(dayOfWeek(day)) || input.holidays.has(day)) continue;
     workdays.add(day);
   }
-  // A day submitted on a weekend still counts as submitted, but it is not one of the workdays.
-  const submittedDays = new Set(input.submittedDates.filter((d) => d >= from && d <= input.today));
+  // Only a workday counts: "submitted N of M days" must never read N > M. A day submitted on a weekend, a public
+  // holiday or before onboarding is real work, but it is not one of the M days the figure is measured against.
+  const submittedDays = new Set(input.submittedDates.filter((d) => workdays.has(d)));
   return {
     from,
     to: input.today,

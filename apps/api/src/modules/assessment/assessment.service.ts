@@ -1,3 +1,4 @@
+import { newestFirst } from './inbox-order.js';
 import {
   BadRequestException,
   ConflictException,
@@ -121,7 +122,7 @@ export class AssessmentService {
       },
       take: 50,
     });
-    return [
+    return newestFirst([
       ...pendingRetakes.map(({ id, createdAt, user }) => ({
         id,
         createdAt,
@@ -131,7 +132,7 @@ export class AssessmentService {
         awaitsDecision: true,
       })),
       ...intakeNotices,
-    ];
+    ]);
   }
 
   private async userRetakeNotices({ workspaceId, sub: userId }: AuthUserPayload) {

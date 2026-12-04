@@ -201,3 +201,34 @@ export interface LessonQuizAttemptSubmitted {
     /** The result of every question, in order. */
     responses: LessonQuizResponseResult[];
 }
+
+/** One lesson quiz the learner has handed in at least once, with the results of the attempts. */
+export interface LessonQuizSummaryItem {
+    courseId: string;
+    courseTitle: string;
+    lessonId: string;
+    lessonTitle: string;
+    /** How many times the learner handed this quiz in. */
+    attempts: number;
+    /** The best attempt, as a percentage 0-100. */
+    bestPct: number;
+    /** The newest attempt, as a percentage 0-100. */
+    latestPct: number;
+    /** When the newest attempt was handed in, as an ISO string. */
+    lastSubmittedAt: string;
+}
+
+/**
+ * The lesson quiz results of one learner, for the assigned courses only. Only handed-in attempts count.
+ * Used by the trainee dashboard.
+ */
+export interface LessonQuizSummary {
+    /** How many different lesson quizzes the learner has handed in. */
+    quizzesTaken: number;
+    /** All handed-in attempts. */
+    attempts: number;
+    /** The mean of the best percentage of each quiz, null when none was taken. */
+    averageBestPct: number | null;
+    /** One row per quiz, newest hand-in first. */
+    items: LessonQuizSummaryItem[];
+}

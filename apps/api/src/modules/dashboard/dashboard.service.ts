@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { WEEKEND_DAYS } from '../attendance/calc/constants.js';
 import { dayOfWeek, todayDhaka } from '../attendance/calc/dhaka-date.js';
 import { LearningService } from '../learning/learning.service.js';
+import { LessonQuizService } from '../learning/lesson-quiz/lesson-quiz.service.js';
 import type { PmActor, UserActor } from './dashboard.actor.js';
 import { DashboardAttendanceReader } from './dashboard.attendance.js';
 import { dayKind, evaluationMarks, SECTORS, sectorGrowth, sectorOf, tallyDays } from './dashboard.rules.js';
@@ -20,6 +21,7 @@ export class DashboardService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(LearningService) private readonly learning: LearningService,
+    @Inject(LessonQuizService) private readonly lessonQuizzes: LessonQuizService,
     @Inject(DashboardAttendanceReader) private readonly attendance: DashboardAttendanceReader,
   ) {}
 
@@ -161,9 +163,10 @@ export class DashboardService {
     });
     if (!user) throw new NotFoundException('User not found.');
 
-    const [roadmap, attendanceDays] = await Promise.all([
+    const [roadmap, attendanceDays, lessonQuizzes] = await Promise.all([
       this.learning.getRoadmap({ role: 'USER', userId, workspaceId }),
       this.attendance.days(workspaceId, [user], monthStart, today),
+      this.lessonQuizzes.summaryOf({ role: 'USER', userId, workspaceId }),
     ]);
     const courses = roadmap.courses;
 
@@ -235,6 +238,7 @@ export class DashboardService {
             }
           : null,
       },
+      lessonQuizzes,
       attendance: {
         ...tallyDays(days),
         from: monthStart,

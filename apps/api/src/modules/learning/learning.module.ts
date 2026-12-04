@@ -110,6 +110,7 @@ import {
         AssignmentService,
         GenerationService,
         QuizService,
+        LessonQuizService,
         QuizAdminService,
         QuizGenerationService,
         ProgressService,

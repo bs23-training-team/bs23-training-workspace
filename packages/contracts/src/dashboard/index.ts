@@ -1,6 +1,8 @@
 // Owner: E01. Types shared by apps/api and apps/web for the dashboard module.
 // Already re-exported from src/index.ts: do not edit that file.
 
+import type { LessonQuizSummary } from '../learning/quiz.js';
+
 /** A skill sector. A user's position decides it; QA belongs to `sqa`. */
 export type DashboardSector = 'frontend' | 'backend' | 'fullstack' | 'sqa' | 'other';
 
@@ -87,6 +89,8 @@ export interface TraineeDashboardResponse {
     average: number | null;
     next: { setId: string; title: string } | null;
   };
+  /** The lesson quiz results of the assigned courses (E05). */
+  lessonQuizzes: LessonQuizSummary;
   /** From the first day of this month to today. */
   attendance: DashboardAttendanceTally & { from: string; notSyncedDays: string[] };
 }

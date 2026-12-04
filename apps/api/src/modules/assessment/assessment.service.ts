@@ -335,6 +335,22 @@ export class AssessmentService {
     );
   }
 
+  async submittedAttempts(actor: AuthUserPayload, userId: string) {
+    if (actor.role !== 'PM') throw new ForbiddenException();
+    const { workspaceId, sub: pmId } = actor;
+    const userScope = { userId, workspaceId, pmId };
+    const user = await this.prisma.user.findFirst({
+      where: userScope,
+      select: { userId: true },
+    });
+    if (!user) throw new NotFoundException('User not found.');
+    return this.prisma.expertiseVersion.findMany({
+      where: { workspaceId, userId, user: userScope, status: 'SUBMITTED' },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true },
+    });
+  }
+
   async latestGradedResult(actor: AuthUserPayload, id: string) {
     const scope = skillResultScope(actor, id);
     const anchor = await this.prisma.expertiseVersion.findFirst({

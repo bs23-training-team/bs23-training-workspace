@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SYSTEM_FEEDBACK_PREFIX, type UserProfileResponse } from "@bs23/contracts";
 import { BackLink } from "@/features/learning";
+import { UserAssessmentResults } from "@/features/assessment";
 import { UserRecognitionCard } from "@/features/gamification-core";
 import { UserAttendance } from "@/features/attendance";
 import { getUserProfile, saveFeedback } from "../api";
@@ -140,7 +141,9 @@ export default function TraineeProfilePM() {
           />
         </Card>
       )}
-      {part === "skills" && <UserSkills userId={id} />}
+      {part === "skills" && (p.managedByYou
+        ? <UserAssessmentResults key={p.userId} userId={p.userId} />
+        : <UserSkills userId={p.userId} />)}
       {part === "learning" && <UserLearning userId={id} />}
       {part === "sprint" && <UserSprint userId={id} />}
       {part === "attendance" && <UserAttendance userId={id} />}

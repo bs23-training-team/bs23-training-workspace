@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ErrorState, Loading } from "@/components/ui/ui";
@@ -19,11 +20,14 @@ export function ModuleView({
   moduleId,
   basePath,
   mode,
+  lessonAction,
 }: {
   courseId: string;
   moduleId: string;
   basePath: string;
   mode: CourseMode;
+  /** Optional control shown on the right of each lesson row (the trainee's "Mark as done"). */
+  lessonAction?: (lessonId: string) => ReactNode;
 }) {
   // There is no module endpoint, so the course comes back and the module is picked out of it.
   const { data: course, loading, error, reload } = useAsyncData(
@@ -79,10 +83,10 @@ export function ModuleView({
         ) : (
           <ul className="mt-3 overflow-hidden rounded-xl border border-line bg-white divide-y divide-line">
             {lessons.map((lesson, index) => (
-              <li key={lesson.id}>
+              <li key={lesson.id} className="flex items-center gap-2 pr-4 transition-colors hover:bg-slate-50">
                 <Link
                   href={`${basePath}/${course.id}/lessons/${lesson.id}`}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
                 >
                   <span
                     aria-hidden
@@ -91,8 +95,9 @@ export function ModuleView({
                     {index + 1}
                   </span>
                   <span className="flex-1 text-sm text-ink">{lesson.title}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
                 </Link>
+                {lessonAction?.(lesson.id)}
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
               </li>
             ))}
           </ul>

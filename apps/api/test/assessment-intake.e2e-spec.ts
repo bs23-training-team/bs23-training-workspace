@@ -290,6 +290,10 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     expect(timer.body.remainingMs).toBeGreaterThan(0);
     const questions = await call('get', path + '/question-set', trainee).expect(200);
     await call('get', path + '/submitted-answers', pm).expect(409);
+    const submittedAttemptsPath = `/users/${encodeURIComponent(userId)}/submitted-attempts`;
+    expect((await call('get', submittedAttemptsPath, pm).expect(200)).body).toEqual([]);
+    await call('get', submittedAttemptsPath, otherPm).expect(404);
+    await call('get', submittedAttemptsPath, trainee).expect(403);
     expect(questions.body.questions).toHaveLength(generated.body.questionCount);
     expect(questions.text).not.toMatch(/"(?:isCorrect|correctIndex|rubric)"/);
     const selected = questions.body.questions[0].question;
@@ -415,6 +419,8 @@ describe.skipIf(!url)('assessment intake HTTP routes against PostgreSQL', () => 
     await call('get', path + '/submitted-answers', otherPm).expect(404);
     await call('get', path + '/submitted-answers', otherTrainee).expect(404);
     const review = await call('get', path + '/submitted-answers', pm).expect(200);
+    expect((await call('get', submittedAttemptsPath, pm).expect(200)).body)
+      .toEqual([{ id: ready.body.id, version: 1 }]);
     expect(review.body.questions).toHaveLength(questions.body.questions.length);
     expect(review.body.questions).toEqual(expect.arrayContaining([
       expect.objectContaining({ questionId: selected.id, question: selected.text, submittedAnswer: selected.questionOptions[0].text, outcome: "correct" }),

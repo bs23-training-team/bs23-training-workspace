@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SubmittedAnswerReview } from "../components/submitted-answer-review";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Loading } from "@/components/ui/ui";
+import { Alert, Button, Card, Loading, Select } from "@/components/ui/ui";
 import { api, ApiError, assessmentError, intakePath, type Assessment, type ProctorReport, type Recommendation, type Report, type Retake } from "../api";
 
 type ResultVersion = { id: string; version: number };
@@ -22,7 +22,6 @@ function courseGenerateHref(title: string | null) {
 type Grade = {
   marksObtained: number;
   totalMarks: number;
-  questions?: { questionId: string; position: number; marks: number; marksAwarded: number }[];
 };
 
 async function readIfReady<T>(path: string) {
@@ -57,8 +56,41 @@ export function LatestResults({ assessment }: { assessment: Assessment }) {
   </>;
 }
 
-export function PmAssessmentResults({ assessment }: { assessment: Assessment }) {
+export function PmAssessmentResults({ assessment }: { assessment: ResultVersion }) {
   return <Results key={assessment.id} attempt={assessment} current manager canGenerate />;
+}
+
+export function SubmittedAssessmentResults({ assessment }: { assessment: ResultVersion }) {
+  return <Results key={assessment.id} attempt={assessment} current guided />;
+}
+
+export function UserAssessmentResults({ userId }: { userId: string }) {
+  const [attempts, setAttempts] = useState<ResultVersion[]>();
+  const [selectedId, setSelectedId] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void api<ResultVersion[]>(`assessment/users/${encodeURIComponent(userId)}/submitted-attempts`)
+      .then(items => { if (active) setAttempts(items); })
+      .catch(cause => {
+        if (active) setError(cause instanceof ApiError && cause.status === 404
+          ? "Assessment results are available to the assigned PM."
+          : assessmentError(cause));
+      });
+    return () => { active = false; };
+  }, [userId]);
+
+  if (error) return <Alert tone="red">{error}</Alert>;
+  if (!attempts) return <Loading label="Loading assessment attempts…" />;
+  const selected = attempts.find(item => item.id === selectedId) ?? attempts[0];
+  if (!selected) return <Alert tone="blue">No submitted assessment attempts yet.</Alert>;
+  return <div className="space-y-4">
+    {attempts.length > 1 && <Select aria-label="Assessment attempt" value={selected.id} onChange={event => setSelectedId(event.target.value)}>
+      {attempts.map(item => <option key={item.id} value={item.id}>Attempt {item.version}</option>)}
+    </Select>}
+    <PmAssessmentResults assessment={selected} />
+  </div>;
 }
 
 const proctoringLabels = {
@@ -103,7 +135,7 @@ function PmProctoringReport({ id }: { id: string }) {
   </Card>;
 }
 
-function Results({ attempt, current, manager = false, canGenerate = false }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean }) {
+function Results({ attempt, current, manager = false, canGenerate = false, guided = false }: { attempt: ResultVersion; current: boolean; manager?: boolean; canGenerate?: boolean; guided?: boolean }) {
   const base = intakePath(attempt.id);
   const [grade, setGrade] = useState<Grade>();
   const [report, setReport] = useState<Report>();
@@ -112,6 +144,7 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
   const router = useRouter();
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const running = useRef(false);
   useEffect(() => {
     let active = true;
@@ -120,7 +153,8 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
       readIfReady<{ analysis: Report }>(base + "/skill-analysis").then(value => { if (active) setReport(value?.analysis); }),
       readIfReady<{ recommendations: Recommendation[] }>(base + "/recommendations").then(value => { if (active) setSuggestions(value?.recommendations); }),
       current && !manager ? api<Retake[]>("assessment/retakes").then(value => { if (active) setRetakes(value); }) : undefined,
-    ]).catch(cause => { if (active) setError(assessmentError(cause)); });
+    ]).catch(cause => { if (active) setError(assessmentError(cause)); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [base, current, manager]);
 
@@ -146,12 +180,15 @@ function Results({ attempt, current, manager = false, canGenerate = false }: { a
   }
 
   const retakePending = retakes.some(item => item.status === "PENDING" || item.status === "APPROVED");
+  if (guided && loading) return <Loading label="Checking assessment results…" />;
+  if (guided && (!grade || !report || !suggestions)) return <div className="space-y-3">
+    {error && <Alert tone="red">{error}</Alert>}
+    <Button loading={!!pending} onClick={() => void generate()}>Generate report and course</Button>
+  </div>;
   return <div className="space-y-4">
     {error && <Alert tone="red">{error}</Alert>}
-    <Card title={attempt.version > 1 ? `Retake ${attempt.version - 1} results` : "Assessment results"}>
+    <Card title={`Attempt ${attempt.version}`}>
       {(grade ?? report) && <p className="text-3xl font-bold">{(grade ?? report)?.marksObtained} / {(grade ?? report)?.totalMarks}</p>}
-      {grade?.questions && !manager && <ol className="my-4 space-y-1">{grade.questions.map(question =>
-        <li key={question.questionId}>Question {question.position} · {question.marksAwarded} / {question.marks} marks</li>)}</ol>}
       {report && ([["Strengths", report.strengths], ["Practice", report.practice], ["Not assessed", report.notAssessed]] as const)
         .filter(([, skills]) => skills.length > 0)
         .map(([label, skills]) => <section key={label} className="my-4">

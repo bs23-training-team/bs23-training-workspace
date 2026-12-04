@@ -66,6 +66,17 @@ export class AssessmentController {
     return this.assessment.inbox(request.user);
   }
 
+  @Get('users/:userId/submitted-attempts')
+  @Roles('PM')
+  @Header('Cache-Control', 'no-store')
+  submittedAttempts(
+    @Req() request: Partial<AuthenticatedRequest>,
+    @Param('userId') userId: string,
+  ) {
+    if (!request.user) throw new UnauthorizedException();
+    return this.assessment.submittedAttempts(request.user, userId);
+  }
+
   @Get('intakes/:id')
   @Roles('PM')
   readIntake(

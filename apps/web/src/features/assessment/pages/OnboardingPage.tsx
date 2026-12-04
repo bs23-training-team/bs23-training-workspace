@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { api, ApiError, assessmentError, currentAssessment, intakePath, type Answer, type Assessment, type Question, type Timer } from "../api";
 import { IntakeForm } from "../components/intake-form";
 import { SkillQuiz } from "../components/skill-quiz";
-import { SubmittedAnswerReview } from "../components/submitted-answer-review";
+import { SubmittedAssessmentResults } from "./AssessmentResults";
 import { emptyIntake, toIntake } from "../intake-adapter";
 
 const steps = ["About you", "Skills assessment", "Skill analysis"];
@@ -25,6 +25,7 @@ export default function OnboardingPage() {
   const [exam, setExam] = useState<{ questions: Question[]; answers: Record<string, Answer>; timer: Timer }>();
   const [busy, setBusy] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
+  const [showPending, setShowPending] = useState(false);
   const [error, setError] = useState("");
   const [signInNeeded, setSignInNeeded] = useState(false);
   const [preparationError, setPreparationError] = useState("");
@@ -41,6 +42,7 @@ export default function OnboardingPage() {
     if (attemptId.current !== currentId) {
       attemptId.current = currentId;
       setIntake(emptyIntake());
+      setShowPending(false);
     }
     if (current?.status === "IN_PROGRESS") {
       const path = intakePath(current.id);
@@ -79,16 +81,15 @@ export default function OnboardingPage() {
     void Promise.resolve().then(refresh).catch(showError);
   }, [refresh, showError]);
 
-  const awaitingConfiguration = assessment?.status === "PENDING_CONFIGURATION" && !!assessment.intake;
   const preparingId = assessment?.status === "READY_TO_START" &&
     assessment.intake && !assessment.questionsGeneratedAt ? assessment.id : undefined;
   useEffect(() => {
-    if (!awaitingConfiguration && !preparingId) return;
+    if (!preparingId) return;
     const interval = window.setInterval(() => {
       if (!document.hidden) void refresh().catch(() => {});
     }, 5_000);
     return () => window.clearInterval(interval);
-  }, [awaitingConfiguration, preparingId, refresh]);
+  }, [preparingId, refresh]);
 
   useEffect(() => {
     if (!preparingId) return;
@@ -149,7 +150,13 @@ export default function OnboardingPage() {
       </div>
     </form>}
     {assessment?.status === "PENDING_CONFIGURATION" && !needsIntake && <Card title="About you submitted" description="Your PM sets the time and total marks.">
-      <Button variant="secondary" loading={busy} onClick={() => void action(refresh)}>Check status</Button>
+      <Button variant="secondary" loading={busy} onClick={() => void action(async () => {
+        const latest = await currentAssessment();
+        setShowPending(latest?.status === "PENDING_CONFIGURATION");
+        if (latest?.status === "IN_PROGRESS") await refresh();
+        else setAssessment(latest);
+      })}>Check status</Button>
+      {showPending && <p role="status" className="mt-3 text-sm text-muted">Pending — waiting for your PM to set the time and total marks.</p>}
     </Card>}
     {assessment?.status === "READY_TO_START" && !needsIntake && <Card title="Step 2 — Skills assessment" description={assessment.durationMin + " minutes · " + assessment.totalMarks + " marks"}>
       <p className="mb-4 text-sm text-muted">The server timer starts when you start the assessment. Save written answers before submitting.</p>
@@ -199,9 +206,6 @@ export default function OnboardingPage() {
         </div>
       </Dialog>
     </Card>}
-    {assessment?.status === "SUBMITTED" && <SubmittedAnswerReview key={assessment.id} id={assessment.id} title="Step 2 — Answer review" />}
-    {assessment?.status === "SUBMITTED" && <Card title="Step 3 — Skill analysis">
-      <Link className="font-medium text-brand-600 underline" href="/trainee/skill-analysis">Open assessment results</Link>
-    </Card>}
+    {assessment?.status === "SUBMITTED" && <SubmittedAssessmentResults assessment={assessment} />}
   </div>;
 }

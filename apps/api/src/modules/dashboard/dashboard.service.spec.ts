@@ -48,13 +48,17 @@ function setup() {
     syncRun: { findFirst: vi.fn().mockResolvedValue(null) },
   };
   const learning = { getRoadmap: vi.fn().mockResolvedValue({ courses: [], overall: { contentPct: 0, masteryPct: 0 } }) };
+  const lessonQuizzes = {
+    summaryOf: vi.fn().mockResolvedValue({ quizzesTaken: 0, attempts: 0, averageBestPct: null, items: [] }),
+  };
   const service = new DashboardService(
     prisma as never,
     learning as never,
+    lessonQuizzes as never,
     new DashboardAttendanceReader(prisma as never),
   );
   service.now = () => NOW;
-  return { service, prisma, learning };
+  return { service, prisma, learning, lessonQuizzes };
 }
 
 describe('DashboardService.pmDashboard', () => {
@@ -189,6 +193,17 @@ describe('DashboardService.traineeDashboard', () => {
     expect(result.current).toBeNull();
     expect(result.assessments).toMatchObject({ total: 0, average: null, next: null });
     expect(result.attendance.from).toBe('2026-12-01');
+  });
+
+  it('adds the lesson quiz results of the caller, read for the caller only', async () => {
+    const { service, lessonQuizzes } = setup();
+    const summary = { quizzesTaken: 1, attempts: 2, averageBestPct: 80, items: [] };
+    lessonQuizzes.summaryOf.mockResolvedValue(summary);
+
+    const result = await service.traineeDashboard(USER);
+
+    expect(result.lessonQuizzes).toEqual(summary);
+    expect(lessonQuizzes.summaryOf).toHaveBeenCalledWith({ role: 'USER', userId: 'BS0001', workspaceId: 'ws1' });
   });
 
   it('reads only the caller’s own rows', async () => {

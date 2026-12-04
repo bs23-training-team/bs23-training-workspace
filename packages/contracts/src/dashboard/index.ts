@@ -94,3 +94,32 @@ export interface TraineeDashboardResponse {
   /** From the first day of this month to today. */
   attendance: DashboardAttendanceTally & { from: string; notSyncedDays: string[] };
 }
+
+/**
+ * One row of the PM "All Users" table: three figures that belong to other modules (course progress, attendance, the
+ * sprint of the last two weeks), for one user. Read-only.
+ */
+export interface UserProgressSummary {
+  userId: string;
+  /** From the learning roadmap: how many assigned courses, how many are 100% done, and the overall content progress. */
+  courses: { total: number; completed: number; overallPct: number };
+  /** From the first day of this month to today, by the same day rules as the dashboards. `rate` is null while no day counts. */
+  attendance: { attended: number; absent: number; leave: number; notSynced: number; rate: number | null };
+  /** The last 14 days. `workdays` leaves out weekends, public holidays and days before the user's onboarding date. */
+  sprint: {
+    from: string;
+    to: string;
+    workdays: number;
+    submittedDays: number;
+    tasks: number;
+    tasksDone: number;
+    /** Tasks the owner confirmed, and tasks still waiting for the owner's answer. */
+    verified: number;
+    awaiting: number;
+  };
+}
+
+/** The answer of GET /dashboard/pm/user-summaries?ids=BS23001,BS23002 (PM only). Users that are not found are left out. */
+export interface UserProgressSummaryResponse {
+  items: UserProgressSummary[];
+}

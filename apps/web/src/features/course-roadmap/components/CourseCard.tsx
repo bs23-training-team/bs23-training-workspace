@@ -13,16 +13,21 @@ import { AssignCourseControl } from "./AssignCourseControl";
  * The card itself is the same in both places; only the link differs.
  *
  * `assignable` adds the PM's "assign to user" control to the card. It is off for a trainee.
+ *
+ * `showApproval` shows the Approved / Awaiting approval badge. The PM catalog shows it; a trainee's roadmap does not,
+ * because the courses there are already assigned to the trainee.
  */
 export function CourseCard({
   course,
   basePath,
   assignable = false,
+  showApproval = true,
   onAssigneeCountChange,
 }: {
   course: Course;
   basePath: string;
   assignable?: boolean;
+  showApproval?: boolean;
   /** Called when the PM assigns or unassigns a trainee, so the list can update the count. */
   onAssigneeCountChange?: (courseId: string, count: number) => void;
 }) {
@@ -37,7 +42,9 @@ export function CourseCard({
             {course.title}
           </Link>
         </h2>
-        <Badge tone={course.isApproved ? "green" : "amber"}>{course.isApproved ? "Approved" : "Awaiting approval"}</Badge>
+        {showApproval && (
+          <Badge tone={course.isApproved ? "green" : "amber"}>{course.isApproved ? "Approved" : "Awaiting approval"}</Badge>
+        )}
       </div>
 
       {course.description && <p className="mt-2 line-clamp-2 text-sm text-muted">{course.description}</p>}

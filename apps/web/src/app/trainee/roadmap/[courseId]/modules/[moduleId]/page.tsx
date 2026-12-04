@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { EmptyState, Loading } from "@/components/ui/ui";
 import { ModuleView } from "@/features/course-roadmap";
-import { LearnerTopicActions } from "@/features/learning";
+import { LearnerLessonDone, LearnerTopicActions, useCourse } from "@/features/learning";
 import { useAssignedCourse } from "../../useAssignedCourse";
 
 export default function TraineeModulePage() {
@@ -11,6 +11,11 @@ export default function TraineeModulePage() {
   const { courseId, moduleId } = params;
 
   const { assigned, loading } = useAssignedCourse(courseId);
+  // Which lessons the learner has completed comes from the learning API, not from the course.
+  const progress = useCourse(courseId);
+  const completedIds = new Set(
+    progress.data?.topics.flatMap((m) => m.lessons.filter((l) => l.completed).map((l) => l.id)) ?? [],
+  );
 
   if (loading) return <Loading label="Loading the module…" />;
 
@@ -28,7 +33,20 @@ export default function TraineeModulePage() {
   // they live in E05's own feature folder: this route only mounts them under the topic.
   return (
     <>
-      <ModuleView courseId={courseId} moduleId={moduleId} basePath="/trainee/roadmap" mode="user" />
+      <ModuleView courseId={courseId} moduleId={moduleId} basePath="/trainee/roadmap"
+        mode="user"
+        lessonAction={(lessonId) =>
+          progress.data ? (
+            <LearnerLessonDone
+              key={lessonId + completedIds.has(lessonId)}
+              lessonId={lessonId}
+              completed={completedIds.has(lessonId)}
+              onChanged={progress.reload}
+              compact
+            />
+          ) : null
+        }
+      />
       <div className="mx-auto mt-8 max-w-3xl">
         <LearnerTopicActions courseId={courseId} moduleId={moduleId} />
       </div>

@@ -44,8 +44,11 @@ export function LearnerLessonDone({
   lessonId,
   completed,
   onChanged,
+  compact = false,
 }: {
   lessonId: string;
+  /** A small button for use inside a list row. */
+  compact?: boolean;
   /** Whether the learner has already completed this lesson, as the API reported it. */
   completed: boolean;
   /** Called after the API accepted the completion, so the screen can refresh. */
@@ -84,7 +87,7 @@ export function LearnerLessonDone({
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Completed
           </Badge>
         ) : (
-          <Button loading={busy} onClick={() => void markDone()}>
+          <Button size={compact ? "sm" : undefined} variant={compact ? "secondary" : undefined} loading={busy} onClick={() => void markDone()}>
             Mark as done
           </Button>
         )}

@@ -125,7 +125,7 @@ export default function TraineeDashboard() {
 }
 
 function Figures({ d }: { d: TraineeDashboardResponse }) {
-  const { courses: c, assessments: s, attendance: a, current } = d;
+  const { courses: c, assessments: s, attendance: a, current, lessonQuizzes: q } = d;
   const rate = a.rate == null ? "No data" : `${a.rate}%`;
   const attPct = s.total ? Math.round((s.completed / s.total) * 100) : 0;
   const month = parseISODate(a.from).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -182,45 +182,76 @@ function Figures({ d }: { d: TraineeDashboardResponse }) {
         </Panel>
 
         <Panel title="Assessments" subtitle="Your assessment performance" icon={<ClipboardCheck className="h-5 w-5" />}>
-          {s.total === 0 ? (
-            <EmptyState title="No assessments yet" description="Assessments appear once courses are assigned to you." />
+          {s.total === 0 && q.quizzesTaken === 0 ? (
+            <EmptyState title="No assessments yet" description="Assessments and lesson quizzes appear once courses are assigned to you and you take them." />
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-3">
-                <Tile label="Total Assessments" value={s.total} tone="ink" />
-                <Tile label="Completed" value={s.completed} tone="green" />
-                <Tile label="Upcoming" value={s.upcoming} tone="orange" />
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <Tile label="Attempts" value={s.attempts} tone="blue" />
-                <Tile label="Average Score" value={s.average == null ? "—" : `${s.average}%`} tone="green" />
-              </div>
-              <div className="mb-2 mt-5 flex items-baseline justify-between gap-3">
-                <h3 className="text-[15px] font-semibold">Assessment Progress</h3>
-                <span className="text-[13px] text-muted">
-                  <b className="text-[15px] text-ink">{attPct}%</b> attempted
-                </span>
-              </div>
-              <Bar value={attPct} label="Assessment progress" />
-              <Legend
-                items={[
-                  { label: "Completed", value: s.completed, color: "#22c55e" },
-                  { label: "Upcoming", value: s.upcoming, color: "#f59e0b" },
-                ]}
-              />
-              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-white px-4 py-3 text-sm">
-                <Award className="h-5 w-5 shrink-0 text-brand-600" aria-hidden />
-                <span className="min-w-0">
-                  {s.next ? (
-                    <>
-                      Next: <b className="font-semibold">{s.next.title}</b>
-                    </>
-                  ) : (
-                    "All assessments attempted"
-                  )}
-                </span>
-              </div>
-              <p className="mt-2.5 text-xs text-muted">Upcoming = assessments you haven&apos;t attempted yet. Average Score covers every scored attempt, including provisional results.</p>
+              {q.quizzesTaken > 0 && (
+                <section aria-label="Lesson quiz results" className="mb-5">
+                  <h3 className="mb-2 text-[15px] font-semibold">Lesson quiz results</h3>
+                  <div className="grid grid-cols-3 gap-3">
+                    <Tile label="Quizzes taken" value={q.quizzesTaken} tone="ink" />
+                    <Tile label="Attempts" value={q.attempts} tone="blue" />
+                    <Tile label="Average best" value={q.averageBestPct == null ? "—" : `${q.averageBestPct}%`} tone="green" />
+                  </div>
+                  <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-white text-sm">
+                    {q.items.slice(0, 5).map((item) => (
+                      <li key={item.lessonId} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{item.lessonTitle}</span>
+                          <span className="block truncate text-xs text-muted">
+                            {item.courseTitle} · {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <b className="text-[15px]">{item.bestPct}%</b>
+                          <span className="block text-xs text-muted">best · latest {item.latestPct}%</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {q.items.length > 5 && <p className="mt-2 text-xs text-muted">Showing the 5 newest of {q.items.length} quizzes.</p>}
+                </section>
+              )}
+              {s.total > 0 && (
+                <>
+                  <div className="grid grid-cols-3 gap-3">
+                    <Tile label="Total Assessments" value={s.total} tone="ink" />
+                    <Tile label="Completed" value={s.completed} tone="green" />
+                    <Tile label="Upcoming" value={s.upcoming} tone="orange" />
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <Tile label="Attempts" value={s.attempts} tone="blue" />
+                    <Tile label="Average Score" value={s.average == null ? "—" : `${s.average}%`} tone="green" />
+                  </div>
+                  <div className="mb-2 mt-5 flex items-baseline justify-between gap-3">
+                    <h3 className="text-[15px] font-semibold">Assessment Progress</h3>
+                    <span className="text-[13px] text-muted">
+                      <b className="text-[15px] text-ink">{attPct}%</b> attempted
+                    </span>
+                  </div>
+                  <Bar value={attPct} label="Assessment progress" />
+                  <Legend
+                    items={[
+                      { label: "Completed", value: s.completed, color: "#22c55e" },
+                      { label: "Upcoming", value: s.upcoming, color: "#f59e0b" },
+                    ]}
+                  />
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-white px-4 py-3 text-sm">
+                    <Award className="h-5 w-5 shrink-0 text-brand-600" aria-hidden />
+                    <span className="min-w-0">
+                      {s.next ? (
+                        <>
+                          Next: <b className="font-semibold">{s.next.title}</b>
+                        </>
+                      ) : (
+                        "All assessments attempted"
+                      )}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-xs text-muted">Upcoming = assessments you haven&apos;t attempted yet. Average Score covers every scored attempt, including provisional results.</p>
+                </>
+              )}
             </>
           )}
         </Panel>

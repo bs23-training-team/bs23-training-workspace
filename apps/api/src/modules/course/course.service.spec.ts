@@ -23,10 +23,14 @@ function setup(storage?: unknown) {
     },
     user: { findFirst: vi.fn() },
     lessonContent: { findUnique: vi.fn(), findFirst: vi.fn() },
+    // The fake runs the transaction body against itself, so a thrown error still rejects the call.
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation((body: (tx: typeof prisma) => unknown) => body(prisma));
   const youtube = { getByUrls: vi.fn().mockResolvedValue([]) };
-  const service = new CourseService(prisma as never, youtube as never, storage as never);
-  return { prisma, service, youtube };
+  const notifications = { notifyUser: vi.fn().mockResolvedValue(undefined) };
+  const service = new CourseService(prisma as never, youtube as never, notifications as never, storage as never);
+  return { prisma, service, youtube, notifications };
 }
 
 /** A fake of the storage service, which holds the lesson markdown. */
@@ -243,7 +247,7 @@ describe('CourseService.findAll assignee counts', () => {
 describe('CourseService.assignCourse', () => {
   /** A course of the workspace and an active user of the workspace. */
   function ready(prisma: ReturnType<typeof setup>['prisma']) {
-    prisma.course.findFirst.mockResolvedValue({ id: 'c1' });
+    prisma.course.findFirst.mockResolvedValue({ id: 'c1', title: 'Handling Browser Events' });
     prisma.user.findFirst.mockResolvedValue({
       userId: 'BS23001',
       archivedAt: null,
@@ -279,6 +283,65 @@ describe('CourseService.assignCourse', () => {
         }),
       }),
     );
+  });
+
+  it('tells the user in the bell, inside the same transaction as the assignment', async () => {
+    const { prisma, service, notifications } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockResolvedValue(row);
+
+    await service.assignCourse('w1', 'c1', 'BS23001', 'PM001', '2026-12-20');
+
+    expect(notifications.notifyUser).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        workspaceId: 'w1',
+        userId: 'BS23001',
+        category: 'Course assigned',
+        message: expect.stringContaining('Handling Browser Events'),
+        link: '/trainee/roadmap/c1',
+      }),
+    );
+    expect(notifications.notifyUser.mock.calls[0]![1].message).toContain('2026-12-20');
+  });
+
+  it('sends no notice when the pair was already assigned', async () => {
+    const { prisma, service, notifications } = setup();
+    ready(prisma);
+    prisma.courseAssignment.findUnique.mockResolvedValue(row);
+
+    await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
+  });
+
+  it('sends no second notice to the PM who lost a race (P2002)', async () => {
+    const { prisma, service, notifications } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockRejectedValue({ code: 'P2002' });
+    prisma.courseAssignment.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row);
+
+    await service.assignCourse('w1', 'c1', 'BS23001', 'PM001');
+
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
+  });
+
+  it('fails the assignment when the notice cannot be saved, so nothing is half done', async () => {
+    const { prisma, service, notifications } = setup();
+    ready(prisma);
+    prisma.courseAssignment.create.mockResolvedValue(row);
+    notifications.notifyUser.mockRejectedValue(new Error('notice failed'));
+
+    await expect(service.assignCourse('w1', 'c1', 'BS23001', 'PM001')).rejects.toThrow('notice failed');
+  });
+
+  it('sends no notice when the course or the user is not found', async () => {
+    const { prisma, service, notifications } = setup();
+    prisma.course.findFirst.mockResolvedValue(null);
+
+    await expect(service.assignCourse('w2', 'c1', 'BS23001', 'PM001')).rejects.toBeInstanceOf(NotFoundException);
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
   });
 
   it('throws a NotFoundException for a course of another workspace', async () => {

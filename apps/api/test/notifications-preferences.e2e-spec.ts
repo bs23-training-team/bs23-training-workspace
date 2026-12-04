@@ -105,7 +105,7 @@ suite('notification check boxes against real PostgreSQL', () => {
 
   it('with nothing saved every box is on and every notice shows', async () => {
     const { items } = await preferences.list(a());
-    expect(items).toHaveLength(6);
+    expect(items).toHaveLength(7);
     expect(items.every((i) => i.enabled)).toBe(true);
     expect(await titlesOf(a())).toEqual(['assessment', 'course', 'retake', 'security']);
   });

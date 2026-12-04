@@ -3,6 +3,7 @@
 // Note the `.js` extension: it is required for ESM, even though the file is `.ts`.
 
 export * from './health/index.js';
+export * from './ai-assessment/index.js';
 export * from './assessment/index.js';
 export * from './attendance/index.js';
 export * from './catalog/index.js';

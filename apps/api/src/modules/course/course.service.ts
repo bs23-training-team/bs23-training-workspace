@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { SupabaseStorageService } from './supabase-storage.service.js';
 import { YoutubeService } from './youtube.service.js';
 
@@ -79,6 +80,8 @@ export class CourseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly youtube: YoutubeService,
+    /** Sends the bell notice a user gets when a course is assigned to them (E01's one way to notify). */
+    private readonly notifications: NotificationsService,
     /**
      * The lesson markdown lives in E04's private bucket. It is optional so that the
      * service can be built without storage (as the unit tests do); the method that
@@ -301,7 +304,7 @@ export class CourseService {
     assignedById: string,
     dueDate?: string,
   ) {
-    await this.requireCourse(workspaceId, courseId);
+    const course = await this.requireCourse(workspaceId, courseId);
 
     const user = await this.prisma.user.findFirst({
       where: { userId, workspaceId },
@@ -320,16 +323,29 @@ export class CourseService {
     if (existing) return existing;
 
     try {
-      return await this.prisma.courseAssignment.create({
-        data: {
+      // The assignment and the user's notice are ONE transaction: no notice for an assignment that failed, and no
+      // assignment the user is never told about. A repeat assign returned above, so it sends no second notice.
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.courseAssignment.create({
+          data: {
+            workspaceId,
+            courseId,
+            userId,
+            assignedById,
+            source: 'DIRECT',
+            ...(due ? { dueDate: due } : {}),
+          },
+          select: assignmentSelect,
+        });
+        await this.notifications.notifyUser(tx, {
           workspaceId,
-          courseId,
           userId,
-          assignedById,
-          source: 'DIRECT',
-          ...(due ? { dueDate: due } : {}),
-        },
-        select: assignmentSelect,
+          category: 'Course assigned',
+          title: 'New course assigned',
+          message: `You were assigned the course "${course.title}".${dueDate ? ` Due ${dueDate}.` : ''}`,
+          link: `/trainee/roadmap/${courseId}`,
+        });
+        return created;
       });
     } catch (e: unknown) {
       // Two PMs assigned the same pair at the same time: the unique index caught the second one.
@@ -373,7 +389,7 @@ export class CourseService {
   private async requireCourse(workspaceId: string, courseId: string) {
     const course = await this.prisma.course.findFirst({
       where: { id: courseId, workspaceId },
-      select: { id: true },
+      select: { id: true, title: true },
     });
     if (!course) throw new NotFoundException('Course not found');
     return course;

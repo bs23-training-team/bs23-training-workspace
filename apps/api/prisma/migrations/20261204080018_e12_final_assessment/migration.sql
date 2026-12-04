@@ -76,3 +76,8 @@ ALTER TABLE "FinalAssessmentEvent" ADD CONSTRAINT "FinalAssessmentEvent_assessme
 
 -- AddForeignKey
 ALTER TABLE "FinalAssessmentEvent" ADD CONSTRAINT "FinalAssessmentEvent_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("userId") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- CHECK constraints (Prisma cannot express them in the schema)
+ALTER TABLE "FinalAssessment" ADD CONSTRAINT "FinalAssessment_period_check" CHECK ("period" IN ('WEEKLY', 'MONTHLY'));
+ALTER TABLE "FinalAssessment" ADD CONSTRAINT "FinalAssessment_durationMin_check" CHECK ("durationMin" BETWEEN 5 AND 240);
+ALTER TABLE "FinalAssessment" ADD CONSTRAINT "FinalAssessment_period_range_check" CHECK ("periodEnd" >= "periodStart");

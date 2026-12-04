@@ -24,7 +24,7 @@ const daysSince = (from: Date, to: Date) => Math.max(0, Math.floor((to.getTime()
  * Reads what one user did in the last week or month: the sprint tasks and the courses (assigned or with lessons finished).
  * Read only. TODO: ask E06 (sprint) and E05 (learning) for these through their exported services; until then the two reads
  * are kept here on purpose, like the report aggregator does (docs/architecture.md section 3).
- * Every PM sees every user of the workspace (section 4.3), so the only check is that the user is in the workspace.
+ * Who may be assessed is checked by the caller (FinalAssessmentService: the user must be managed by the PM).
  */
 @Injectable()
 export class AiAssessmentEvidenceService {

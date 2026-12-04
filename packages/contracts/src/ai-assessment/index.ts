@@ -249,6 +249,8 @@ export interface PmFinalAssessmentItem {
   verdict: AiAssessmentVerdict | null;
   aiUseLikelihood: AiUseLikelihood | null;
   eventSummary: FinalAssessmentEventSummary;
+  /** Still in progress but the time is over: nobody handed it in yet. The PM can close it to get the report. */
+  timeOver: boolean;
 }
 
 export interface PmFinalAssessmentDetail extends PmFinalAssessmentItem {

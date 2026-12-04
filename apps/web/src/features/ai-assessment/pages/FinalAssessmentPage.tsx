@@ -15,7 +15,7 @@ import { listUsers } from "@/features/directory/api";
 import { Alert, Badge, Button, Card, ErrorState, Field, Input, Loading, PageHeader, Select, Table, Td, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/utils";
-import { assignAssessment, cancelAssessment, getAssessment, listAssessments, regradeAssessment, suggestQuestions } from "../api";
+import { assignAssessment, cancelAssessment, closeAssessment, getAssessment, listAssessments, regradeAssessment, suggestQuestions } from "../api";
 import { AssessmentReport, ProctoringCard, TYPE_LABEL } from "../components/assessment-report";
 
 const DEPTH: { value: AiAssessmentDepth; label: string }[] = [
@@ -163,6 +163,19 @@ export function FinalAssessmentPage() {
       await loadList();
     } catch (e) {
       toast(e instanceof Error ? e.message : "The AI could not write the report.", "error");
+    } finally {
+      setDetailBusy(false);
+    }
+  }
+
+  async function close() {
+    if (!openId) return;
+    setDetailBusy(true);
+    try {
+      setDetail(await closeAssessment(openId));
+      await loadList();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not close it.", "error");
     } finally {
       setDetailBusy(false);
     }
@@ -321,7 +334,7 @@ export function FinalAssessmentPage() {
                       {i.period === "WEEKLY" ? "Weekly" : "Monthly"} <span className="text-xs text-muted">{i.periodStart} to {i.periodEnd}</span>
                     </Td>
                     <Td>
-                      <Badge tone={STATUS[i.status]?.tone ?? "gray"}>{STATUS[i.status]?.label ?? i.status}</Badge>
+                      {i.timeOver ? <Badge tone="amber">Time is over, not handed in</Badge> : <Badge tone={STATUS[i.status]?.tone ?? "gray"}>{STATUS[i.status]?.label ?? i.status}</Badge>}
                     </Td>
                     <Td>
                       {i.score !== null ? (
@@ -383,7 +396,15 @@ export function FinalAssessmentPage() {
                     <Button variant="secondary" loading={detailBusy} onClick={cancel}>Take it back</Button>
                   </div>
                 )}
-                {detail.status === "IN_PROGRESS" && <p className="mt-3 text-sm text-muted">The user is taking it now. The report comes when it is handed in or the time is over.</p>}
+                {detail.status === "IN_PROGRESS" && !detail.timeOver && <p className="mt-3 text-sm text-muted">The user is taking it now. The report comes when it is handed in.</p>}
+                {detail.status === "IN_PROGRESS" && detail.timeOver && (
+                  <div className="mt-3">
+                    <Alert tone="amber">The time is over and the user did not hand it in. Close it to grade the saved answers and write the report.</Alert>
+                    <div className="mt-2">
+                      <Button loading={detailBusy} onClick={close}>Close it and write the report</Button>
+                    </div>
+                  </div>
+                )}
                 {detail.status === "SUBMITTED" && !detail.report && (
                   <div className="mt-3">
                     <Alert tone="amber">The answers are saved, but the AI could not write the report yet.</Alert>

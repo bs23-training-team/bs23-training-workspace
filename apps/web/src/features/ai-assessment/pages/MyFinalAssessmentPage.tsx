@@ -49,7 +49,14 @@ export function MyFinalAssessmentPage() {
     setBusy(id);
     setError(null);
     try {
-      setView(resume ? await getMyAssessment(id) : await startMyAssessment(id));
+      const opened = resume ? await getMyAssessment(id) : await startMyAssessment(id);
+      if (opened.status === "IN_PROGRESS" && opened.remainingMs === 0) {
+        // The time ran out while the page was closed: hand it in now (a POST), then show the list.
+        setView(await submitMyAssessment(id));
+        await load();
+        return;
+      }
+      setView(opened);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not open the assessment.");
     } finally {

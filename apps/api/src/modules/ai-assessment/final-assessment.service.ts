@@ -41,9 +41,11 @@ const reportOf = (row: Row) => (row.report ?? null) as unknown as AiAssessmentRe
  * - The user gets a bell notice. The time starts when the user presses Start (`startedAt`), not when it is assigned.
  * - While it is in progress the page saves answers and sends what it saw (left the page, copied a question, pasted into an
  *   answer: the same three rules as the Skill Assessment). After the deadline nothing more is accepted.
- * - Submit, or the end of the time (found by whichever request comes first after the deadline), hands the answers in, writes the
- *   report with the AI and tells the PM who assigned it. If the AI cannot grade, the answers stay saved and the PM asks again.
- * - Identity only from the token: the user reads only their own, the workspace is always the caller's.
+ * - Submit, or the first write request (save, event, submit) after the deadline, hands the answers in, writes the report with
+ *   the AI and tells the PM who assigned it. Reading (GET) never changes anything: it only shows that the time is over, and the
+ *   PM can close an overdue assessment with a POST. If the AI cannot grade, the answers stay saved and the PM asks again.
+ * - Identity only from the token: the user reads only their own, the workspace is always the caller's. A PM works only with the
+ *   users the PM manages (`User.pmId`) and the assessments of those users.
  */
 @Injectable()
 export class FinalAssessmentService {
@@ -59,11 +61,10 @@ export class FinalAssessmentService {
 
   async assign(pm: { pmId: string; workspaceId: string }, input: AssignFinalAssessmentRequest): Promise<PmFinalAssessmentItem> {
     const user = await this.prisma.user.findFirst({
-      where: { workspaceId: pm.workspaceId, userId: input.userId },
+      where: { workspaceId: pm.workspaceId, userId: input.userId, pmId: pm.pmId },
       select: { userId: true, name: true, archivedAt: true },
     });
     if (!user || user.archivedAt !== null) throw new NotFoundException('User not found.');
-    await this.finalizeExpired(pm.workspaceId);
     const open = await this.prisma.finalAssessment.findFirst({
       where: { workspaceId: pm.workspaceId, userId: user.userId, status: { in: ['ASSIGNED', 'IN_PROGRESS'] } },
       select: { id: true },
@@ -99,10 +100,9 @@ export class FinalAssessmentService {
     return this.pmItem(row, emptySummary(), null);
   }
 
-  async list(pm: { workspaceId: string }): Promise<PmFinalAssessmentItem[]> {
-    await this.finalizeExpired(pm.workspaceId);
+  async list(pm: { pmId: string; workspaceId: string }): Promise<PmFinalAssessmentItem[]> {
     const rows = await this.prisma.finalAssessment.findMany({
-      where: { workspaceId: pm.workspaceId },
+      where: { workspaceId: pm.workspaceId, user: { pmId: pm.pmId } },
       include: { user: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -111,9 +111,8 @@ export class FinalAssessmentService {
     return rows.map((r) => this.pmItem(r, summaries.get(r.id) ?? emptySummary(), reportOf(r)));
   }
 
-  async detail(pm: { workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
-    await this.finalizeExpired(pm.workspaceId);
-    const row = await this.pmRow(pm.workspaceId, id);
+  async detail(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
     const events = await this.prisma.finalAssessmentEvent.findMany({
       where: { assessmentId: row.id },
       orderBy: { occurredAt: 'asc' },
@@ -130,24 +129,33 @@ export class FinalAssessmentService {
   }
 
   /** The AI could not grade when the user handed in: grade again from the saved answers. */
-  async regrade(pm: { workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
-    const row = await this.pmRow(pm.workspaceId, id);
+  async regrade(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
     if (row.status !== 'SUBMITTED') throw new ConflictException('It is not handed in yet.');
     if (row.report === null) await this.grade(row);
     return this.detail(pm, id);
   }
 
   /** Takes back an assessment the user has not started. */
-  async cancel(pm: { workspaceId: string }, id: string): Promise<void> {
-    const row = await this.pmRow(pm.workspaceId, id);
+  async cancel(pm: { pmId: string; workspaceId: string }, id: string): Promise<void> {
+    const row = await this.pmRow(pm, id);
     if (row.status !== 'ASSIGNED') throw new ConflictException('Only an assessment that was not started can be taken back.');
     await this.prisma.finalAssessment.deleteMany({ where: { id: row.id, status: 'ASSIGNED' } });
+  }
+
+  /** The user never handed in and the time is over: close it, so the answers are graded and the report is written. */
+  async close(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
+    if (row.status !== 'IN_PROGRESS') throw new ConflictException('It is not in progress.');
+    const deadline = deadlineOf(row);
+    if (deadline === null || Date.now() < deadline) throw new ConflictException('The time is not over yet.');
+    await this.handIn(row, 'TIME_UP');
+    return this.detail(pm, id);
   }
 
   // ---------------------------------------------------------------------------------------------- the user
 
   async listMine(user: { userId: string; workspaceId: string }): Promise<UserFinalAssessmentItem[]> {
-    await this.finalizeExpired(user.workspaceId, user.userId);
     const rows = await this.prisma.finalAssessment.findMany({
       where: { workspaceId: user.workspaceId, userId: user.userId },
       include: { user: { select: { name: true } } },
@@ -158,8 +166,7 @@ export class FinalAssessmentService {
   }
 
   async getMine(user: { userId: string; workspaceId: string }, id: string): Promise<UserFinalAssessmentView> {
-    const row = await this.finalizeIfExpired(await this.ownRow(user, id));
-    return this.userView(row);
+    return this.userView(await this.ownRow(user, id));
   }
 
   /** The time starts here. Pressing Start twice is the same assessment, with the same clock. */
@@ -178,11 +185,14 @@ export class FinalAssessmentService {
   async saveAnswers(user: { userId: string; workspaceId: string }, id: string, body: unknown): Promise<UserFinalAssessmentView> {
     const row = await this.openRow(user, id);
     const incoming = validateSavedAnswers(body, questionsOf(row));
-    const byId = new Map(answersOf(row).map((a) => [a.questionId, a]));
-    for (const a of incoming) byId.set(a.questionId, a);
-    await this.prisma.finalAssessment.updateMany({
-      where: { id: row.id, status: 'IN_PROGRESS' },
-      data: { answers: [...byId.values()] as unknown as Prisma.InputJsonValue },
+    // Two saves can overlap (the page saves every few seconds): read, merge and write under a row lock so none is lost.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "FinalAssessment" WHERE id = ${row.id} FOR UPDATE`;
+      const current = await tx.finalAssessment.findUnique({ where: { id: row.id }, select: { answers: true, status: true } });
+      if (!current || current.status !== 'IN_PROGRESS') return;
+      const byId = new Map((current.answers as unknown as FinalAssessmentSavedAnswer[]).map((a) => [a.questionId, a]));
+      for (const a of incoming) byId.set(a.questionId, a);
+      await tx.finalAssessment.update({ where: { id: row.id }, data: { answers: [...byId.values()] as unknown as Prisma.InputJsonValue } });
     });
     return this.userView(await this.ownRow(user, id));
   }
@@ -215,16 +225,7 @@ export class FinalAssessmentService {
     return this.userView(await this.ownRow(user, id));
   }
 
-  // ---------------------------------------------------------------------------------------------- the end of the time
-
-  /** Hands in every assessment of the workspace (or of one user) whose time is over. */
-  async finalizeExpired(workspaceId: string, userId?: string): Promise<void> {
-    const rows = await this.prisma.finalAssessment.findMany({
-      where: { workspaceId, status: 'IN_PROGRESS', ...(userId ? { userId } : {}) },
-      include: { user: { select: { name: true } } },
-    });
-    for (const row of rows) await this.finalizeIfExpired(row);
-  }
+  // ---------------------------------------------------------------------------------------------- the end of the time (write requests only)
 
   private async finalizeIfExpired(row: Row): Promise<Row> {
     const deadline = deadlineOf(row);
@@ -290,8 +291,12 @@ export class FinalAssessmentService {
     return this.prisma.finalAssessment.findUniqueOrThrow({ where: { id }, include: { user: { select: { name: true } } } });
   }
 
-  private async pmRow(workspaceId: string, id: string): Promise<Row> {
-    const row = await this.prisma.finalAssessment.findFirst({ where: { id, workspaceId }, include: { user: { select: { name: true } } } });
+  /** An assessment of a user this PM manages; another PM's is "not found". */
+  private async pmRow(pm: { pmId: string; workspaceId: string }, id: string): Promise<Row> {
+    const row = await this.prisma.finalAssessment.findFirst({
+      where: { id, workspaceId: pm.workspaceId, user: { pmId: pm.pmId } },
+      include: { user: { select: { name: true } } },
+    });
     if (!row) throw new NotFoundException('Assessment not found.');
     return row;
   }
@@ -346,16 +351,19 @@ export class FinalAssessmentService {
       verdict: report?.verdict ?? null,
       aiUseLikelihood: report?.aiUse.likelihood ?? null,
       eventSummary,
+      timeOver: row.status === 'IN_PROGRESS' && (deadlineOf(row) ?? Infinity) <= Date.now(),
     };
   }
 
   /** What the user may see: never the right option or the expected points, and the questions only while it is in progress. */
   private userView(row: Row): UserFinalAssessmentView {
     const deadline = deadlineOf(row);
-    const inProgress = row.status === 'IN_PROGRESS';
+    const remainingMs = row.status === 'IN_PROGRESS' && deadline !== null ? Math.max(0, deadline - Date.now()) : null;
+    // After the deadline nothing is sent (the page hands it in); only a POST changes the state.
+    const inProgress = remainingMs !== null && remainingMs > 0;
     return {
       ...userItem(row),
-      remainingMs: inProgress && deadline !== null ? Math.max(0, deadline - Date.now()) : null,
+      remainingMs,
       questions: inProgress ? questionsOf(row).map((q) => ({ id: q.id, type: q.type, topic: q.topic, text: q.text, options: q.options })) : [],
       answers: inProgress ? answersOf(row) : [],
     };

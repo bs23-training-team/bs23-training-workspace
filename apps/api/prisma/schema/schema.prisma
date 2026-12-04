@@ -2384,11 +2384,12 @@ model FinalAssessment {
   workspaceId    String
   userId         String
   createdById    String
-  /// WEEKLY | MONTHLY
+  /// WEEKLY | MONTHLY (DB: CHECK)
   period         String
   periodStart    DateTime                     @db.Date
   periodEnd      DateTime                     @db.Date
   assessmentDate DateTime                     @db.Date
+  /// 5 to 240 minutes (DB: CHECK)
   durationMin    Int
   /// AiAssessmentSetup (candidate, topics, depth, types, what the questions come from)
   setup          Json

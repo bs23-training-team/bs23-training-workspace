@@ -28,6 +28,8 @@ export const listAssessments = () => request<PmFinalAssessmentItem[]>("/pm/ai-as
 export const getAssessment = (assessmentId: string) => request<PmFinalAssessmentDetail>(`/pm/ai-assessment/assessments/${id(assessmentId)}`);
 export const regradeAssessment = (assessmentId: string) =>
   request<PmFinalAssessmentDetail>(`/pm/ai-assessment/assessments/${id(assessmentId)}/report`, { method: "POST" });
+export const closeAssessment = (assessmentId: string) =>
+  request<PmFinalAssessmentDetail>(`/pm/ai-assessment/assessments/${id(assessmentId)}/close`, { method: "POST" });
 export const cancelAssessment = (assessmentId: string) =>
   request<void>(`/pm/ai-assessment/assessments/${id(assessmentId)}`, { method: "DELETE" });
 

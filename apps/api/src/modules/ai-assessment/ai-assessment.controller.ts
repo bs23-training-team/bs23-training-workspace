@@ -1,7 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type {
   AiAssessmentQuestionsResponse,
-  AiAssessmentReport,
   PmFinalAssessmentDetail,
   PmFinalAssessmentItem,
   UserFinalAssessmentItem,
@@ -12,7 +11,7 @@ import { JwtAuthGuard } from '../identity/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../identity/guards/roles.guard.js';
 import { requirePmActor, requireUserActor, type RequestWithActor } from '../reports/reports.actor.js';
 import { AiAssessmentService } from './ai-assessment.service.js';
-import { validateAssignRequest, validateReportRequest, validateStart } from './ai-assessment.validation.js';
+import { validateAssignRequest, validateStart } from './ai-assessment.validation.js';
 import { FinalAssessmentService } from './final-assessment.service.js';
 
 /** PM only. The AI routes keep nothing; the assessments routes are the saved ones. */
@@ -30,12 +29,6 @@ export class AiAssessmentController {
   createQuestions(@Req() req: RequestWithActor, @Body() body: unknown): Promise<AiAssessmentQuestionsResponse> {
     const pm = requirePmActor(req);
     return this.ai.createQuestionsForUser(pm.workspaceId, validateStart(body));
-  }
-
-  /** A report for answers typed by the PM (kept for a quick try). Not saved. */
-  @Post('report')
-  createReport(@Body() body: unknown): Promise<AiAssessmentReport> {
-    return this.ai.createReport(validateReportRequest(body));
   }
 
   /** Gives the reviewed questions to the user. The user gets a notice; the time starts when the user presses Start. */
@@ -59,6 +52,12 @@ export class AiAssessmentController {
   @Post('assessments/:id/report')
   regrade(@Req() req: RequestWithActor, @Param('id') id: string): Promise<PmFinalAssessmentDetail> {
     return this.finals.regrade(requirePmActor(req), id);
+  }
+
+  /** The user never handed in and the time is over: hands it in, writes the report. A POST because it changes data. */
+  @Post('assessments/:id/close')
+  close(@Req() req: RequestWithActor, @Param('id') id: string): Promise<PmFinalAssessmentDetail> {
+    return this.finals.close(requirePmActor(req), id);
   }
 
   /** Takes back an assessment the user has not started. */

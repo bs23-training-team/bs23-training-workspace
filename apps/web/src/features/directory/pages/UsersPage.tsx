@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import type { Position, UserListResponse, UserResource } from "@bs23/contracts";
+import type { Position, UserListResponse, UserProgressSummary, UserResource } from "@bs23/contracts";
 import { Download, Plus, Search } from "lucide-react";
 import { TeamsTab } from "../components/teams-tab";
-import { createTeam, exportUsers, listMyTeams, listSkills, listUsers, type ApiTeam } from "../api";
+import { PROGRESS_HEAD, UserProgressCells, type ProgressCellState } from "../components/user-progress-cells";
+import { createTeam, exportUsers, listMyTeams, listSkills, listUserSummaries, listUsers, type ApiTeam } from "../api";
 import { Avatar, Badge, Button, EmptyState, Field, Input, PageHeader, Pagination, Select, Table, Tabs, Td } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
@@ -13,8 +14,9 @@ import { formatDate, POSITION_LABEL, RESOURCE_LABEL, tenureLabel, todayISO } fro
 
 const PAGE_SIZE = 20;
 
-// The "Users" table shows what the directory API owns. Assigned course, progress, attendance and the last two weeks of
-// sprint tasks belong to other modules: they come back as columns when those modules have an API for them.
+// The "Users" table shows what the directory API owns, plus three columns that belong to other modules (course
+// progress, attendance this month, the sprint of the last two weeks). Those come from one batched dashboard call for the
+// users on the page, so a slow or failed call never blocks the table.
 export default function AllUsersPage() {
   const toast = useToast();
   const [tab, setTab] = useState<"trainees" | "teams">("trainees");
@@ -34,6 +36,10 @@ export default function AllUsersPage() {
   const users = answer.users;
   const usersError = loadingUsers ? "" : answer.error;
   const [skills, setSkills] = useState<string[]>([]);
+
+  // The progress figures of the users on this page. `ids` says which page they belong to; until then the cells load.
+  const [progress, setProgress] = useState<{ ids: string; byUser: Record<string, UserProgressSummary>; error: boolean }>({ ids: "", byUser: {}, error: false });
+  const [progressRetry, setProgressRetry] = useState(0);
 
   const [teamOpen, setTeamOpen] = useState(false);
   const [teamName, setTeamName] = useState("");
@@ -73,6 +79,24 @@ export default function AllUsersPage() {
       outdated = true;
     };
   }, [search, pos, resource, skill, page, readKey]);
+
+  const pageIds = (users?.items ?? []).map((u) => u.userId).join(",");
+  useEffect(() => {
+    if (!pageIds) return;
+    let outdated = false;
+    void listUserSummaries(pageIds.split(",")).then((r) => {
+      if (outdated) return;
+      setProgress({ ids: pageIds, byUser: r.ok ? Object.fromEntries(r.data!.items.map((i) => [i.userId, i])) : {}, error: !r.ok });
+    });
+    return () => {
+      outdated = true;
+    };
+  }, [pageIds, progressRetry]);
+  const progressOf = (userId: string): ProgressCellState => {
+    if (progress.ids !== pageIds) return { kind: "loading" };
+    const summary = progress.byUser[userId];
+    return summary ? { kind: "ready", summary } : { kind: "error" };
+  };
 
   const loadTeams = useCallback(() => {
     void listMyTeams().then((r) => {
@@ -167,7 +191,7 @@ export default function AllUsersPage() {
           ) : rows.length === 0 ? (
             <EmptyState title="No users match these filters." />
           ) : (
-            <Table head={["Users", "Position", "Skills", "Resources", "Onboarded", "Departure date", "Tenure", "Latest feedback"]}>
+            <Table head={["Users", "Position", "Skills", "Resources", "Onboarded", "Departure date", "Tenure", ...PROGRESS_HEAD, "Latest feedback"]}>
               {rows.map((u) => (
                 <tr key={u.userId} className={loadingUsers ? "opacity-60" : undefined}>
                   <Td>
@@ -192,12 +216,21 @@ export default function AllUsersPage() {
                   <Td>{formatDate(u.onboardDate)}</Td>
                   <Td>{u.departureDate ? formatDate(u.departureDate) : <span className="text-muted">Not set</span>}</Td>
                   <Td>{tenureLabel(u.onboardDate)}</Td>
+                  <UserProgressCells state={progressOf(u.userId)} />
                   <Td className="max-w-52">
                     <span className="line-clamp-2 text-xs text-muted">{u.latestFeedback ?? "—"}</span>
                   </Td>
                 </tr>
               ))}
             </Table>
+          )}
+          {progress.error && progress.ids === pageIds && (
+            <p className="mt-2 text-xs text-muted">
+              Could not load the progress figures.{" "}
+              <button type="button" className="underline hover:text-ink" onClick={() => setProgressRetry((n) => n + 1)}>
+                Try again
+              </button>
+            </p>
           )}
           <Pagination page={users?.page ?? page} pages={users?.totalPages ?? 1} onChange={setPage} />
         </>

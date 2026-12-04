@@ -5,6 +5,7 @@
 // See docs/web-api-integration.md.
 
 import type { ActivateUserRequest, ArchiveUserRequest, ArchivedUserListResponse, FeedbackVersionItem, MyDirectoryResponse, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
+import type { UserProgressSummaryResponse } from "@bs23/contracts";
 import { ApiError, request } from "@/lib/api-client";
 import { fail, ok, type Result } from "@/lib/mock/core";
 import type { TraineeInput } from "./mock-api";
@@ -183,4 +184,12 @@ export function removeMyPhoto(): Promise<Result<MyDirectoryResponse>> {
 /** Every user for "Export all user info". The page builds the XLSX file from these rows. */
 export function exportUsers(): Promise<Result<UserExportResponse["rows"]>> {
   return run(async () => (await request<UserExportResponse>("/directory/export/users")).rows);
+}
+
+/**
+ * The course progress, attendance and sprint columns of the All Users table, for the users on the page. The figures
+ * belong to other modules, so they come from the dashboard API in one batched call (GET /dashboard/pm/user-summaries).
+ */
+export function listUserSummaries(userIds: string[]): Promise<Result<UserProgressSummaryResponse>> {
+  return run(() => request<UserProgressSummaryResponse>(`/dashboard/pm/user-summaries?ids=${userIds.map(encodeURIComponent).join(",")}`));
 }

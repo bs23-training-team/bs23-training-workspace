@@ -15,6 +15,7 @@ import { Badge, Card, Checkbox, EmptyState, ErrorState, Loading, Table, Tabs, Td
 import { cn } from "@/lib/utils";
 import { setLeaderboardPreference } from "../api";
 import { useLeaderboard, useLeaderboardPreference } from "../hooks";
+import { DesignCard } from "./design-card";
 
 export type LeaderboardPanelProps = {
   variant: "user" | "pm";
@@ -35,50 +36,90 @@ export function LeaderboardPanel({ variant, refreshKey }: LeaderboardPanelProps)
   // The last answer stays while a new window loads: do not show it under another tab.
   const answer = board.data?.window === period ? board.data : undefined;
 
+  const failed = board.error ? <ErrorState message={board.error} onRetry={board.reload} /> : null;
+  const pending = failed ?? <Loading />;
+  const empty = <EmptyState title="No one on the board yet" description="Awarded XP will show up here." />;
+
+  if (variant === "user") {
+    const rows = answer && answer.viewer !== "PM" ? answer.rows : [];
+    const pills = (
+      <div role="tablist" aria-label="Leaderboard period" className="flex gap-1.5">
+        {WINDOWS.map((w) => (
+          <button
+            key={w.id}
+            type="button"
+            role="tab"
+            aria-selected={period === w.id}
+            onClick={() => setPeriod(w.id)}
+            className={cn("rounded-full px-2.5 py-1 text-xs font-medium", period === w.id ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700")}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
+    );
+    return (
+      <DesignCard title="Leaderboard" action={pills}>
+        {answer === undefined ? (
+          pending
+        ) : (
+          <>
+            {failed}
+            {rows.length === 0 ? (
+              empty
+            ) : (
+              // About five rows show at once (the design's height); the rest scroll.
+              <ol tabIndex={0} aria-label="Ranking" className="max-h-72 divide-y divide-line overflow-y-auto pr-1">
+                {rows.map((r, i) => {
+                  const me = "isYou" in r && r.isYou === true;
+                  return (
+                    <li key={i} className={cn("flex items-center gap-3 px-2 py-3 text-sm", me && "rounded-xl bg-brand-50")}>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{r.rank}</span>
+                      <span className={cn("min-w-0 flex-1 truncate text-ink", r.name === HIDDEN_USER_NAME && "text-muted")}>
+                        {r.name}
+                        {/* The API already names the viewer's own row "You": add the badge only when it does not. */}
+                        {me && r.name !== YOU_NAME && <Badge tone="blue" className="ml-2">You</Badge>}
+                      </span>
+                      <b className="tabular-nums">{r.xp.toLocaleString("en-US")}</b>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </>
+        )}
+        <HideSetting refreshKey={refreshKey} onChanged={board.reload} />
+      </DesignCard>
+    );
+  }
+
   return (
     <Card title="Leaderboard" description="Engagement only — never a performance rating. Pending XP is not counted.">
       <Tabs label="Leaderboard period" value={period} onChange={setPeriod} tabs={WINDOWS} />
       {answer === undefined ? (
-        board.error ? <ErrorState message={board.error} onRetry={board.reload} /> : <Loading />
+        pending
       ) : (
         <>
-          {board.error && <ErrorState message={board.error} onRetry={board.reload} />}
-          {answer.rows.length === 0 ? (
-            <EmptyState title="No one on the board yet" description="Awarded XP will show up here." />
+          {failed}
+          {answer.rows.length === 0 || answer.viewer !== "PM" ? (
+            empty
           ) : (
             <Table head={["Rank", "User", "Level", "XP"]}>
-              {answer.viewer === "PM"
-                ? answer.rows.map((r) => (
-                    <tr key={r.userId}>
-                      <Td className="font-semibold">#{r.rank}</Td>
-                      <Td>
-                        {r.name}
-                        {r.hiddenFromPeers && <Badge tone="gray" className="ml-2">Hidden from peers</Badge>}
-                      </Td>
-                      <Td>{r.level ?? "—"}</Td>
-                      <Td className="font-medium">{r.xp}</Td>
-                    </tr>
-                  ))
-                : answer.rows.map((r, i) => {
-                    const me = "isYou" in r && r.isYou === true;
-                    return (
-                      <tr key={i} className={cn(me && "bg-brand-50")}>
-                        <Td className="font-semibold">#{r.rank}</Td>
-                        <Td>
-                          {r.name === HIDDEN_USER_NAME ? <span className="text-muted">{HIDDEN_USER_NAME}</span> : r.name}
-                          {/* The API already names the viewer's own row "You": add the badge only when it does not. */}
-                          {me && r.name !== YOU_NAME && <Badge tone="blue" className="ml-2">You</Badge>}
-                        </Td>
-                        <Td>{"level" in r ? (r.level ?? "—") : "—"}</Td>
-                        <Td className="font-medium">{r.xp}</Td>
-                      </tr>
-                    );
-                  })}
+              {answer.rows.map((r) => (
+                <tr key={r.userId}>
+                  <Td className="font-semibold">#{r.rank}</Td>
+                  <Td>
+                    {r.name}
+                    {r.hiddenFromPeers && <Badge tone="gray" className="ml-2">Hidden from peers</Badge>}
+                  </Td>
+                  <Td>{r.level ?? "—"}</Td>
+                  <Td className="font-medium">{r.xp}</Td>
+                </tr>
+              ))}
             </Table>
           )}
         </>
       )}
-      {variant === "user" && <HideSetting refreshKey={refreshKey} onChanged={board.reload} />}
     </Card>
   );
 }
@@ -101,7 +142,7 @@ function HideSetting({ refreshKey, onChanged }: { refreshKey?: number; onChanged
   return (
     <div className="mt-4">
       <Checkbox
-        label="Hide my name from the leaderboard (I still see my own rank)"
+        label="Hide me from public display"
         checked={preference.data?.hidden ?? false}
         disabled={preference.data === undefined || saving}
         onChange={change}

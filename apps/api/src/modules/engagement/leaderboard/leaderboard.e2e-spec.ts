@@ -239,4 +239,23 @@ describe('LeaderboardService (database)', () => {
       expect(rowsOf(second)[0]).toMatchObject({ userId: D, rank: 4 }); // rank is the whole-board rank, not the page's
     });
   });
+  describe('standing', () => {
+    it('gives the own rank, the places gained since last week and the XP to the rank above', async () => {
+      await xp(A, 50, '2026-11-10'); // last week
+      await xp(B, 40, '2026-11-10');
+      await xp(C, 10, '2026-11-10');
+      await xp(C, 35, '2026-11-17'); // this week: C passes B
+
+      expect(await board.standing(workspaceId, C)).toEqual({
+        rank: 2,
+        of: 4,
+        xp: 45,
+        rankChange: 1,
+        ahead: { rank: 1, xpBehind: 5 },
+      });
+      expect(await board.standing(workspaceId, A)).toMatchObject({ rank: 1, rankChange: 0, ahead: null });
+      expect(await board.standing(workspaceId, B)).toMatchObject({ rank: 3, rankChange: -1 });
+    });
+  });
+
 });

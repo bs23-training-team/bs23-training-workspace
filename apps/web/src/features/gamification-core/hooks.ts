@@ -4,7 +4,7 @@
 // After a change (see ./api), call `reload()` on every read the change touches.
 
 import { useCallback, useEffect, useState } from "react";
-import { errorText, getAllMyXpEvents, getAllXpEvents, getLevels, getMyBadges, getMyGrowth, getPmBadges, getPmGrowthSummary, getPmUserGrowth, getXpEvents, getXpRules } from "./api";
+import { errorText, getAllMyXpEvents, getAllXpEvents, getLevels, getMyBadges, getMyGrowth, getMyInsights, getPmBadges, getPmGrowthSummary, getPmUserGrowth, getXpEvents, getXpRules } from "./api";
 
 export type Loaded<T> = {
   /** The last answer. It stays while a reload is running, and when a reload fails. */
@@ -47,6 +47,8 @@ function useRead<T>(read: () => Promise<T>): Loaded<T> {
 // ---------- A user's own records ----------
 
 export const useMyGrowth = () => useRead(getMyGrowth);
+
+export const useMyInsights = () => useRead(getMyInsights);
 
 export const useMyXpEvents = () => useRead(getAllMyXpEvents);
 

@@ -25,6 +25,7 @@ import { USER_DIRECTORY } from './ports/user-directory.port.js';
 import { CLOCK, systemClock } from './time/clock.port.js';
 import { PrismaUserDirectory } from './xp/prisma-user-directory.js';
 import { RewardService } from './xp/reward.service.js';
+import { GrowthInsightsService } from './xp/growth-insights.service.js';
 import { XpAdjustmentService } from './xp/xp-adjustment.service.js';
 import { XpLedgerService } from './xp/xp-ledger.service.js';
 import { XpReviewService } from './xp/xp-review.service.js';
@@ -48,6 +49,7 @@ import { XpRulesService } from './xp/xp-rules.service.js';
     XpReviewService,
     XpAdjustmentService,
     XpQueryService,
+    GrowthInsightsService,
     LevelsService,
     { provide: LEVELS, useExisting: LevelsService },
     StreakService,

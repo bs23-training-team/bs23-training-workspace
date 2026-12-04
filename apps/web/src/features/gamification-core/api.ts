@@ -18,6 +18,7 @@ import type {
   DecideXpResponse,
   GrantFreezeRequest,
   GrantFreezeResponse,
+  GrowthInsights,
   Level,
   LevelInput,
   MyGrowth,
@@ -79,6 +80,9 @@ const FULL_PAGE = "100";
 // ---------- A user's own records ----------
 
 export const getMyGrowth = () => request<MyGrowth>("/me/growth");
+
+/** The streak week, XP per source and the XP of received kudos. */
+export const getMyInsights = () => request<GrowthInsights>("/me/growth/insights");
 
 export const getMyXpEvents = (cursor?: string | null, limit?: string) => request<MyXpEventPage>(withQuery("/me/xp-events", { cursor, limit }));
 

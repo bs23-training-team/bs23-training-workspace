@@ -324,3 +324,20 @@ export interface PmGrowthSummaryPage {
   users: PmGrowthSummaryRow[];
   nextCursor: string | null;
 }
+
+// ---------- The user's own page ----------
+
+export interface StreakWeekDay {
+  date: string;
+  state: 'DONE' | 'FROZEN' | 'WEEKEND' | 'MISSED' | 'UPCOMING';
+}
+
+/** Answer of GET /me/growth/insights. */
+export interface GrowthInsights {
+  /** The current Sunday-to-Saturday week in org time. */
+  week: StreakWeekDay[];
+  /** AWARDED XP per source, largest first. */
+  xpBySource: { source: XpSource; xp: number }[];
+  /** The AWARDED XP of each kudos the user received. */
+  kudosXp: { kudosId: string; xp: number }[];
+}

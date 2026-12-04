@@ -71,6 +71,12 @@ export function weekEnd(day: DayString): DayString {
   return addDays(weekStart(day), 6);
 }
 
+/** The seven days, Sunday to Saturday, of the calendar week that contains `day` (the working week plus its weekend). */
+export function sundayWeek(day: DayString): DayString[] {
+  const sunday = addDays(day, -weekday(day));
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
+}
+
 /** Friday and Saturday are the weekend; Sunday is a working day. */
 export function isWeekend(day: DayString): boolean {
   const d = weekday(day);

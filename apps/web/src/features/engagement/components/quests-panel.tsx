@@ -14,8 +14,9 @@
 
 import { useState } from "react";
 import type { PmQuestProgressView, QuestProgressView, QuestView } from "@bs23/contracts";
-import { Button, Card, EmptyState, ErrorState, Field, Input, Loading, ProgressBar, Textarea } from "@/components/ui/ui";
+import { Button, Card, EmptyState, ErrorState, Field, Input, Loading, Textarea } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
+import { DesignCard } from "./design-card";
 import { addDays, formatDate, todayISO, weekStartOf } from "@/lib/utils";
 import { createQuest, recordAndVerify } from "../api";
 import { useMyQuestProgress, usePmQuestProgress, useQuestUsers, useQuests } from "../hooks";
@@ -37,48 +38,61 @@ const questLine = (q: QuestView) => `${q.description} ${formatDate(q.startDate)}
 function UserQuests({ refreshKey }: { refreshKey?: number }) {
   const quests = useQuests(refreshKey);
   const progress = useMyQuestProgress(refreshKey);
+  const [earlier, setEarlier] = useState(false);
   const error = quests.error ?? progress.error;
   const retry = () => {
     quests.reload();
     progress.reload();
   };
+  // The card is about the quests still running; ended ones open on request.
+  const today = todayISO();
+  const running = (quests.data ?? []).filter((q) => q.endDate >= today);
+  const ended = (quests.data ?? []).filter((q) => q.endDate < today);
+  const shown = earlier ? [...running, ...ended] : running;
 
   return (
-    <Card title="Weekly quests">
+    <DesignCard title="Weekly quests">
       {quests.data === undefined || progress.data === undefined ? (
         error ? <ErrorState message={error} onRetry={retry} /> : <Loading />
       ) : (
         <>
           {error && <ErrorState message={error} onRetry={retry} />}
-          {quests.data.length === 0 ? (
-            <EmptyState title="No quests yet" description="Your PM adds weekly quests here." />
+          {shown.length === 0 ? (
+            <EmptyState title="No running quest" description="Your PM adds weekly quests here." />
           ) : (
             <ul className="space-y-4">
-              {quests.data.map((q) => (
+              {shown.map((q) => (
                 <UserQuest key={q.id} quest={q} progress={progress.data?.find((p) => p.questId === q.id)} />
               ))}
             </ul>
           )}
+          {running.length > 0 && <p className="mt-4 text-xs text-muted">Ends {formatDate(running.map((q) => q.endDate).sort()[0]!)}</p>}
+          {ended.length > 0 && (
+            <button type="button" className="mt-3 text-xs font-medium text-brand-700" onClick={() => setEarlier(!earlier)}>
+              {earlier ? "Hide ended quests" : `Show ended quests (${ended.length})`}
+            </button>
+          )}
         </>
       )}
-    </Card>
+    </DesignCard>
   );
 }
 
 function UserQuest({ quest, progress }: { quest: QuestView; progress?: QuestProgressView }) {
   const count = progress?.count ?? 0;
   const pct = Math.min(100, Math.round((count / quest.target) * 100));
+  const verified = progress?.verifiedAt ? `Verified ${formatDate(progress.verifiedAt)}` : "Awaiting PM verification";
   return (
-    <li>
-      <div className="flex justify-between text-sm">
-        <span className="font-medium">{quest.name}</span>
-        <span className="text-muted">
-          {count}/{quest.target} · +{quest.reward} XP
+    <li title={`${questLine(quest)} · +${quest.reward} XP · ${verified}`}>
+      <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+        <span className="min-w-0 break-words text-ink">{quest.name}</span>
+        <span className="shrink-0 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
+          {count} of {quest.target}
         </span>
       </div>
-      <p className="text-xs text-muted">{questLine(quest)}</p>
-      <ProgressBar value={pct} label={quest.name} />
-      <p className="mt-0.5 text-xs text-muted">{progress?.verifiedAt ? `Verified ${formatDate(progress.verifiedAt)}` : "Awaiting PM verification"}</p>
+      <div role="progressbar" aria-label={quest.name} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-brand-50">
+        <div className="h-full rounded-full bg-gradient-to-r from-[#1b7ff0] to-[#38b6ff]" style={{ width: `${pct}%` }} />
+      </div>
     </li>
   );
 }

@@ -25,6 +25,13 @@ export class LeaderboardController {
     });
   }
 
+  /** The user's own rank, how it moved this week and the XP to the rank above. */
+  @Get('me/leaderboard-standing')
+  @Roles('USER')
+  standing(@CurrentActor() actor: Actor) {
+    return this.board.standing(actor.workspaceId, userIdOf(actor));
+  }
+
   @Get('me/leaderboard-preference')
   @Roles('USER')
   getPreference(@CurrentActor() actor: Actor) {

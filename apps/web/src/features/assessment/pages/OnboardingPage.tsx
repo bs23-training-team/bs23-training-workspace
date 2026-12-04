@@ -26,6 +26,7 @@ export default function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
   const [showPending, setShowPending] = useState(false);
+  const [analysisDone, setAnalysisDone] = useState(false);
   const [error, setError] = useState("");
   const [signInNeeded, setSignInNeeded] = useState(false);
   const [preparationError, setPreparationError] = useState("");
@@ -121,7 +122,8 @@ export default function OnboardingPage() {
     return <SkillQuiz key={assessment.id} id={assessment.id} {...exam} onSubmitted={refresh} onManualSubmit={notifySubmission} />;
   }
   const needsIntake = !assessment || (assessment.version > 1 && assessment.intake === null);
-  const step = assessment?.status === "SUBMITTED" ? 2 : needsIntake ? 0 : 1;
+  // Step 3 turns green once the grade, the skill analysis and the course suggestions all exist.
+  const step = assessment?.status === "SUBMITTED" ? (analysisDone ? 3 : 2) : needsIntake ? 0 : 1;
   return <div className="mx-auto max-w-4xl">
     <h1 className="text-2xl font-semibold">{assessment && assessment.version > 1 ? "Retake " + (assessment.version - 1) : "Initial skill assessment"}</h1>
     <ol className="my-6 grid grid-cols-3 gap-2" aria-label="Progress">{steps.map((label, index) => (
@@ -159,7 +161,7 @@ export default function OnboardingPage() {
       {showPending && <p role="status" className="mt-3 text-sm text-muted">Pending — waiting for your PM to set the time and total marks.</p>}
     </Card>}
     {assessment?.status === "READY_TO_START" && !needsIntake && <Card title="Step 2 — Skills assessment" description={assessment.durationMin + " minutes · " + assessment.totalMarks + " marks"}>
-      <p className="mb-4 text-sm text-muted">The server timer starts when you start the assessment. Save written answers before submitting.</p>
+      <p className="mb-4 text-sm text-muted">The server timer starts when you start the assessment. Written answers save automatically.</p>
       {preparingId && (preparationError ? <div className="mb-4 space-y-2">
         <Alert tone="red">{preparationError}</Alert>
         <Button variant="secondary" onClick={() => {
@@ -202,10 +204,10 @@ export default function OnboardingPage() {
             </ul>
             <p className="mt-2 text-muted">These events are recorded for the PM to review.</p>
           </div>
-          <p>The timer starts when you select Start exam. Save each written answer before submitting.</p>
+          <p>The timer starts when you select Start exam. Written answers save automatically as you type.</p>
         </div>
       </Dialog>
     </Card>}
-    {assessment?.status === "SUBMITTED" && <SubmittedAssessmentResults assessment={assessment} />}
+    {assessment?.status === "SUBMITTED" && <SubmittedAssessmentResults assessment={assessment} onReady={() => setAnalysisDone(true)} />}
   </div>;
 }

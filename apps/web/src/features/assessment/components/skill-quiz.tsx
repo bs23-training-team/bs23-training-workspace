@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Alert, Button, Field, Textarea } from "@/components/ui/ui";
 import { Dialog } from "@/components/ui/dialog";
@@ -32,13 +32,14 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Written answers save themselves: a short pause after typing, leaving the box, or changing page.
+  const [textStatus, setTextStatus] = useState<{ questionId: string; state: "saving" | "saved" | "failed" }>();
+  const pending = useRef<{ questionId: string; text: string } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedRef = useRef(answers);
+  const chain = useRef<Promise<boolean>>(Promise.resolve(true));
   const base = intakePath(id);
   const expired = remaining <= 0;
-
-  function goToQuestion(index: number) {
-    sessionStorage.setItem(pageKey, String(index));
-    setPage(index);
-  }
 
   useEffect(() => {
     const until = Date.now() + timer.remainingMs;
@@ -73,11 +74,72 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
   function report(rule: EventRule, questionId?: string) {
     void api(base + "/proctoring", "POST", { rule, questionId, eventId: crypto.randomUUID() }).catch(() => {});
   }
+  /** Save the waiting written answer now. Resolves true when nothing is left unsaved. */
+  function flushText(): Promise<boolean> {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    const job = pending.current;
+    if (!job) return chain.current;
+    pending.current = null;
+    // One save at a time, in order, so an older answer can never overwrite a newer one.
+    chain.current = chain.current.then(async () => {
+      const empty = !job.text.trim();
+      if (empty && !(job.questionId in savedRef.current)) {
+        setTextStatus({ questionId: job.questionId, state: "saved" });
+        return true;
+      }
+      // A failed save is tried again twice, three seconds apart, before the learner is told.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        setTextStatus({ questionId: job.questionId, state: attempt ? "failed" : "saving" });
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, 3000));
+        try {
+          const { answer: result } = await api<{ answer: Answer }>(
+            base + "/answers/" + job.questionId, empty ? "DELETE" : "PUT", empty ? undefined : { text: job.text });
+          setSaved((current) => {
+            const next = { ...current };
+            if (empty) delete next[job.questionId]; else next[job.questionId] = result;
+            savedRef.current = next;
+            return next;
+          });
+          setTextStatus({ questionId: job.questionId, state: "saved" });
+          return true;
+        } catch { /* try again */ }
+      }
+      setTextStatus({ questionId: job.questionId, state: "failed" });
+      return false;
+    });
+    return chain.current;
+  }
+  function typeText(questionId: string, text: string) {
+    setDrafts((current) => ({ ...current, [questionId]: text }));
+    // A different box has its own waiting answer: send that one first.
+    if (pending.current && pending.current.questionId !== questionId) void flushText();
+    pending.current = { questionId, text };
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => void flushText(), 1000);
+  }
+  function goToQuestion(index: number) {
+    void flushText();
+    sessionStorage.setItem(pageKey, String(index));
+    setPage(index);
+  }
+
+  // Leaving the screen (time up, finish) must not drop an answer that is still waiting.
+  useEffect(() => () => { void flushText(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   async function save(questionId: string, answer?: { selectedOptionId: string } | { text: string }) {
+    if (pending.current?.questionId === questionId) {
+      pending.current = null;
+      if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    }
+    await chain.current;
     setBusy(true); setError("");
     try {
       const { answer: result } = await api<{ answer: Answer }>(base + "/answers/" + questionId, answer ? "PUT" : "DELETE", answer);
-      setSaved((current) => ({ ...current, [questionId]: result }));
+      setSaved((current) => {
+        const next = { ...current };
+        if (answer) next[questionId] = result; else delete next[questionId];
+        savedRef.current = next;
+        return next;
+      });
       if (!answer) setDrafts((current) => ({ ...current, [questionId]: "" }));
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
@@ -85,6 +147,7 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
   async function submit() {
     setBusy(true); setError("");
     try {
+      if (!(await flushText())) throw new Error("Your last written answer could not be saved. Check your connection and try again.");
       await api(base + "/submit", "POST");
       onManualSubmit();
       await onSubmitted();
@@ -96,9 +159,6 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
   if (!item) return <Alert tone="amber">Questions are unavailable.</Alert>;
   const q = item.question;
   const written = drafts[q.id] ?? saved[q.id]?.text ?? "";
-  const unsavedDrafts = Object.entries(drafts).filter(([questionId, draft]) =>
-    draft !== (saved[questionId]?.text ?? ""),
-  ).length;
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-100">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -136,12 +196,17 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
             </div>
             {q.type === "SHORT" && <div className="mt-5 space-y-2">
               <Field label="Written answer" htmlFor="written-answer">
-                <Textarea id="written-answer" rows={8} maxLength={20_000} value={written} disabled={expired || busy}
+                <Textarea id="written-answer" rows={8} maxLength={20_000} value={written} disabled={expired}
                   onPaste={() => report("ANSWER_PASTE", q.id)}
-                  onChange={(event) => setDrafts((current) => ({ ...current, [q.id]: event.target.value }))} />
+                  onBlur={() => void flushText()}
+                  onChange={(event) => typeText(q.id, event.target.value)} />
               </Field>
-              <Button variant="secondary" disabled={expired || busy || !written.trim() || written === saved[q.id]?.text}
-                onClick={() => void save(q.id, { text: written })}>Save answer</Button>
+              <p role="status" className="text-xs text-muted">
+                {textStatus?.questionId !== q.id ? "Your answer saves automatically."
+                  : textStatus.state === "saving" ? "Saving…"
+                  : textStatus.state === "saved" ? "Saved"
+                  : "Couldn't save yet — retrying. Keep this page open."}
+              </p>
             </div>}
             {saved[q.id] && <Button variant="secondary" className="mt-3" disabled={expired || busy} onClick={() => void save(q.id)}>Clear answer</Button>}
             <div className="mt-8 flex justify-between">
@@ -165,11 +230,7 @@ export function SkillQuiz({ id, questions, answers, timer, onSubmitted, onManual
       </div>
       <Dialog open={confirm} onClose={() => setConfirm(false)} title="Finish the attempt?"
         footer={<><Button variant="secondary" onClick={() => setConfirm(false)}>Keep working</Button><Button loading={busy} onClick={() => void submit()}>Submit all and finish</Button></>}>
-        <p>Only saved answers are included. Unanswered questions score zero.</p>
-        {unsavedDrafts > 0 && <Alert tone="amber">
-          {unsavedDrafts} written {unsavedDrafts === 1 ? "answer has" : "answers have"} unsaved changes.
-          Choose Keep working, then Save answer before submitting.
-        </Alert>}
+        <p>Unanswered questions score zero.</p>
       </Dialog>
     </div>
   );

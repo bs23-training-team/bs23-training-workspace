@@ -94,7 +94,6 @@ export function UserSkills({ userId }: { userId: string }) {
           <div className="space-y-4">
             <AnalysisGroup title="Strengths" items={a.analysis.strengths} />
             <AnalysisGroup title="Needs practice" items={a.analysis.practice} />
-            <AnalysisGroup title="Not assessed" items={a.analysis.notAssessed} />
           </div>
         )}
       </Card>

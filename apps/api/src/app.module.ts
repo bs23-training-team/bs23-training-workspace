@@ -18,6 +18,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { OutboxModule } from './modules/outbox/outbox.module.js';
 import { PolicyModule } from './modules/policy/policy.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { AiAssessmentModule } from './modules/ai-assessment/ai-assessment.module.js';
 import { SprintModule } from './modules/sprint/sprint.module.js';
 
 @Module({
@@ -27,6 +28,7 @@ import { SprintModule } from './modules/sprint/sprint.module.js';
     PrismaModule,
     HealthModule,
     // Feature modules (one per owner). Registered once by E11; owners edit only their own module file.
+    AiAssessmentModule,
     AssessmentModule,
     AttendanceModule,
     CourseModule,

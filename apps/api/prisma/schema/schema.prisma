@@ -89,6 +89,8 @@ model Workspace {
   lessonQuizQuestions        LessonQuizQuestion[]
   lessonQuizOptions          LessonQuizOption[]
   lessonQuizResponses        LessonQuizResponse[]
+  finalAssessments           FinalAssessment[]
+  finalAssessmentEvents      FinalAssessmentEvent[]
 }
 
 
@@ -153,6 +155,7 @@ model Pm {
   questProgressesAsVerifiedBy        QuestProgress[]         @relation("QuestVerifier")
   policyVersionsAsUploadedBy         PolicyVersion[]         @relation("PolicyVersionUploader")
   policyVersionsAsPublishedBy        PolicyVersion[]         @relation("PolicyVersionPublisher")
+  finalAssessmentsAsCreatedBy        FinalAssessment[]       @relation("FinalAssessmentCreator")
 
   @@unique([workspaceId, email])
 }
@@ -227,6 +230,8 @@ model User {
   badgeAwards            BadgeAward[]
   questProgresses        QuestProgress[]
   leaderboardPreference  LeaderboardPreference?
+  finalAssessments       FinalAssessment[]
+  finalAssessmentEvents  FinalAssessmentEvent[]
 
   @@unique([workspaceId, email])
   @@index([workspaceId, resource])
@@ -2349,4 +2354,87 @@ model PolicyFile {
 
   workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   version   PolicyVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+}
+
+
+// ===== E12 · ai-assessment · Final Assessment (PM assigns, the user takes it, the PM reads the report) ========
+// ============================================================================
+
+enum FinalAssessmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum FinalAssessmentSubmitReason {
+  MANUAL
+  TIME_UP
+}
+
+enum FinalAssessmentRule {
+  AWAY
+  QUESTION_COPY
+  ANSWER_PASTE
+}
+
+/// One assessment of one user on the work of a week or a month. The questions (with the right options) are kept on the
+/// server and never sent to the user. The report is written when the assessment is submitted.
+model FinalAssessment {
+  id             String                       @id @default(uuid())
+  workspaceId    String
+  userId         String
+  createdById    String
+  /// WEEKLY | MONTHLY
+  period         String
+  periodStart    DateTime                     @db.Date
+  periodEnd      DateTime                     @db.Date
+  assessmentDate DateTime                     @db.Date
+  durationMin    Int
+  /// AiAssessmentSetup (candidate, topics, depth, types, what the questions come from)
+  setup          Json
+  /// AiAssessmentQuestion[]
+  questions      Json
+  /// The saved answers: { questionId, answer, selectedOption, secondsTaken }[]
+  answers        Json                         @default("[]")
+  status         FinalAssessmentStatus        @default(ASSIGNED)
+  startedAt      DateTime?
+  submittedAt    DateTime?
+  submitReason   FinalAssessmentSubmitReason?
+  /// AiAssessmentReport, null until graded (or when the AI failed and the PM retries)
+  report         Json?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  createdBy Pm        @relation("FinalAssessmentCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  events FinalAssessmentEvent[]
+  // DB: CHECK durationMin between 5 and 240
+
+  @@index([workspaceId, status])
+  @@index([userId, status])
+}
+
+/// What the page saw while the user took the assessment: left the page, copied a question, pasted into an answer.
+model FinalAssessmentEvent {
+  id           String              @id @default(uuid())
+  workspaceId  String
+  assessmentId String
+  userId       String
+  /// Sent by the page; the same id twice is the same event.
+  eventId      String
+  rule         FinalAssessmentRule
+  /// The question the user was on, when known.
+  questionId   Int?
+  occurredAt   DateTime            @default(now())
+  createdAt    DateTime            @default(now())
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  assessment FinalAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User            @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@unique([assessmentId, eventId])
+  @@index([assessmentId, occurredAt])
 }

@@ -14,6 +14,7 @@ import {
   ScrollText,
   Settings,
   Brain,
+  ClipboardCheck,
   Building2,
   Map,
   UserCircle,
@@ -50,6 +51,7 @@ const PM_NAV = [
   { href: "/pm/gamification", label: "Gamification", icon: Trophy },
   { href: "/pm/policy", label: "Policy", icon: ScrollText },
   { href: "/pm/settings", label: "Settings", icon: Settings },
+  { href: "/pm/final-assessment", label: "Final Assessment", icon: ClipboardCheck },
 ];
 
 const TRAINEE_NAV = [
@@ -60,6 +62,7 @@ const TRAINEE_NAV = [
   { href: "/trainee/daily-sprint", label: "Daily Sprint", icon: ClipboardList },
   { href: "/trainee/roadmap", label: "Learning Roadmap", icon: Map },
   { href: "/trainee/gamification", label: "Gamification", icon: Trophy },
+  { href: "/trainee/final-assessment", label: "My Assessment", icon: ClipboardCheck },
   { href: "/trainee/policy", label: "Policy", icon: ScrollText },
   { href: "/trainee/profile", label: "Profile & settings", icon: UserCircle },
 ];

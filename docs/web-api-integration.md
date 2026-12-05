@@ -145,9 +145,10 @@ screen, check that its API route exists on `develop`. Three things to know first
   **Keep both unset in production, and in the environment that runs the production build**, until the
   stores are durable. The flags hide the web screens only: the routes are still served, and the API routes
   have no gate.
-  One read is **not** behind a flag: the Learning part of a user's profile for a PM
-  (`features/directory/components/user-learning.tsx`) calls `GET /learning/users/:userId/progress`, which reads
-  the in-memory assignment store, so its assignment results are empty after every restart.
+  The Learning part of a user's profile for a PM (`features/directory/components/user-learning.tsx`) reads
+  `GET /learning/users/:userId/progress` from the in-memory assignment store. That read is also behind
+  `NEXT_PUBLIC_E05_ASSIGNMENTS`: while the flag is off it is never requested and the "Assignment results" card
+  is not shown. The roadmap and course progress on the same tab come from the database and are always shown.
 - **Mock accounts.** The mock demo accounts no longer sign in. Use the API seed.
 
 ## 6. Steps to connect one more screen

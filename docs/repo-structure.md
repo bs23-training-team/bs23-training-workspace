@@ -39,8 +39,9 @@ Module folder names and owners:
 | E11 | `policy` (+ `src/health`, `src/config`, `src/prisma`) | `policy` | `policy` |
 | E12 | `ai-assessment` | `ai-assessment` | `ai-assessment` |
 
-Every API module folder already has an empty `<module>.module.ts` and a README with its
-requirements. Every web feature folder has a README.
+Every API module folder has a `<module>.module.ts`, registered in `src/app.module.ts`, and a README.
+Every web feature folder has a README. The first modules began as empty skeletons; most now hold working
+code, and the READMEs of the newer modules describe what the code does.
 
 ## The whole tree
 
@@ -96,12 +97,15 @@ bs23-training-workspace/
 │   ├── architecture.md            ← architecture decisions and why they were made
 │   ├── repo-structure.md          ← this file
 │   ├── setup.md                   ← first-time setup on Mac / Windows (Git Bash) / Linux
+│   ├── neon-dev-database.md       ← the shared Neon development database and the `Migrate Neon dev` workflow
+│   ├── web-api-integration.md     ← how the web talks to the API and what is still mock
 │   └── E01_AUTH_WORKSPACE_INTEGRATION_DELIVERABLES.md ← E01's auth and workspace deliverables
 │
 ├── .github/
 │   ├── workflows/ci.yml           ← CI + `Migration guard`: must be green to merge
 │   ├── workflows/pr-title.yml     ← `PR title` check: must be green to merge
 │   ├── workflows/pr-labels.yml    ← adds labels to PRs (helper, not required)
+│   ├── workflows/migrate-neon-dev.yml ← applies merged migrations to the shared Neon dev database (needs E11 approval)
 │   ├── CODEOWNERS                 ← every PR asks E11 for review
 │   └── pull_request_template.md   ← checklist shown on every new PR
 │

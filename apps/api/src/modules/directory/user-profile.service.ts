@@ -96,7 +96,7 @@ function toDateOnly(date: Date): string {
 function chosenSkills(intake: unknown): string[] {
   if (!intake) return [];
   try {
-    return [...parseIntakeContext(intake).selectedSkills].sort();
+    return [...parseIntakeContext(intake).selectedSkills].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   } catch {
     return [];
   }

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { ReportPeriodType, ReportVersionSummary, UserListItem } from '../types';
 
 interface ReportHeaderProps {

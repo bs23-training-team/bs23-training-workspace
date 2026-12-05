@@ -66,7 +66,7 @@ function UserQuests({ refreshKey }: { refreshKey?: number }) {
               ))}
             </ul>
           )}
-          {running.length > 0 && <p className="mt-4 text-xs text-muted">Ends {formatDate(running.map((q) => q.endDate).sort()[0]!)}</p>}
+          {running.length > 0 && <p className="mt-4 text-xs text-muted">Ends {formatDate(running.map((q) => q.endDate).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))[0]!)}</p>}
           {ended.length > 0 && (
             <button type="button" className="mt-3 text-xs font-medium text-brand-700" onClick={() => setEarlier(!earlier)}>
               {earlier ? "Hide ended quests" : `Show ended quests (${ended.length})`}

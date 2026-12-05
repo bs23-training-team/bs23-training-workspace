@@ -236,7 +236,7 @@ export default function DailySprintsPage() {
     try {
       // One more week after the team's latest one (or this week, for a team with none yet), so the
       // button always adds something new. The API still decides the Monday: anything else is 422.
-      const starts = (weeks.data ?? []).map((w) => w.weekStart.slice(0, 10)).sort();
+      const starts = (weeks.data ?? []).map((w) => w.weekStart.slice(0, 10)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
       const latest = starts[starts.length - 1];
       const created = await addSprintWeekApi(teamId, latest ? addDays(latest, 7) : weekStartOf(today));
       setDirty({});

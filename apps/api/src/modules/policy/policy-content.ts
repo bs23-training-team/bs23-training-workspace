@@ -7,6 +7,10 @@ export const MAX_ITEMS_PER_LIST = 500;
 export const MAX_TEXT_LENGTH = 20_000;
 export const MAX_HEADING_LENGTH = 300;
 export const MAX_TITLE_LENGTH = 200;
+
+// A line break and the spaces around it. Same matches as /\s*\n\s*/g; it can only start where the previous character is
+// not white space, so a long run of spaces without a line break is not scanned again from every position.
+export const LINE_BREAK_RUN = /(?<!\s)\s*\n\s*/g;
 const SECTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Control characters other than tab and newline never belong in policy text.
 // eslint-disable-next-line no-control-regex
@@ -42,7 +46,7 @@ export function validateTitle(value: unknown): string {
   const problems: string[] = [];
   const title = textField(value, 'The title', MAX_TITLE_LENGTH, problems);
   if (problems.length > 0) throw new PolicyContentError(problems);
-  return title.replace(/\s*\n\s*/g, ' ');
+  return title.replace(LINE_BREAK_RUN, ' ');
 }
 
 /**
@@ -80,7 +84,7 @@ export function validatePolicyContent(input: unknown): PolicyContent {
 
     let heading: string | undefined;
     if (raw['heading'] !== undefined) {
-      heading = textField(raw['heading'], `${label} heading`, MAX_HEADING_LENGTH, problems).replace(/\s*\n\s*/g, ' ');
+      heading = textField(raw['heading'], `${label} heading`, MAX_HEADING_LENGTH, problems).replace(LINE_BREAK_RUN, ' ');
     }
 
     const rawBlocks = raw['blocks'];
@@ -103,7 +107,7 @@ export function validatePolicyContent(input: unknown): PolicyContent {
         case 'subheading':
           return {
             type: 'subheading',
-            text: textField(block['text'], `${blockLabel} text`, MAX_HEADING_LENGTH, problems).replace(/\s*\n\s*/g, ' '),
+            text: textField(block['text'], `${blockLabel} text`, MAX_HEADING_LENGTH, problems).replace(LINE_BREAK_RUN, ' '),
           };
         case 'list': {
           const items = block['items'];

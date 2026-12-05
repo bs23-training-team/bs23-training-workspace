@@ -36,7 +36,7 @@ export class ReconciliationService {
       if (typeof d !== 'string' || !isValidYmd(d)) throw new BadRequestException('Every date must be a valid date (YYYY-MM-DD).');
       if (d > today) throw new BadRequestException('A date must not be in the future.');
     }
-    const unique = [...new Set(dates as string[])].sort();
+    const unique = [...new Set(dates as string[])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     if (unique.length !== dates.length) throw new BadRequestException('dates must not contain duplicates.');
     const reason = cleanText(b['reason'], 1000); // 1000 characters: input hygiene, not a business rule
     if (!reason) throw new BadRequestException('Give a reason for the correction (1 to 1000 characters).');

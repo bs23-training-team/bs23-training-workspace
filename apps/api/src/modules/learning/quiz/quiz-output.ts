@@ -111,7 +111,7 @@ function onlyFields(
     if (unexpected.length) {
         throw new QuizValidationError(
             field,
-            `has an unsupported field: ${unexpected.sort().join(', ')}`,
+            `has an unsupported field: ${unexpected.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(', ')}`,
         );
     }
 }

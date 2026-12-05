@@ -6,7 +6,9 @@ import { forbiddenScope, type PmActor } from './directory.actor.js';
 import { checkDepartureDate } from './departure-rules.js';
 import { UserProfileService } from './user-profile.service.js';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Same matches as /^[^\s@]+@[^\s@]+\.[^\s@]+$/ (a dot with a character on both sides in the domain), written so a long
+// input without a dot cannot make the engine retry the same text again and again.
+export const EMAIL = /^[^\s@]+@[^\s@][^\s@.]*\.[^\s@]*[^\s@]$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**

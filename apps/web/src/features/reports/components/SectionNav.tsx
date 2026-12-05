@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { REPORT_SECTION_NAMES } from '../types';
 
 export function SectionNav() {

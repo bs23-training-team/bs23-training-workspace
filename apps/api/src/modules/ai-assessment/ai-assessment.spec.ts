@@ -95,6 +95,15 @@ describe('AiAssessmentService', () => {
     await expect(service.createQuestionsForUser({ pmId: 'PM001', workspaceId: 'ws-1' }, { userId: 'u', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
+  it('refuses the sixth question-set request of one PM within a minute, and counts each PM on their own', async () => {
+    const limited = new AiAssessmentService(config as never, evidence as never);
+    evidence.readWork.mockRejectedValue(new Error('stop after the limit check'));
+    const ask = (pmId: string) => limited.createQuestionsForUser({ pmId, workspaceId: 'ws-1' }, { userId: 'u', period: 'WEEKLY', depth: 'DEEP', durationMin: 30, types: ['AUTO'] });
+    for (let i = 0; i < 5; i++) await expect(ask('PM001')).rejects.toThrow('stop after the limit check');
+    await expect(ask('PM001')).rejects.toMatchObject({ status: 429 });
+    await expect(ask('PM002')).rejects.toThrow('stop after the limit check');
+  });
+
   it('reads the user work of the period, numbers the questions and drops a broken multiple choice', async () => {
     evidence.readWork.mockResolvedValue({ periodStart: '2026-11-28', periodEnd: '2026-12-04', taskCount: 3, courseCount: 1, setup: { candidate: setup.candidate, topics: setup.topics, topicExperience: setup.topicExperience } });
     openRouterJson.mockResolvedValueOnce({
@@ -141,7 +150,7 @@ describe('AiAssessmentService', () => {
       ],
     });
     // The AI got only the two written questions.
-    const sent = JSON.parse((openRouterJson.mock.calls[0]?.[1] as { content: string }[])[1]!.content) as { items: { questionId: number }[] };
+    const sent = JSON.parse((openRouterJson.mock.calls[0]![1] as { content: string }[])[1]!.content) as { items: { questionId: number }[] };
     expect(sent.items.map((i) => i.questionId)).toEqual([2, 3]);
     expect(r.transcript.map((t) => [t.questionId, t.score, t.comment])).toEqual([[1, 100, 'Correct.'], [2, 80, 'Clear'], [3, 40, 'No retry limit']]);
     expect(r.transcript[0]?.answer).toBe('Replays commits on a new base');

@@ -17,7 +17,7 @@ export function DateMultiPicker({ selected, onChange, max }: { selected: string[
     d.setMonth(d.getMonth() + n);
     setMonth(toISODate(d).slice(0, 7));
   };
-  const toggle = (d: string) => onChange(selected.includes(d) ? selected.filter((x) => x !== d) : [...selected, d].sort());
+  const toggle = (d: string) => onChange(selected.includes(d) ? selected.filter((x) => x !== d) : [...selected, d].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   const title = parseISODate(first).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
   return (

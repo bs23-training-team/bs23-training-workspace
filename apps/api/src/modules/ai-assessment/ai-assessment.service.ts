@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   type AiAssessmentPeriod,
@@ -16,12 +16,16 @@ import {
 } from '@bs23/contracts';
 import { assessmentOpenRouterKey } from '../assessment/assessment-openrouter-config.js';
 import { openRouterJson } from '../assessment/openrouter.js';
+import { RateLimitStore } from '../identity/rate-limit.js';
 import { AiAssessmentEvidenceService } from './ai-assessment-evidence.service.js';
 import { AI_USE_DISCLAIMER, AI_USE_PROTECTIONS, combineLikelihood, measureAiUse } from './ai-use-signals.js';
 import { questionsPrompt, reportPrompt } from './ai-assessment.prompts.js';
 
 const QUESTION_TYPES = ['MCQ', 'THEORY', 'PSEUDOCODE', 'HANDS_ON', 'CASE_STUDY', 'FDE', 'DEEP_DOMAIN'] as const;
 const READY_SCORE = 70;
+/** How many question sets one PM may ask the AI for in a minute. Per API instance, in memory (same store the Skill Assessment uses). */
+const QUESTION_SETS_PER_PM_PER_MINUTE = 5;
+const QUESTION_SET_WINDOW_MS = 60_000;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const strings = (v: unknown, n: number, max: number) =>
@@ -51,6 +55,7 @@ export function todayIso(now = new Date()): string {
 @Injectable()
 export class AiAssessmentService {
   private readonly logger = new Logger(AiAssessmentService.name);
+  private readonly questionRequests = new RateLimitStore();
 
   constructor(
     private readonly config: ConfigService,
@@ -60,6 +65,8 @@ export class AiAssessmentService {
   /** Reads the user's work of the last week or month, then asks the AI for questions on it. */
   async createQuestionsForUser(pm: { pmId: string; workspaceId: string }, start: AiAssessmentStart): Promise<AiAssessmentQuestionsResponse> {
     const key = this.key();
+    if (!this.questionRequests.hit(JSON.stringify([pm.workspaceId, pm.pmId]), QUESTION_SETS_PER_PM_PER_MINUTE, QUESTION_SET_WINDOW_MS).allowed)
+      throw new HttpException('Too many question-set requests. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
     const work = await this.evidence.readWork(pm, start.userId, start.period, new Date());
     const count = questionCount(start.period, work.taskCount + work.courseCount);
     const draft: AiAssessmentSetup = { ...work.setup, depth: start.depth, durationMin: count * 5, types: start.types };

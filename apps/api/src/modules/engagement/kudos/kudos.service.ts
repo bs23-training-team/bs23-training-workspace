@@ -96,7 +96,7 @@ export class KudosService {
 
       // Fixed order: two opposite kudos at once wait for each other instead of deadlocking,
       // and the second one then sees the first.
-      for (const userId of [input.fromUserId, input.toUserId].sort()) {
+      for (const userId of [input.fromUserId, input.toUserId].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
         await lockUser(tx, userId);
       }
 

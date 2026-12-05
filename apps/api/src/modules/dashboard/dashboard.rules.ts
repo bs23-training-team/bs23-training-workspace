@@ -114,7 +114,7 @@ export function sectorGrowth(
   snapshots: { month: string; sector: string; avgScore: number }[],
   users: Record<DashboardSector, number>,
 ): { months: string[]; rows: DashboardSectorGrowthRow[] } {
-  const months = [...new Set(snapshots.map((s) => s.month))].sort();
+  const months = [...new Set(snapshots.map((s) => s.month))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const rows = SECTORS.filter((sector) => sector !== 'other' || users.other > 0).map((sector) => {
     const own = snapshots
       .filter((s) => sectorOf(s.sector) === sector)

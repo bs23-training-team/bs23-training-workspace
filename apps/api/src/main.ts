@@ -5,6 +5,7 @@ import { corsOptions } from './config/cors.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors(corsOptions(process.env.WEB_ORIGIN));
+  app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 4000);
 }
 await bootstrap();

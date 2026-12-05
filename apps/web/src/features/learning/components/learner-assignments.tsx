@@ -44,7 +44,6 @@ export function LearnerAssignmentBackLink({ href, label }: { href: string; label
  */
 export function LearnerAssignmentList({
   assignments,
-  onChanged,
 }: {
   assignments: TraineeAssignment[];
   onChanged: () => void;

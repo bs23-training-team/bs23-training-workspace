@@ -18,7 +18,7 @@ import {
   type PmAssignment,
   type QuizGenerationOutcome,
 } from "../assignment-api";
-import { Alert, Badge, Button, Card, EmptyState, Input } from "@/components/ui/ui";
+import { Alert, Badge, Button, Card, EmptyState } from "@/components/ui/ui";
 import { useToast } from "@/components/ui/toast";
 
 /** The status of an assignment, as the PM reads it. */

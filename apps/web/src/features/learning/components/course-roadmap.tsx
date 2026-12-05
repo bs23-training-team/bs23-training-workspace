@@ -40,7 +40,7 @@ export function CourseRoadmap({ db, version, traineeUserId, basePath, readOnly }
                   </Link>
                   {prereqs.length > 0 && <p className="mt-0.5 text-xs text-muted">Requires: {prereqs.join(", ")}</p>}
                 </div>
-                {traineeUserId && <Badge tone={state === "MASTERED" ? "green" : state === "SELF_DONE" ? "blue" : state === "SKIPPED" ? "gray" : "gray"}>{STATE_LABEL[state]}</Badge>}
+                {traineeUserId && <Badge tone={state === "MASTERED" ? "green" : state === "SELF_DONE" ? "blue" : "gray"}>{STATE_LABEL[state]}</Badge>}
               </div>
               <ul className="mt-3 flex flex-wrap gap-2">
                 {t.subtopics.map((s) => {

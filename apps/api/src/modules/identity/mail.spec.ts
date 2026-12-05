@@ -104,7 +104,7 @@ describe('mail providers', () => {
         const [url, init] = request.mock.calls[0]!;
         expect(url).toBe(BREVO_SEND_URL);
         expect(init?.headers).toMatchObject({ 'api-key': 'test-key' });
-        expect(JSON.parse(String(init?.body))).toEqual({
+        expect(JSON.parse(init?.body as string)).toEqual({
             sender: { name: 'BS23 Training Workspace', email: 'noreply@example.com' },
             to: [{ email: message.to }],
             subject: message.subject,

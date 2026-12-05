@@ -1,7 +1,18 @@
 import type { NextConfig } from "next";
 
+// Basic response headers for every route. No Content-Security-Policy and no HSTS on purpose:
+// both need testing against the deployed host first.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
 const nextConfig: NextConfig = {
   /* config options here */
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Next.js checks every page for "instant navigation" and shows an error panel for each one it cannot render.

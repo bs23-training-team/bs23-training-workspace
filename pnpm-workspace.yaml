@@ -12,3 +12,10 @@ allowBuilds:
   protobufjs: true
   sharp: false
   unrs-resolver: false
+
+# Pinned to the patched versions named by `pnpm audit --prod`. Both packages only come in through
+# other packages (undici via openai, ws via @google/genai). pnpm 12 reads overrides from this file,
+# not from package.json.
+overrides:
+  undici: "^6.29.1"
+  ws: "^8.23.0"

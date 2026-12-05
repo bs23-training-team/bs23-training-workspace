@@ -650,7 +650,7 @@ function deriveCell(
 /** One decimal place, without a trailing ".0" — "2" reads better than "2.0" in a cell. */
 function formatHours(value: number): string {
   const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+  return String(rounded);
 }
 
 const taskKey = (userId: string, day: string): string => `${userId}|${day}`;

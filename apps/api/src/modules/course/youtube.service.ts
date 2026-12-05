@@ -5,6 +5,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+/** How long one YouTube Data API call may take before it is abandoned (the caller already handles a failed call). */
+const FETCH_TIMEOUT_MS = 10_000;
+
 export type VideoPick = {
   videoId: string;
   videoUrl: string;
@@ -90,7 +93,7 @@ export class YoutubeService {
         relevanceLanguage: 'en',
         maxResults: '25',
       }).toString();
-      const sRes = await fetch(sUrl);
+      const sRes = await fetch(sUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!sRes.ok) throw new Error(`search ${sRes.status}`);
       const sData = (await sRes.json()) as ApiSearchResponse;
       const ids: string[] = (sData.items ?? [])
@@ -105,7 +108,7 @@ export class YoutubeService {
         part: 'statistics,snippet',
         id: ids.join(','),
       }).toString();
-      const vRes = await fetch(vUrl);
+      const vRes = await fetch(vUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (!vRes.ok) throw new Error(`videos ${vRes.status}`);
       const vData = (await vRes.json()) as ApiVideosResponse;
 
@@ -160,7 +163,7 @@ export class YoutubeService {
           part: 'statistics,snippet',
           id: missing.join(','),
         }).toString();
-        const res = await fetch(vUrl);
+        const res = await fetch(vUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
         if (!res.ok) throw new Error(`videos ${res.status}`);
         const data = (await res.json()) as ApiVideosResponse;
         for (const v of data.items ?? []) {

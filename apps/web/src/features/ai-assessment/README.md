@@ -1,6 +1,6 @@
 # Web feature: `ai-assessment`
 
-**Owner:** E12 (confirm with E11) · **API:** [apps/api/src/modules/ai-assessment/README.md](../../../../api/src/modules/ai-assessment/README.md)
+**Owner:** E12 (Isfak) · **API:** [apps/api/src/modules/ai-assessment/README.md](../../../../api/src/modules/ai-assessment/README.md)
 
 The screens of the Final Assessment. A PM asks the AI for questions on a user's work, keeps the ones they want,
 assigns them, and later reads the report. The user takes the assessment with a timer.

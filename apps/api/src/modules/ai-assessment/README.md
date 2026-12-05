@@ -1,6 +1,6 @@
 # API module: `ai-assessment`
 
-**Owner:** E12 (schema section `E12 · ai-assessment`; confirm with E11) · **Web:** [apps/web/src/features/ai-assessment](../../../../web/src/features/ai-assessment)
+**Owner:** E12 (Isfak) · **Web:** [apps/web/src/features/ai-assessment](../../../../web/src/features/ai-assessment)
 
 The **Final Assessment**. The AI suggests questions on what a user did in the last week or month (sprint tasks
 and assigned courses). The PM keeps the ones they want and **assigns** them. The user takes the assessment with a

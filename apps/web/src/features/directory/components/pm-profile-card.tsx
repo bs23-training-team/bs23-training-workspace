@@ -23,7 +23,7 @@ export function PmProfileCard() {
 
   useEffect(() => {
     let outdated = false; // leaving the page, or a newer read, wins over this answer
-    getMyPmProfile().then((r) => {
+    void getMyPmProfile().then((r) => {
       if (outdated) return;
       if (r.ok && r.data) {
         setProfile(r.data);

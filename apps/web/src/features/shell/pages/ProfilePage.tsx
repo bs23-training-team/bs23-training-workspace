@@ -22,7 +22,7 @@ export default function TraineeProfilePage() {
 
   useEffect(() => {
     let outdated = false; // leaving the page, or a newer read, wins over this answer
-    getMyProfile().then((r) => {
+    void getMyProfile().then((r) => {
       if (outdated) return;
       if (r.ok && r.data) {
         setProfile(r.data);

@@ -80,7 +80,7 @@ export function FinalAssessmentPage() {
 
   useEffect(() => {
     let active = true;
-    listUsers({ pageSize: 50 }).then((r) => {
+    void listUsers({ pageSize: 50 }).then((r) => {
       if (!active) return;
       if (r.ok && r.data) setUsers(r.data.items);
       else if (!r.ok) setUsersError(r.error);

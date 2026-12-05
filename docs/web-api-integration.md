@@ -127,11 +127,27 @@ The first connection order was: auth and shell (E01), directory (E02), assessmen
 dashboards (E01), reports (E08). Most of that work is done: every feature in section 1 has a real `api.ts`.
 
 What is left is the mock code of the seven features in section 1, and then `lib/mock`. Before you connect a
-screen, check that its API route exists on `develop`. Two things to know first:
+screen, check that its API route exists on `develop`. Three things to know first:
 
 - **Learning is not durable yet.** The topic quiz (`/learning/quiz`), the assignments (`/learning/...`) and
-  their evaluations run on in-memory stores in the API. They are lost when the API restarts. The lesson quiz
-  (`/learning/lesson-quizzes`) is stored in the database.
+  their evaluations run on in-memory stores in the API. They are lost when the API restarts, and they are not
+  shared between API instances. The lesson quiz (`/learning/lesson-quizzes`) is stored in the database.
+- **E05 web flags.** The web hides these screens behind two build-time variables
+  (`apps/web/src/features/learning/feature-flags.ts`, `apps/web/.env.example`):
+
+  | Variable | Turns on | Default |
+  |---|---|---|
+  | `NEXT_PUBLIC_E05_ASSIGNMENTS` | the PM and learner assignment screens and menu entries | off |
+  | `NEXT_PUBLIC_E05_QUIZZES` | the PM quiz generator, the learner topic quiz and its entry card | off |
+
+  A flag is on only when its value is exactly `true`; unset, empty, `false` and `1` all leave it off. They are
+  `NEXT_PUBLIC_` variables, so Next.js reads them **when it builds** and puts the value in the browser code.
+  **Keep both unset in production, and in the environment that runs the production build**, until the
+  stores are durable. The flags hide the web screens only: the routes are still served, and the API routes
+  have no gate.
+  One read is **not** behind a flag: the Learning part of a user's profile for a PM
+  (`features/directory/components/user-learning.tsx`) calls `GET /learning/users/:userId/progress`, which reads
+  the in-memory assignment store, so its assignment results are empty after every restart.
 - **Mock accounts.** The mock demo accounts no longer sign in. Use the API seed.
 
 ## 6. Steps to connect one more screen

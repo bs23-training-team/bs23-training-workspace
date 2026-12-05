@@ -1,12 +1,13 @@
 # Connecting the web UI to your API module
 
-**Audience:** every module owner (E01-E10). **Owner of this guide:** E11.
-**Status:** plan for the integration phase. Items marked **(open)** still need a decision.
+**Audience:** every module owner (E01-E10, E11, E12). **Owner of this guide:** E11.
+**Status:** the current state of the integration, checked against `develop` on 2026-12-05. Most modules
+are connected; seven web features still keep some mock code (section 1).
 
-The UI in `apps/web` was imported from a working prototype. It runs on a **mock store**
-(`apps/web/src/lib/mock`, kept in the browser's `localStorage`), so every screen already works without
-the API. This guide explains how each owner replaces the mock with the real API, one screen at a time,
-without breaking anyone else.
+The UI in `apps/web` was imported from a working prototype that ran on a **mock store**
+(`apps/web/src/lib/mock`, kept in the browser's `localStorage`). Module by module, the screens now call the
+real API through one shared client. This guide shows what is connected, what is still mock, and how an owner
+connects the rest without breaking anyone else.
 
 ---
 
@@ -18,19 +19,33 @@ apps/web/src/
   features/<module>/
     pages/                   the screens of the module
     components/              components used by those screens
-    api.ts                   today: MOCK functions (synchronous, read/write the mock store)
+    api.ts                   the REAL API client of the module (async, uses lib/api-client.ts)
+    mock-api.ts              only in the features listed below: what is still mock
     index.ts                 what other features may import
-  lib/mock/                  mock store, seed data, types, selectors (E11 deletes this at the end)
-  components/ui/             shared building blocks until packages/ui (E10) takes over
+  lib/api-client.ts          the one shared client (E01): tokens, refresh, errors
+  lib/mock/                  the mock store, seed data, types and selectors (E11 deletes this at the end)
+  components/ui/             shared building blocks (packages/ui is an empty placeholder for now)
 ```
 
-- `features/<module>/api.ts` currently holds the mock. The older feature READMEs say `api.ts` is the
-  real API client. That is the target; see Step 0 below.
-- Screens read data with `useDB()` and call synchronous functions such as `createTrainee(...)`.
-  A real API is asynchronous, so **each screen needs a small rewrite** (loading, error, `await`).
-  This is expected work, not a bug.
-- E08's `features/reports` was built against the API from the start. Use it as a reference, but see
-  the two problems in section 7.
+**Connected (real `api.ts`, no `mock-api.ts`):** `ai-assessment`, `attendance`, `course-roadmap`,
+`dashboard`, `engagement`, `notifications`, `policy`, `reports`. `shell` has no API of its own.
+
+**Real `api.ts` and still a `mock-api.ts` (7 features):** `assessment`, `auth`, `catalog`, `directory`,
+`gamification-core`, `learning`, `sprint`. Run `git grep mock-api` to see what is left. What remains is
+partly the old screens and partly helpers other modules still import (the sprint file says so in its header).
+
+**`lib/mock` still exists.** It is imported by those seven features, by `app/page.tsx` and by
+`components/ui/ui.tsx`. `features/auth/api.ts` also copies the signed-in account into it (the
+"compatibility mirror"), so the not-yet-connected screens still see a current user. See
+`apps/web/src/features/auth/README.md`.
+
+Some features have more than one client file: `learning` has `assignment-api.ts` and `lesson-quiz-api.ts`,
+`directory` has `profile-parts-api.ts`.
+
+- Screens that read data with `useDB()` and call synchronous functions such as `createTrainee(...)` are the
+  mock ones. A real API is asynchronous, so **such a screen needs a small rewrite** (loading, error,
+  `await`). This is expected work, not a bug.
+- Do not mix mock and real data on one screen.
 
 ## 2. Rules that do not change
 
@@ -103,35 +118,32 @@ Facts from the code on `develop` (verified by reading it, not by running it):
   move to `httpOnly` cookies (`docs/architecture.md` 6.1). Module owners must not store tokens
   themselves.
 
-Connect protected routes through this client only.
+Connect protected routes through this client only. Every connected feature, including `reports`, now does.
 
-## 5. Order of connection
+## 5. What is connected, and what to connect next
 
-Connect in this order, because later steps need earlier ones:
+The first connection order was: auth and shell (E01), directory (E02), assessment, catalog and learning
+(E03-E05), sprint and attendance (E06, E07), gamification-core, engagement and notifications (E09, E10),
+dashboards (E01), reports (E08). Most of that work is done: every feature in section 1 has a real `api.ts`.
 
-1. **E01: auth and shell.** Login, logout, refresh, `/auth/me`, the shared client, route guards.
-2. **E02: directory.** Users, archive, profile, account creation.
-3. **E03 assessment, E04 catalog, E05 learning.** In parallel, they only need a signed-in user.
-4. **E06 sprint, E07 attendance.**
-5. **E09 gamification-core, E10 engagement, notifications.**
-6. **E01: dashboards** last, because they read from almost every module.
-7. **E08: reports** already has its own client; align it with section 4.
+What is left is the mock code of the seven features in section 1, and then `lib/mock`. Before you connect a
+screen, check that its API route exists on `develop`. Two things to know first:
 
-A single screen is either fully mock or fully real. Do not mix mock and real data on one screen.
+- **Learning is not durable yet.** The topic quiz (`/learning/quiz`), the assignments (`/learning/...`) and
+  their evaluations run on in-memory stores in the API. They are lost when the API restarts. The lesson quiz
+  (`/learning/lesson-quizzes`) is stored in the database.
+- **Mock accounts.** The mock demo accounts no longer sign in. Use the API seed.
 
-## 6. Steps for each module owner
+## 6. Steps to connect one more screen
 
-**Step 0 (E11, once, before anyone starts).** Rename every `features/<module>/api.ts` to
-`mock-api.ts` and create an empty `api.ts` for the real client. After that, `git grep mock-api` always
-shows what is still mock. Do not start Step 1 until this PR is merged.
-
-For every screen of your module:
+For every screen of your module that still reads the mock:
 
 1. **API first.** The endpoint exists on `develop`, has an e2e or service test, and its request and
    response types are in `packages/contracts/src/<module>/`.
 2. **Write the call** in `features/<module>/api.ts` using the shared client and the contract types.
 3. **Rewrite the screen.**
-   - Replace `useDB()` selectors with a fetch (a small hook in `features/<module>/hooks.ts`).
+   - Replace `useDB()` selectors with a fetch (a small hook; `features/course-roadmap/useAsyncData.ts` is
+     one example in use).
    - Show three states: loading, error (with the API's message), data.
    - Mutations are `async`. Show the API's error text instead of re-checking the rule in the UI.
    - Keep light input checks (required field, email format) only for fast feedback. The API decides.
@@ -143,23 +155,24 @@ For every screen of your module:
 
 When the last screen of your module no longer imports `mock-api.ts`, delete the file, delete
 `fixtures.ts` if you had one, and remove your part of `lib/mock`. E11 removes `lib/mock` when every
-module is done.
+module is done. (Step 0, renaming each `api.ts` to `mock-api.ts` and adding an empty `api.ts`, was done in
+PR #41.)
 
-## 7. Known problems to fix before connecting (found in the code, please verify)
+## 7. Known problems
 
-- **CORS (fixed by E11).** `main.ts` now calls `enableCors` with the origins from `WEB_ORIGIN`
-  (default `http://localhost:3000`; staging and production must set it). `*` is refused and cookies are
-  not enabled: the token goes in the `Authorization` header. Run `git pull` and, if your `apps/api/.env`
-  is older than `.env.example`, add the `WEB_ORIGIN` line (not required for local work).
-- **E08's client uses cookies.** `features/reports/api.ts` sends `credentials: 'include'` and no
-  `Authorization` header, but the API guard accepts only `Authorization: Bearer ...`. Its calls would
-  return `401`. Align it with the shared client once E01 provides it.
-- **Rules the API must own.** The attendance day rule (FR-ATT-08), badge rules (FR-GAM-06) and the
-  account credentials flow (FR-AUTH-08) were built in the UI mock only. Their API versions are not
-  written yet. Owners: E07, E09/E10, E01/E02.
-- **Awards without a PM.** An automatic badge award has no awarding PM, but `BadgeAward.awardedById` is
-  not nullable. Owner: E10 with E11 (migration).
-- **Public holidays and ERP sync status** have no data source in the API yet. Owner: E07.
+- **CORS.** `main.ts` calls `enableCors` with the origins from `WEB_ORIGIN` (default
+  `http://localhost:3000`; staging and production must set it). `*` is refused and cookies are not
+  enabled: the token goes in the `Authorization` header. If your `apps/api/.env` is older than
+  `.env.example`, add the `WEB_ORIGIN` line (not required for local work).
+- **Tokens are in `localStorage`** for local development (`lib/api-client.ts`). They must move to `httpOnly`
+  cookies before staging (`docs/architecture.md` 6.1). Module owners must not store tokens themselves.
+- **The compatibility mirror** in `features/auth/api.ts` is temporary: it is overwritten from the API on
+  every sign-in and page load, so mock screens never change who is signed in.
+- **Learning stores.** See section 5.
+- **Not re-checked in this update.** These older notes may be out of date: the attendance day rule (FR-ATT-08),
+  badge rules (FR-GAM-06) and the account credentials flow (FR-AUTH-08) were first built in the UI mock only;
+  an automatic badge award has no awarding PM while `BadgeAward.awardedById` is not nullable; public
+  holidays and ERP sync status had no data source in the API. Check the code before relying on them.
 
 ## 8. Pull request rules
 
@@ -196,5 +209,5 @@ pnpm --filter web build
 |---|---|---|
 | 1 | `httpOnly` cookies and the Next.js proxy for staging (local development: `localStorage`, decided 2026-11-26) | E01 |
 | 2 | `WEB_ORIGIN` values for staging and production (local default is done) | E11 |
-| 3 | Data-fetching helper (a small hook, or a library) and the loading/error pattern | E11 |
-| 4 | Whether to add a web test runner (Vitest) before the first screen is connected | E11 |
+| 3 | A shared data-fetching helper and loading/error pattern (today each feature may bring its own, for example `course-roadmap/useAsyncData.ts`) | E11 |
+| 4 | Whether to add a web test runner: `apps/web/package.json` has no test script yet | E11 |

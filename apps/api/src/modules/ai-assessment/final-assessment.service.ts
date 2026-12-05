@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   FINAL_ASSESSMENT_MAX_EVENTS,
   type AiAssessmentPeriod,
@@ -18,6 +18,7 @@ import {
 } from '@bs23/contracts';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { RateLimitStore } from '../identity/rate-limit.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AiAssessmentService } from './ai-assessment.service.js';
 import { validateEvent, validateSavedAnswers } from './ai-assessment.validation.js';
@@ -32,6 +33,9 @@ const questionsOf = (row: Row) => row.questions as unknown as AiAssessmentQuesti
 const answersOf = (row: Row) => row.answers as unknown as FinalAssessmentSavedAnswer[];
 const setupOf = (row: Row) => row.setup as unknown as AiAssessmentSetup;
 const reportOf = (row: Row) => (row.report ?? null) as unknown as AiAssessmentReport | null;
+
+const EVENTS_PER_USER_PER_MINUTE = 900;
+const EVENT_WINDOW_MS = 60_000;
 
 /**
  * Final Assessment, the whole life of one assessment (PM assigns, the user takes it, the PM reads the report).
@@ -50,6 +54,12 @@ const reportOf = (row: Row) => (row.report ?? null) as unknown as AiAssessmentRe
 @Injectable()
 export class FinalAssessmentService {
   private readonly logger = new Logger(FinalAssessmentService.name);
+  /**
+   * Proctoring events one user may send in a minute. The page sends at most a few per second in the worst normal use
+   * (a tab switch sends two, a copy or a paste one), so this is three times that; it only stops a flood of requests.
+   * Per API instance, in memory. The page ignores a refused event, so a trainee never sees an error from it.
+   */
+  private readonly eventRequests = new RateLimitStore();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -198,6 +208,8 @@ export class FinalAssessmentService {
   }
 
   async recordEvent(user: { userId: string; workspaceId: string }, id: string, body: unknown): Promise<void> {
+    if (!this.eventRequests.hit(JSON.stringify([user.workspaceId, user.userId]), EVENTS_PER_USER_PER_MINUTE, EVENT_WINDOW_MS).allowed)
+      throw new HttpException('Too many events. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
     const row = await this.openRow(user, id);
     const event: RecordFinalAssessmentEventRequest = validateEvent(body);
     if (event.questionId !== undefined && !questionsOf(row).some((q) => q.id === event.questionId)) return;

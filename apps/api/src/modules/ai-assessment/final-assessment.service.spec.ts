@@ -47,6 +47,17 @@ describe('FinalAssessmentService', () => {
     prisma.finalAssessmentEvent.findMany.mockResolvedValue([]);
   });
 
+  describe('recordEvent limit', () => {
+    it('refuses the 901st event of one user within a minute, and counts each user on their own', async () => {
+      const limited = new FinalAssessmentService(prisma as never, notifications as never, ai as never);
+      prisma.finalAssessment.findFirst.mockResolvedValue(null); // every call that passes the limit then stops at "not found"
+      const send = (userId: string) => limited.recordEvent({ userId, workspaceId: 'ws-1' }, 'fa-1', { eventId: 'e', rule: 'AWAY' });
+      for (let i = 0; i < 900; i++) await expect(send('BS23001')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(send('BS23001')).rejects.toMatchObject({ status: 429 });
+      await expect(send('BS23002')).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('assign', () => {
     const input: AssignFinalAssessmentRequest = { userId: 'BS23001', period: 'WEEKLY', periodStart: '2026-11-28', periodEnd: '2026-12-04', assessmentDate: '2026-12-04', setup, questions };
 

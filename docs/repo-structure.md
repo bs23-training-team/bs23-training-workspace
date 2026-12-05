@@ -37,7 +37,7 @@ Module folder names and owners:
 | E09 | `growth-core` | `gamification-core` | `growth-core` |
 | E10 | `engagement` | `engagement` (+ `packages/ui`) | `engagement` |
 | E11 | `policy` (+ `src/health`, `src/config`, `src/prisma`) | `policy` | `policy` |
-| E12 | `ai-assessment` | `ai-assessment` | `ai-assessment` |
+| E11 | `ai-assessment` | `ai-assessment` | `ai-assessment` |
 
 Every API module folder has a `<module>.module.ts`, registered in `src/app.module.ts`, and a README.
 Every web feature folder has a README. The first modules began as empty skeletons; most now hold working

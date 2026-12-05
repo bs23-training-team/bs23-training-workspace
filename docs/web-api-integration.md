@@ -1,6 +1,6 @@
 # Connecting the web UI to your API module
 
-**Audience:** every module owner (E01-E10, E11, E12). **Owner of this guide:** E11.
+**Audience:** every module owner (E01-E11). **Owner of this guide:** E11.
 **Status:** the current state of the integration, checked against `develop` on 2026-12-05. Most modules
 are connected; seven web features still keep some mock code (section 1).
 

@@ -29,13 +29,15 @@ Module folder names and owners:
 | E01 | `identity`, `notifications`, `outbox`, `dashboard` | `shell`, `auth`, `dashboard`, `notifications` | `identity`, `notifications`, `outbox`, `dashboard` |
 | E02 | `directory` | `directory` | `directory` |
 | E03 | `assessment` | `assessment` | `assessment` |
-| E04 | `catalog` | `catalog` | `catalog` |
+| E04 | `catalog`, `course` | `catalog`, `course-roadmap` | `catalog` |
 | E05 | `learning` | `learning` | `learning` |
 | E06 | `sprint` | `sprint` | `sprint` |
 | E07 | `attendance` | `attendance` | `attendance` |
 | E08 | `reports` | `reports` | `reports` |
 | E09 | `growth-core` | `gamification-core` | `growth-core` |
 | E10 | `engagement` | `engagement` (+ `packages/ui`) | `engagement` |
+| E11 | `policy` (+ `src/health`, `src/config`, `src/prisma`) | `policy` | `policy` |
+| E12 | `ai-assessment` | `ai-assessment` | `ai-assessment` |
 
 Every API module folder already has an empty `<module>.module.ts` and a README with its
 requirements. Every web feature folder has a README.
@@ -58,7 +60,7 @@ bs23-training-workspace/
 │   └── api/                       ← BACKEND: NestJS API (port 4000), the only place for business rules
 │       ├── src/main.ts            ← starts the HTTP server
 │       ├── src/app.module.ts      ← root module: every module is already registered here
-│       ├── src/modules/           ← one folder per module's backend (13 folders)
+│       ├── src/modules/           ← one folder per module's backend (16 folders)
 │       ├── src/health/            ← /health/live and /health/ready; reference shape for a module (E11)
 │       ├── src/config/            ← checks required environment variables at startup (E11)
 │       ├── src/prisma/            ← PrismaService: the one database client (E11)

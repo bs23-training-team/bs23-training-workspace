@@ -4,6 +4,7 @@ import type { RoadmapCourse } from "@bs23/contracts";
 import { Badge, Card, ErrorState, Loading, ProgressBar, Table, Td } from "@/components/ui/ui";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { getUserAssignmentProgress, getUserRoadmap, getUserSkillProfile } from "../profile-parts-api";
+import { ASSIGNMENTS_ENABLED } from "@/features/learning/feature-flags";
 import { useRead } from "../use-read";
 
 const SUBMISSION: Record<string, string> = { SUBMITTED: "Submitted", UNDER_REVIEW: "Under review", GRADED: "Graded", RETURNED: "Returned" };
@@ -32,7 +33,8 @@ function lessonIndex(courses: RoadmapCourse[]) {
 export function UserLearning({ userId }: { userId: string }) {
   const skills = useRead(`${userId}|suggested`, () => getUserSkillProfile(userId));
   const roadmap = useRead(`${userId}|roadmap`, () => getUserRoadmap(userId));
-  const progress = useRead(`${userId}|progress`, () => getUserAssignmentProgress(userId));
+  // The assignment results come from the API's in-memory assignment store: not requested, and not shown, while the E05 flag is off.
+  const progress = useRead(`${userId}|progress`, () => getUserAssignmentProgress(userId), ASSIGNMENTS_ENABLED);
   const where = roadmap.data ? lessonIndex(roadmap.data.courses) : new Map<string, { course: string; topic: string; lesson: string }>();
 
   return (
@@ -132,33 +134,35 @@ export function UserLearning({ userId }: { userId: string }) {
           ))}
       </Card>
 
-      <Card title="Assignment results" description={progress.data ? `${progress.data.totals.graded} of ${progress.data.totals.assigned} assignments graded` : undefined}>
-        {progress.loading && <Loading label="Loading results…" />}
-        {progress.error && <ErrorState message={progress.error} onRetry={progress.reload} />}
-        {progress.data &&
-          (progress.data.assignments.length === 0 ? (
-            <p className="text-sm text-muted">No assignments yet.</p>
-          ) : (
-            <Table head={["Course · lesson", "Due", "Status", "Attempt", "Mark", "Graded", "Feedback"]}>
-              {progress.data.assignments.map((a) => {
-                const at = where.get(a.lessonId);
-                return (
-                  <tr key={a.assignmentId}>
-                    <Td className="whitespace-normal font-medium">
-                      {at ? `${at.course} · ${at.lesson}` : `Lesson ${a.lessonId.slice(0, 8)}`} <span className="text-xs font-normal text-muted">v{a.version}</span>
-                    </Td>
-                    <Td>{a.dueDate ? formatDate(a.dueDate) : "—"}</Td>
-                    <Td>{a.submissionStatus ? <Badge tone={a.submissionStatus === "GRADED" ? "green" : "amber"}>{SUBMISSION[a.submissionStatus]}</Badge> : <Badge tone="gray">Not submitted</Badge>}</Td>
-                    <Td>{a.submissionVersion ?? "—"}</Td>
-                    <Td>{a.grade ?? "—"}</Td>
-                    <Td>{a.gradedAt ? formatDateTime(a.gradedAt) : "—"}</Td>
-                    <Td className="whitespace-normal">{a.feedback ?? ""}</Td>
-                  </tr>
-                );
-              })}
-            </Table>
-          ))}
-      </Card>
+      {ASSIGNMENTS_ENABLED && (
+        <Card title="Assignment results" description={progress.data ? `${progress.data.totals.graded} of ${progress.data.totals.assigned} assignments graded` : undefined}>
+          {progress.loading && <Loading label="Loading results…" />}
+          {progress.error && <ErrorState message={progress.error} onRetry={progress.reload} />}
+          {progress.data &&
+            (progress.data.assignments.length === 0 ? (
+              <p className="text-sm text-muted">No assignments yet.</p>
+            ) : (
+              <Table head={["Course · lesson", "Due", "Status", "Attempt", "Mark", "Graded", "Feedback"]}>
+                {progress.data.assignments.map((a) => {
+                  const at = where.get(a.lessonId);
+                  return (
+                    <tr key={a.assignmentId}>
+                      <Td className="whitespace-normal font-medium">
+                        {at ? `${at.course} · ${at.lesson}` : `Lesson ${a.lessonId.slice(0, 8)}`} <span className="text-xs font-normal text-muted">v{a.version}</span>
+                      </Td>
+                      <Td>{a.dueDate ? formatDate(a.dueDate) : "—"}</Td>
+                      <Td>{a.submissionStatus ? <Badge tone={a.submissionStatus === "GRADED" ? "green" : "amber"}>{SUBMISSION[a.submissionStatus]}</Badge> : <Badge tone="gray">Not submitted</Badge>}</Td>
+                      <Td>{a.submissionVersion ?? "—"}</Td>
+                      <Td>{a.grade ?? "—"}</Td>
+                      <Td>{a.gradedAt ? formatDateTime(a.gradedAt) : "—"}</Td>
+                      <Td className="whitespace-normal">{a.feedback ?? ""}</Td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ))}
+        </Card>
+      )}
     </div>
   );
 }

@@ -106,7 +106,7 @@ rejected because it would duplicate modules, the Prisma client and config.
 | E01 | `identity`, `notifications`, `outbox`, `dashboard` | `shell`, `auth`, `dashboard`, `notifications` | `E01: identity` |
 | E02 | `directory` (trainees, teams, RND feedback) | `directory` | `E02: directory` |
 | E03 | `assessment` (expertise, attempts, evaluation, AI adapter) | `assessment` | `E03: assessment` |
-| E04 | `catalog` (courses, assignments, requests) | `catalog` | `E04: catalog` |
+| E04 (Hridrita for `course` and `course-roadmap`) | `catalog` (courses, assignments, requests), `course` (courses, modules, lessons, assigning a course to a user, AI course generation) | `catalog`, `course-roadmap` | `E04: catalog` (the `Course*` tables) |
 | E05 | `learning` (roadmap, topic state, progress) | `learning` | `E05: learning` |
 | E06 | `sprint` (tasks, sheets, DS meetings) | `sprint` | `E06: sprint` |
 | E07 | `attendance` (ERP/Teams adapters, sync, leave) | `attendance` | `E07: attendance` |
@@ -114,6 +114,7 @@ rejected because it would duplicate modules, the Prisma client and config.
 | E09 | `growth-core` (XP ledger, rules, levels, streaks, badges) | `gamification-core` | `E09: growth-core` |
 | E10 | `engagement` (quests, leaderboard, kudos) | `engagement` + `packages/ui` | `E10: engagement` |
 | E11 | `src/health`, `src/config`, `src/prisma`, `policy` (company policy page) | `policy` | `base.prisma`, migrations, seed, `E11: policy` |
+| E11 (Isfak) | `ai-assessment` (Final Assessment: a PM assigns, the user takes it with a timer and proctoring, the PM reads the report) | `ai-assessment` | `E12: ai-assessment` |
 | E11 | Root config, `infra/`, `.github/`, `scripts/`, Dockerfiles, `turbo.json`, `docs/` | | |
 
 Every feature module already has an empty `<m>.module.ts`, registered in `src/app.module.ts`, and an
@@ -520,3 +521,4 @@ Recommended extras (not in the SRS): secret scanning, dependency audit, SonarQub
 | 2026-11-25 | Shared Neon development database: `Migrate Neon dev` workflow applies merged migrations after E11 approves the `neon-dev` environment; guide `docs/neon-dev-database.md`. |
 | 2026-11-26 | Web tokens: for local development the shared client keeps them in `localStorage`; `httpOnly` cookies are still required before staging (6.1). |
 | 2026-11-30 | New module `policy` (E11): a PM uploads a policy PDF, reviews the extracted sections and publishes; every user reads the ACTIVE version. One ACTIVE version per workspace is a partial unique index. The original PDF is kept in the `PolicyFile` table behind a storage interface (S3 / R2 later), which is a first answer to open question 4 for this one case. |
+| 2026-12-05 | Section 3.1 lists the modules added after the first skeletons: `course` and `course-roadmap` (E04, owner Hridrita), `ai-assessment` (E11, owner Isfak) and `policy` (already listed). |

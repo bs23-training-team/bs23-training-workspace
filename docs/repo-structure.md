@@ -29,16 +29,19 @@ Module folder names and owners:
 | E01 | `identity`, `notifications`, `outbox`, `dashboard` | `shell`, `auth`, `dashboard`, `notifications` | `identity`, `notifications`, `outbox`, `dashboard` |
 | E02 | `directory` | `directory` | `directory` |
 | E03 | `assessment` | `assessment` | `assessment` |
-| E04 | `catalog` | `catalog` | `catalog` |
+| E04 | `catalog`, `course` | `catalog`, `course-roadmap` | `catalog` |
 | E05 | `learning` | `learning` | `learning` |
 | E06 | `sprint` | `sprint` | `sprint` |
 | E07 | `attendance` | `attendance` | `attendance` |
 | E08 | `reports` | `reports` | `reports` |
 | E09 | `growth-core` | `gamification-core` | `growth-core` |
 | E10 | `engagement` | `engagement` (+ `packages/ui`) | `engagement` |
+| E11 | `policy` (+ `src/health`, `src/config`, `src/prisma`) | `policy` | `policy` |
+| E11 | `ai-assessment` | `ai-assessment` | `ai-assessment` |
 
-Every API module folder already has an empty `<module>.module.ts` and a README with its
-requirements. Every web feature folder has a README.
+Every API module folder has a `<module>.module.ts`, registered in `src/app.module.ts`, and a README.
+Every web feature folder has a README. The first modules began as empty skeletons; most now hold working
+code, and the READMEs of the newer modules describe what the code does.
 
 ## The whole tree
 
@@ -58,7 +61,7 @@ bs23-training-workspace/
 │   └── api/                       ← BACKEND: NestJS API (port 4000), the only place for business rules
 │       ├── src/main.ts            ← starts the HTTP server
 │       ├── src/app.module.ts      ← root module: every module is already registered here
-│       ├── src/modules/           ← one folder per module's backend (13 folders)
+│       ├── src/modules/           ← one folder per module's backend (16 folders)
 │       ├── src/health/            ← /health/live and /health/ready; reference shape for a module (E11)
 │       ├── src/config/            ← checks required environment variables at startup (E11)
 │       ├── src/prisma/            ← PrismaService: the one database client (E11)
@@ -94,12 +97,15 @@ bs23-training-workspace/
 │   ├── architecture.md            ← architecture decisions and why they were made
 │   ├── repo-structure.md          ← this file
 │   ├── setup.md                   ← first-time setup on Mac / Windows (Git Bash) / Linux
+│   ├── neon-dev-database.md       ← the shared Neon development database and the `Migrate Neon dev` workflow
+│   ├── web-api-integration.md     ← how the web talks to the API and what is still mock
 │   └── E01_AUTH_WORKSPACE_INTEGRATION_DELIVERABLES.md ← E01's auth and workspace deliverables
 │
 ├── .github/
 │   ├── workflows/ci.yml           ← CI + `Migration guard`: must be green to merge
 │   ├── workflows/pr-title.yml     ← `PR title` check: must be green to merge
 │   ├── workflows/pr-labels.yml    ← adds labels to PRs (helper, not required)
+│   ├── workflows/migrate-neon-dev.yml ← applies merged migrations to the shared Neon dev database (needs E11 approval)
 │   ├── CODEOWNERS                 ← every PR asks E11 for review
 │   └── pull_request_template.md   ← checklist shown on every new PR
 │

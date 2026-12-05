@@ -150,3 +150,12 @@ vite.config.ts.timestamp-*
 
 # macOS
 .DS_Store
+
+# Editors and OS leftovers
+Thumbs.db
+*.swp
+.idea/
+*.bak
+*.orig
+*.rej
+*.tmp

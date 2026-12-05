@@ -150,7 +150,7 @@ describe('AiAssessmentService', () => {
       ],
     });
     // The AI got only the two written questions.
-    const sent = JSON.parse((openRouterJson.mock.calls[0]?.[1] as { content: string }[])[1]!.content) as { items: { questionId: number }[] };
+    const sent = JSON.parse((openRouterJson.mock.calls[0]![1] as { content: string }[])[1]!.content) as { items: { questionId: number }[] };
     expect(sent.items.map((i) => i.questionId)).toEqual([2, 3]);
     expect(r.transcript.map((t) => [t.questionId, t.score, t.comment])).toEqual([[1, 100, 'Correct.'], [2, 80, 'Clear'], [3, 40, 'No retry limit']]);
     expect(r.transcript[0]?.answer).toBe('Replays commits on a new base');

@@ -39,7 +39,7 @@ const makeRepository = () => {
 
 describe('SprintRepository.findTeam', () => {
   it('looks the team up inside the workspace', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.team.findFirst.mockResolvedValue(null);
 
     await repository.findTeam('w1', 'team-1');
@@ -51,7 +51,7 @@ describe('SprintRepository.findTeam', () => {
   });
 
   it('asks for the PM who manages the team, so the scope can be decided from the row', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.team.findFirst.mockResolvedValue(null);
 
     await repository.findTeam('w1', 'team-1');
@@ -63,7 +63,7 @@ describe('SprintRepository.findTeam', () => {
 
 describe('SprintRepository.findSprintWeeks', () => {
   it('scopes the weeks to the workspace and the team', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintWeek.findMany.mockResolvedValue([]);
 
     await repository.findSprintWeeks('w1', 'team-1');
@@ -79,7 +79,7 @@ describe('SprintRepository.findSprintWeeks', () => {
 
 describe('SprintRepository.findSprintWeek', () => {
   it('looks the week up inside the workspace', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintWeek.findFirst.mockResolvedValue(null);
 
     await repository.findSprintWeek('w1', 'week-1');
@@ -92,7 +92,7 @@ describe('SprintRepository.findSprintWeek', () => {
   });
 
   it('asks for the PM of the team, so the scope can be decided from the row', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintWeek.findFirst.mockResolvedValue(null);
 
     await repository.findSprintWeek('w1', 'week-1');
@@ -104,7 +104,7 @@ describe('SprintRepository.findSprintWeek', () => {
 
 describe('SprintRepository.findSprintWeekByStart', () => {
   it('looks the week up by the team and the Monday', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintWeek.findFirst.mockResolvedValue(null);
     const weekStart = new Date('2026-11-23T00:00:00Z');
 
@@ -120,7 +120,7 @@ describe('SprintRepository.findSprintWeekByStart', () => {
 
 describe('SprintRepository.createSprintWeek', () => {
   it('writes the week with the workspace of the caller', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintWeek.create.mockResolvedValue({ id: 'week-1' });
 
     await repository.createSprintWeek({
@@ -140,7 +140,7 @@ describe('SprintRepository.createSprintWeek', () => {
 
 describe('SprintRepository.findTeamMembers', () => {
   it('scopes the members to the workspace and the team', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.membership.findMany.mockResolvedValue([]);
 
     await repository.findTeamMembers('w1', 'team-1');
@@ -153,7 +153,7 @@ describe('SprintRepository.findTeamMembers', () => {
   });
 
   it('asks for the day the user left, so a row can be shown only for the days they were there', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.membership.findMany.mockResolvedValue([]);
 
     await repository.findTeamMembers('w1', 'team-1');
@@ -165,7 +165,7 @@ describe('SprintRepository.findTeamMembers', () => {
 
 describe('SprintRepository.findTasksForSheet', () => {
   it('leaves out the deleted tasks', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintTask.findMany.mockResolvedValue([]);
 
     await repository.findTasksForSheet(
@@ -180,7 +180,7 @@ describe('SprintRepository.findTasksForSheet', () => {
   });
 
   it('scopes the tasks to the workspace, the users and the days', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintTask.findMany.mockResolvedValue([]);
 
     await repository.findTasksForSheet(
@@ -200,7 +200,7 @@ describe('SprintRepository.findTasksForSheet', () => {
   });
 
   it('asks for the verification, so a pending task can be marked', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.sprintTask.findMany.mockResolvedValue([]);
 
     await repository.findTasksForSheet(
@@ -217,7 +217,7 @@ describe('SprintRepository.findTasksForSheet', () => {
 
 describe('SprintRepository.findSheetCells', () => {
   it('scopes the cells to the workspace and the week', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.dsSheetCell.findMany.mockResolvedValue([]);
 
     await repository.findSheetCells('w1', 'week-1');
@@ -232,7 +232,7 @@ describe('SprintRepository.findSheetCells', () => {
 
 describe('SprintRepository.findSheetCell', () => {
   it('looks the cell up by its natural key: the week, the user, the day and the column', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.dsSheetCell.findFirst.mockResolvedValue(null);
     const date = new Date('2026-11-23T00:00:00Z');
 
@@ -317,7 +317,7 @@ describe('SprintRepository.saveSheetCellIfVersion — the optimistic lock', () =
 
 describe('SprintRepository.createSheetCell', () => {
   it('writes the author and the updater, one of each — the XOR the database checks', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.dsSheetCell.create.mockResolvedValue({ id: 'cell-1' });
 
     await repository.createSheetCell({
@@ -343,7 +343,7 @@ describe('SprintRepository.createSheetCell', () => {
   });
 
   it('writes the week, the user, the day and the column', async () => {
-    const { repository, db, tx } = makeRepository();
+    const { repository, db } = makeRepository();
     db.dsSheetCell.create.mockResolvedValue({ id: 'cell-1' });
 
     await repository.createSheetCell({

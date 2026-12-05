@@ -15,7 +15,6 @@ import {
   type AssignmentProgress,
   type PmAssignment,
   type TopicQuiz,
-  type TraineeAssignment,
 } from "./assignment-api";
 import { getLessonQuiz } from "./lesson-quiz-api";
 

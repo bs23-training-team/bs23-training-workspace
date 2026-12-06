@@ -29,6 +29,10 @@ jobs:
           fetch-depth: 0
 
       - name: Check migrations
+        env:
+          # Through env, never interpolated into the script. Used to recognise a develop -> main release PR.
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: bash scripts/check-migrations.sh "origin/${{ github.base_ref }}"
 
   ci:

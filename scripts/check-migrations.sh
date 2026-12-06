@@ -7,6 +7,15 @@ set -euo pipefail
 BASE="${1:?usage: check-migrations.sh <base-ref>}"
 DIR="apps/api/prisma/migrations"
 fail=0
+
+# A release PR (develop -> main, from this repository, not a fork) carries many migrations by design:
+# only the "one migration per PR" count is skipped. Every other check still runs.
+# GITHUB_BASE_REF, GITHUB_REPOSITORY, HEAD_REF and HEAD_REPO are only read here, never put into a command.
+release=0
+if [[ "${GITHUB_BASE_REF:-}" == "main" && "${HEAD_REF:-}" == "develop" \
+      && -n "${HEAD_REPO:-}" && "${HEAD_REPO:-}" == "${GITHUB_REPOSITORY:-}" ]]; then
+  release=1
+fi
 err() { echo "::error::$1"; fail=1; }
 
 # 1) Existing migrations must never change (applied history is immutable).
@@ -16,10 +25,12 @@ if [[ -n "$changed" ]]; then
   echo "$changed"
 fi
 
-# 2) At most one new migration folder per PR.
+# 2) At most one new migration folder per PR (not for release PRs, see above).
 new_dirs="$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- "$DIR" | grep 'migration\.sql$' | xargs -r -n1 dirname | sort -u || true)"
 count=0; [[ -n "$new_dirs" ]] && count="$(echo "$new_dirs" | wc -l | tr -d ' ')"
-if [[ "$count" -gt 1 ]]; then
+if [[ "$count" -gt 1 && "$release" -eq 1 ]]; then
+  echo "Release PR (develop -> main): skipping the one-migration-per-PR count ($count new migrations)."
+elif [[ "$count" -gt 1 ]]; then
   err "This PR adds $count migrations. Keep one migration per PR."
   echo "$new_dirs"
 fi

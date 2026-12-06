@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2023",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "incremental": true,
+    // The buildinfo lives inside `outDir`, not next to this file. TypeScript puts it next to the
+    // tsconfig by default when both `outDir` and `rootDir` are set, and then it outlives the
+    // output directory: after `dist` is emptied, `tsc` still believes every file is emitted and
+    // skips writing it, so the build reports no error and the runtime cannot find the file.
+    // Inside `dist` it is removed together with the output it describes.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "types": ["vitest/globals", "node"]
+  }
+}

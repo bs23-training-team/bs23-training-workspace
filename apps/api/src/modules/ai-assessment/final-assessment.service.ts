@@ -1,0 +1,409 @@
+import { ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  FINAL_ASSESSMENT_MAX_EVENTS,
+  type AiAssessmentPeriod,
+  type AiAssessmentQuestion,
+  type AiAssessmentReport,
+  type AiAssessmentSetup,
+  type AssignFinalAssessmentRequest,
+  type FinalAssessmentEventSummary,
+  type FinalAssessmentSavedAnswer,
+  type FinalAssessmentStatus,
+  type FinalAssessmentSubmitReason,
+  type PmFinalAssessmentDetail,
+  type PmFinalAssessmentItem,
+  type RecordFinalAssessmentEventRequest,
+  type UserFinalAssessmentItem,
+  type UserFinalAssessmentView,
+} from '@bs23/contracts';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { RateLimitStore } from '../identity/rate-limit.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { AiAssessmentService } from './ai-assessment.service.js';
+import { validateEvent, validateSavedAnswers } from './ai-assessment.validation.js';
+
+/** The row as read from the database, with the JSON columns still untyped. */
+type Row = Prisma.FinalAssessmentGetPayload<{ include: { user: { select: { name: true } } } }>;
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const deadlineOf = (row: { startedAt: Date | null; durationMin: number }) =>
+  row.startedAt ? row.startedAt.getTime() + row.durationMin * 60_000 : null;
+const questionsOf = (row: Row) => row.questions as unknown as AiAssessmentQuestion[];
+const answersOf = (row: Row) => row.answers as unknown as FinalAssessmentSavedAnswer[];
+const setupOf = (row: Row) => row.setup as unknown as AiAssessmentSetup;
+const reportOf = (row: Row) => (row.report ?? null) as unknown as AiAssessmentReport | null;
+
+const EVENTS_PER_USER_PER_MINUTE = 900;
+const EVENT_WINDOW_MS = 60_000;
+
+/**
+ * Final Assessment, the whole life of one assessment (PM assigns, the user takes it, the PM reads the report).
+ *
+ * - The PM sends the questions the AI suggested and the PM kept. They are saved with the right options and the expected points;
+ *   the user is never sent those.
+ * - The user gets a bell notice. The time starts when the user presses Start (`startedAt`), not when it is assigned.
+ * - While it is in progress the page saves answers and sends what it saw (left the page, copied a question, pasted into an
+ *   answer: the same three rules as the Skill Assessment). After the deadline nothing more is accepted.
+ * - Submit, or the first write request (save, event, submit) after the deadline, hands the answers in, writes the report with
+ *   the AI and tells the PM who assigned it. Reading (GET) never changes anything: it only shows that the time is over, and the
+ *   PM can close an overdue assessment with a POST. If the AI cannot grade, the answers stay saved and the PM asks again.
+ * - Identity only from the token: the user reads only their own, the workspace is always the caller's. A PM works only with the
+ *   users the PM manages (`User.pmId`) and the assessments of those users.
+ */
+@Injectable()
+export class FinalAssessmentService {
+  private readonly logger = new Logger(FinalAssessmentService.name);
+  /**
+   * Proctoring events one user may send in a minute. The page sends at most a few per second in the worst normal use
+   * (a tab switch sends two, a copy or a paste one), so this is three times that; it only stops a flood of requests.
+   * Per API instance, in memory. The page ignores a refused event, so a trainee never sees an error from it.
+   */
+  private readonly eventRequests = new RateLimitStore();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly ai: AiAssessmentService,
+  ) {}
+
+  // ---------------------------------------------------------------------------------------------- the PM
+
+  async assign(pm: { pmId: string; workspaceId: string }, input: AssignFinalAssessmentRequest): Promise<PmFinalAssessmentItem> {
+    const user = await this.prisma.user.findFirst({
+      where: { workspaceId: pm.workspaceId, userId: input.userId, pmId: pm.pmId },
+      select: { userId: true, name: true, archivedAt: true },
+    });
+    if (!user || user.archivedAt !== null) throw new NotFoundException('User not found.');
+    const open = await this.prisma.finalAssessment.findFirst({
+      where: { workspaceId: pm.workspaceId, userId: user.userId, status: { in: ['ASSIGNED', 'IN_PROGRESS'] } },
+      select: { id: true },
+    });
+    if (open) throw new ConflictException('This user already has a Final Assessment that is not finished.');
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.finalAssessment.create({
+        data: {
+          workspaceId: pm.workspaceId,
+          userId: user.userId,
+          createdById: pm.pmId,
+          period: input.period,
+          periodStart: new Date(`${input.periodStart}T00:00:00.000Z`),
+          periodEnd: new Date(`${input.periodEnd}T00:00:00.000Z`),
+          assessmentDate: new Date(`${input.assessmentDate}T00:00:00.000Z`),
+          durationMin: input.setup.durationMin,
+          setup: input.setup as unknown as Prisma.InputJsonValue,
+          questions: input.questions as unknown as Prisma.InputJsonValue,
+        },
+        include: { user: { select: { name: true } } },
+      });
+      await this.notifications.notifyUser(tx, {
+        workspaceId: pm.workspaceId,
+        userId: user.userId,
+        category: 'Final Assessment assigned',
+        title: 'Final Assessment',
+        message: `Your PM gave you a ${input.period.toLowerCase()} assessment: ${input.questions.length} questions, ${input.setup.durationMin} minutes. The time starts when you press Start.`,
+        link: '/trainee/final-assessment',
+      });
+      return created;
+    });
+    return this.pmItem(row, emptySummary(), null);
+  }
+
+  async list(pm: { pmId: string; workspaceId: string }): Promise<PmFinalAssessmentItem[]> {
+    const rows = await this.prisma.finalAssessment.findMany({
+      where: { workspaceId: pm.workspaceId, user: { pmId: pm.pmId } },
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const summaries = await this.summaries(rows.map((r) => r.id));
+    return rows.map((r) => this.pmItem(r, summaries.get(r.id) ?? emptySummary(), reportOf(r)));
+  }
+
+  async detail(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
+    const events = await this.prisma.finalAssessmentEvent.findMany({
+      where: { assessmentId: row.id },
+      orderBy: { occurredAt: 'asc' },
+      select: { rule: true, questionId: true, occurredAt: true },
+    });
+    const report = reportOf(row);
+    return {
+      ...this.pmItem(row, summarise(events.map((e) => e.rule)), report),
+      assessmentDate: iso(row.assessmentDate),
+      submitReason: row.submitReason as FinalAssessmentSubmitReason | null,
+      report,
+      events: events.map((e) => ({ rule: e.rule, questionId: e.questionId, occurredAt: e.occurredAt.toISOString() })),
+    };
+  }
+
+  /** The AI could not grade when the user handed in: grade again from the saved answers. */
+  async regrade(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
+    if (row.status !== 'SUBMITTED') throw new ConflictException('It is not handed in yet.');
+    if (row.report === null) await this.grade(row);
+    return this.detail(pm, id);
+  }
+
+  /** Takes back an assessment the user has not started. */
+  async cancel(pm: { pmId: string; workspaceId: string }, id: string): Promise<void> {
+    const row = await this.pmRow(pm, id);
+    if (row.status !== 'ASSIGNED') throw new ConflictException('Only an assessment that was not started can be taken back.');
+    await this.prisma.finalAssessment.deleteMany({ where: { id: row.id, status: 'ASSIGNED' } });
+  }
+
+  /** The user never handed in and the time is over: close it, so the answers are graded and the report is written. */
+  async close(pm: { pmId: string; workspaceId: string }, id: string): Promise<PmFinalAssessmentDetail> {
+    const row = await this.pmRow(pm, id);
+    if (row.status !== 'IN_PROGRESS') throw new ConflictException('It is not in progress.');
+    const deadline = deadlineOf(row);
+    if (deadline === null || Date.now() < deadline) throw new ConflictException('The time is not over yet.');
+    await this.handIn(row, 'TIME_UP');
+    return this.detail(pm, id);
+  }
+
+  // ---------------------------------------------------------------------------------------------- the user
+
+  async listMine(user: { userId: string; workspaceId: string }): Promise<UserFinalAssessmentItem[]> {
+    const rows = await this.prisma.finalAssessment.findMany({
+      where: { workspaceId: user.workspaceId, userId: user.userId },
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return rows.map((r) => userItem(r));
+  }
+
+  async getMine(user: { userId: string; workspaceId: string }, id: string): Promise<UserFinalAssessmentView> {
+    return this.userView(await this.ownRow(user, id));
+  }
+
+  /** The time starts here. Pressing Start twice is the same assessment, with the same clock. */
+  async start(user: { userId: string; workspaceId: string }, id: string): Promise<UserFinalAssessmentView> {
+    const row = await this.ownRow(user, id);
+    if (row.status === 'SUBMITTED') throw new ConflictException('This assessment is already handed in.');
+    if (row.status === 'ASSIGNED') {
+      await this.prisma.finalAssessment.updateMany({
+        where: { id: row.id, userId: user.userId, status: 'ASSIGNED' },
+        data: { status: 'IN_PROGRESS', startedAt: new Date() },
+      });
+    }
+    return this.userView(await this.ownRow(user, id));
+  }
+
+  async saveAnswers(user: { userId: string; workspaceId: string }, id: string, body: unknown): Promise<UserFinalAssessmentView> {
+    const row = await this.openRow(user, id);
+    const incoming = validateSavedAnswers(body, questionsOf(row));
+    // Two saves can overlap (the page saves every few seconds): read, merge and write under a row lock so none is lost.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "FinalAssessment" WHERE id = ${row.id} FOR UPDATE`;
+      const current = await tx.finalAssessment.findUnique({ where: { id: row.id }, select: { answers: true, status: true } });
+      if (!current || current.status !== 'IN_PROGRESS') return;
+      const byId = new Map((current.answers as unknown as FinalAssessmentSavedAnswer[]).map((a) => [a.questionId, a]));
+      for (const a of incoming) byId.set(a.questionId, a);
+      await tx.finalAssessment.update({ where: { id: row.id }, data: { answers: [...byId.values()] as unknown as Prisma.InputJsonValue } });
+    });
+    return this.userView(await this.ownRow(user, id));
+  }
+
+  async recordEvent(user: { userId: string; workspaceId: string }, id: string, body: unknown): Promise<void> {
+    if (!this.eventRequests.hit(JSON.stringify([user.workspaceId, user.userId]), EVENTS_PER_USER_PER_MINUTE, EVENT_WINDOW_MS).allowed)
+      throw new HttpException('Too many events. Try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+    const row = await this.openRow(user, id);
+    const event: RecordFinalAssessmentEventRequest = validateEvent(body);
+    if (event.questionId !== undefined && !questionsOf(row).some((q) => q.id === event.questionId)) return;
+    const count = await this.prisma.finalAssessmentEvent.count({ where: { assessmentId: row.id } });
+    if (count >= FINAL_ASSESSMENT_MAX_EVENTS) return;
+    await this.prisma.finalAssessmentEvent.createMany({
+      data: [
+        {
+          workspaceId: row.workspaceId,
+          assessmentId: row.id,
+          userId: user.userId,
+          eventId: event.eventId,
+          rule: event.rule,
+          questionId: event.questionId ?? null,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  async submit(user: { userId: string; workspaceId: string }, id: string): Promise<UserFinalAssessmentView> {
+    const row = await this.finalizeIfExpired(await this.ownRow(user, id));
+    if (row.status === 'ASSIGNED') throw new ConflictException('Press Start first.');
+    if (row.status === 'IN_PROGRESS') await this.handIn(row, 'MANUAL');
+    return this.userView(await this.ownRow(user, id));
+  }
+
+  // ---------------------------------------------------------------------------------------------- the end of the time (write requests only)
+
+  private async finalizeIfExpired(row: Row): Promise<Row> {
+    const deadline = deadlineOf(row);
+    if (row.status !== 'IN_PROGRESS' || deadline === null || Date.now() < deadline) return row;
+    await this.handIn(row, 'TIME_UP');
+    return this.reload(row.id);
+  }
+
+  /** Locks the answers (only the first caller wins), grades, and tells the PM. */
+  private async handIn(row: Row, reason: FinalAssessmentSubmitReason): Promise<void> {
+    const locked = await this.prisma.finalAssessment.updateMany({
+      where: { id: row.id, status: 'IN_PROGRESS' },
+      data: { status: 'SUBMITTED', submittedAt: new Date(), submitReason: reason },
+    });
+    if (locked.count === 0) return;
+    await this.grade(await this.reload(row.id));
+    const graded = await this.reload(row.id);
+    await this.notifications.notifyPm(this.prisma, {
+      workspaceId: row.workspaceId,
+      pmId: row.createdById,
+      category: 'Final Assessment submitted',
+      title: 'Final Assessment handed in',
+      message: `${row.user.name} handed in the ${row.period.toLowerCase()} assessment${reason === 'TIME_UP' ? ' (the time was over)' : ''}. ${graded.report === null ? 'The report is pending: open it to write the report again.' : 'The report is ready.'}`,
+      link: '/pm/final-assessment',
+    });
+  }
+
+  /** Writes the report from the saved answers and the events. The AI failing leaves the report empty; the PM asks again. */
+  private async grade(row: Row): Promise<void> {
+    const events = await this.prisma.finalAssessmentEvent.findMany({ where: { assessmentId: row.id }, select: { rule: true, questionId: true } });
+    const count = (rule: string, questionId: number) => events.filter((e) => e.rule === rule && e.questionId === questionId).length;
+    const saved = new Map(answersOf(row).map((a) => [a.questionId, a]));
+    const questions = questionsOf(row);
+    try {
+      const report = await this.ai.createReport(
+        {
+          setup: setupOf(row),
+          assessmentDate: iso(row.assessmentDate),
+          questions,
+          answers: questions.map((q) => {
+            const a = saved.get(q.id);
+            return {
+              questionId: q.id,
+              answer: a?.answer ?? '',
+              selectedOption: a?.selectedOption ?? null,
+              secondsTaken: a?.secondsTaken ?? 0,
+              pasteCount: count('ANSWER_PASTE', q.id),
+              tabLeaveCount: count('AWAY', q.id),
+              questionCopyCount: count('QUESTION_COPY', q.id),
+            };
+          }),
+        },
+        events.filter((e) => e.rule === 'AWAY' && e.questionId === null).length,
+      );
+      await this.prisma.finalAssessment.update({ where: { id: row.id }, data: { report: report as unknown as Prisma.InputJsonValue } });
+    } catch (error) {
+      this.logger.warn(`Final Assessment ${row.id}: the report could not be written (${error instanceof Error ? error.message : 'unknown'}).`);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------- reading
+
+  private async reload(id: string): Promise<Row> {
+    return this.prisma.finalAssessment.findUniqueOrThrow({ where: { id }, include: { user: { select: { name: true } } } });
+  }
+
+  /** An assessment of a user this PM manages; another PM's is "not found". */
+  private async pmRow(pm: { pmId: string; workspaceId: string }, id: string): Promise<Row> {
+    const row = await this.prisma.finalAssessment.findFirst({
+      where: { id, workspaceId: pm.workspaceId, user: { pmId: pm.pmId } },
+      include: { user: { select: { name: true } } },
+    });
+    if (!row) throw new NotFoundException('Assessment not found.');
+    return row;
+  }
+
+  /** The user's own assessment; another user's is "not found". */
+  private async ownRow(user: { userId: string; workspaceId: string }, id: string): Promise<Row> {
+    const row = await this.prisma.finalAssessment.findFirst({
+      where: { id, userId: user.userId, workspaceId: user.workspaceId },
+      include: { user: { select: { name: true } } },
+    });
+    if (!row) throw new NotFoundException('Assessment not found.');
+    return row;
+  }
+
+  /** In progress and before the deadline, or a conflict (and an overdue one is handed in first). */
+  private async openRow(user: { userId: string; workspaceId: string }, id: string): Promise<Row> {
+    const row = await this.finalizeIfExpired(await this.ownRow(user, id));
+    if (row.status !== 'IN_PROGRESS') throw new ConflictException('This assessment is not in progress.');
+    return row;
+  }
+
+  private async summaries(ids: string[]): Promise<Map<string, FinalAssessmentEventSummary>> {
+    const grouped = ids.length
+      ? await this.prisma.finalAssessmentEvent.groupBy({ by: ['assessmentId', 'rule'], where: { assessmentId: { in: ids } }, _count: { _all: true } })
+      : [];
+    const out = new Map<string, FinalAssessmentEventSummary>();
+    for (const g of grouped) {
+      const s = out.get(g.assessmentId) ?? emptySummary();
+      if (g.rule === 'AWAY') s.away += g._count._all;
+      else if (g.rule === 'QUESTION_COPY') s.questionCopy += g._count._all;
+      else s.answerPaste += g._count._all;
+      out.set(g.assessmentId, s);
+    }
+    return out;
+  }
+
+  private pmItem(row: Row, eventSummary: FinalAssessmentEventSummary, report: AiAssessmentReport | null): PmFinalAssessmentItem {
+    return {
+      id: row.id,
+      userId: row.userId,
+      userName: row.user.name,
+      period: row.period as AiAssessmentPeriod,
+      periodStart: iso(row.periodStart),
+      periodEnd: iso(row.periodEnd),
+      status: row.status as FinalAssessmentStatus,
+      durationMin: row.durationMin,
+      questionCount: questionsOf(row).length,
+      assignedAt: row.createdAt.toISOString(),
+      startedAt: row.startedAt?.toISOString() ?? null,
+      submittedAt: row.submittedAt?.toISOString() ?? null,
+      score: report?.score ?? null,
+      verdict: report?.verdict ?? null,
+      aiUseLikelihood: report?.aiUse.likelihood ?? null,
+      eventSummary,
+      timeOver: row.status === 'IN_PROGRESS' && (deadlineOf(row) ?? Infinity) <= Date.now(),
+    };
+  }
+
+  /** What the user may see: never the right option or the expected points, and the questions only while it is in progress. */
+  private userView(row: Row): UserFinalAssessmentView {
+    const deadline = deadlineOf(row);
+    const remainingMs = row.status === 'IN_PROGRESS' && deadline !== null ? Math.max(0, deadline - Date.now()) : null;
+    // After the deadline nothing is sent (the page hands it in); only a POST changes the state.
+    const inProgress = remainingMs !== null && remainingMs > 0;
+    return {
+      ...userItem(row),
+      remainingMs,
+      questions: inProgress ? questionsOf(row).map((q) => ({ id: q.id, type: q.type, topic: q.topic, text: q.text, options: q.options })) : [],
+      answers: inProgress ? answersOf(row) : [],
+    };
+  }
+}
+
+const emptySummary = (): FinalAssessmentEventSummary => ({ away: 0, questionCopy: 0, answerPaste: 0 });
+
+function summarise(rules: string[]): FinalAssessmentEventSummary {
+  const s = emptySummary();
+  for (const r of rules) {
+    if (r === 'AWAY') s.away += 1;
+    else if (r === 'QUESTION_COPY') s.questionCopy += 1;
+    else s.answerPaste += 1;
+  }
+  return s;
+}
+
+function userItem(row: Row): UserFinalAssessmentItem {
+  return {
+    id: row.id,
+    period: row.period as AiAssessmentPeriod,
+    periodStart: iso(row.periodStart),
+    periodEnd: iso(row.periodEnd),
+    status: row.status as FinalAssessmentStatus,
+    durationMin: row.durationMin,
+    questionCount: questionsOf(row).length,
+    assignedAt: row.createdAt.toISOString(),
+  };
+}

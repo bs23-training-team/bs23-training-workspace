@@ -1,0 +1,2441 @@
+// ============================================================================
+// ===== E01 · identity · Identity, notification, outbox =====================
+// ============================================================================
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // back-relations (generated)
+  pms                        Pm[]
+  users                      User[]
+  credentials                Credential[]
+  authTokens                 AuthToken[]
+  sessions                   Session[]
+  notifications              Notification[]
+  notificationPreferences    NotificationPreference[]
+  outboxEvents               OutboxEvent[]
+  integrations               Integration[]
+  userSkills                 UserSkill[]
+  teams                      Team[]
+  memberships                Membership[]
+  feedbackVersions           FeedbackVersion[]
+  skills                     Skill[]
+  questionSets               QuestionSet[]
+  rubrics                    Rubric[]
+  questions                  Question[]
+  questionOptions            QuestionOption[]
+  expertiseVersions          ExpertiseVersion[]
+  proctoringViolations       ProctoringViolation[]
+  expertiseTechnologyResults ExpertiseTechnologyResult[]
+  expertiseAnswers           ExpertiseAnswer[]
+  attempts                   Attempt[]
+  integrityEvents            IntegrityEvent[]
+  responses                  Response[]
+  appeals                    Appeal[]
+  recommendations            Recommendation[]
+  retakeRequests             RetakeRequest[]
+  sectorSnapshots            SectorSnapshot[]
+  courses                    Course[]
+  courseModules              CourseModule[]
+  modulePrerequisites        ModulePrerequisite[]
+  lessonContents             LessonContent[]
+  courseAssignments          CourseAssignment[]
+  courseRequests             CourseRequest[]
+  learnerTopicStates         LearnerTopicState[]
+  lessonProgresses           LessonProgress[]
+  completionEvents           CompletionEvent[]
+  lessonQuizAttempts         LessonQuizAttempt[]
+  taskOwners                 TaskOwner[]
+  sprintTasks                SprintTask[]
+  sprintSubmissions          SprintSubmission[]
+  sprintWeeks                SprintWeek[]
+  dssheetCells               DsSheetCell[]
+  dssheetCellVersions        DsSheetCellVersion[]
+  dsMeetings                 DsMeeting[]
+  identityMappings           IdentityMapping[]
+  attendances                Attendance[]
+  meetingAttendances         MeetingAttendance[]
+  meetingIntervals           MeetingInterval[]
+  syncRuns                   SyncRun[]
+  leaveRequests              LeaveRequest[]
+  leaveDecisions             LeaveDecision[]
+  reconciliationRequests     ReconciliationRequest[]
+  reconciliationDates        ReconciliationDate[]
+  reports                    Report[]
+  reportVersions             ReportVersion[]
+  publicHolidays             PublicHoliday[]
+  reportFiles                ReportFile[]
+  mailDeliveries             MailDelivery[]
+  mailAttempts               MailAttempt[]
+  xpRule                     XpRule?
+  levels                     Level[]
+  xpEvents                   XpEvent[]
+  xpReviews                  XpReview[]
+  streaks                    Streak[]
+  streakFreezes              StreakFreeze[]
+  badges                     Badge[]
+  badgeAwards                BadgeAward[]
+  quests                     Quest[]
+  questProgresses            QuestProgress[]
+  leaderboardPreferences     LeaderboardPreference[]
+  kudos                      Kudos[]
+  policyVersions             PolicyVersion[]
+  policyFiles                PolicyFile[]
+  lessonQuizzes              LessonQuiz[]
+  lessonQuizQuestions        LessonQuizQuestion[]
+  lessonQuizOptions          LessonQuizOption[]
+  lessonQuizResponses        LessonQuizResponse[]
+  finalAssessments           FinalAssessment[]
+  finalAssessmentEvents      FinalAssessmentEvent[]
+}
+
+
+model Pm {
+  pmId               String   @id 
+  workspaceId        String
+  email              String // DB: an email must not exist in both Pm and User (login looks up both)
+  name               String
+  mustChangePassword Boolean  @default(false) 
+  emailVerified      Boolean  @default(false)
+  photoPath          String? 
+  bio                String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  
+  credential              Credential?
+  authTokens              AuthToken[]
+  sessions                Session[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+
+  // users this PM manages
+  managedUsers User[]
+
+  // DS sheet edits made by a PM
+  dssheetCellsAuthored      DsSheetCell[]        @relation("dsSheetCellAuthorPm")
+  dssheetCellsUpdated       DsSheetCell[]        @relation("dsSheetCellUpdaterPm")
+  dssheetCellVersionsEdited DsSheetCellVersion[] @relation("dsSheetCellVersionEditorPm")
+
+  // PM actions ("...ById" columns)
+  coursesApproved                    Course[]                @relation("CourseApprover")
+  coursesCreated                     Course[]                @relation("CourseCreator")
+  teamsAsPm                          Team[]                  @relation("TeamPm")
+  feedbackVersionsAsAuthor           FeedbackVersion[]       @relation("FeedbackAuthor")
+  questionSetsAsApprovedBy           QuestionSet[]           @relation("QuestionSetApprover")
+  attemptsAsFinalisedBy              Attempt[]               @relation("AttemptFinaliser")
+  appealsAsResolvedBy                Appeal[]                @relation("AppealResolver")
+  recommendationsAsApprovedBy        Recommendation[]        @relation("RecommendationApprover")
+  retakeRequestsAsDecidedBy          RetakeRequest[]         @relation("RetakeDecider")
+  courseAssignmentsAsAssignedBy      CourseAssignment[]      @relation("AssignmentAssigner")
+  courseRequestsAsReviewedBy         CourseRequest[]         @relation("CourseRequestReviewer")
+  dsMeetingsAsCreatedBy              DsMeeting[]             @relation("DsMeetingCreator")
+  identityMappingsAsMappedBy         IdentityMapping[]       @relation("IdentityMapper")
+  attendancesAsEnteredBy             Attendance[]            @relation("AttendanceEnteredBy")
+  leaveDecisionsAsDecidedBy          LeaveDecision[]         @relation("LeaveDecider")
+  reconciliationRequestsAsResolvedBy ReconciliationRequest[] @relation("ReconciliationResolver")
+  reportVersionsAsSavedBy            ReportVersion[]         @relation("ReportVersionSaver")
+  reportVersionsAsPublishedBy        ReportVersion[]         @relation("ReportVersionPublisher")
+  sprintTasksAsOwnerReplyBy          SprintTask[]            @relation("SprintTaskOwnerReply")
+  reportFilesAsGeneratedBy           ReportFile[]            @relation("ReportFileGenerator")
+  xpRulesAsUpdatedBy                 XpRule[]                @relation("XpRuleUpdater")
+  xpReviewsAsReviewer                XpReview[]              @relation("XpReviewer")
+  streakFreezesAsGrantedBy           StreakFreeze[]          @relation("StreakFreezeGrantor")
+  badgeAwardsAsAwardedBy             BadgeAward[]            @relation("BadgeAwarder")
+  badgeAwardsAsRevokedBy             BadgeAward[]            @relation("BadgeRevoker")
+  badgesAsRetiredBy                  Badge[]                 @relation("BadgeRetirer")
+  badgesAsCreatedBy                  Badge[]                 @relation("BadgeCreator")
+  questsAsCreatedBy                  Quest[]                 @relation("QuestCreator")
+  questProgressesAsVerifiedBy        QuestProgress[]         @relation("QuestVerifier")
+  policyVersionsAsUploadedBy         PolicyVersion[]         @relation("PolicyVersionUploader")
+  policyVersionsAsPublishedBy        PolicyVersion[]         @relation("PolicyVersionPublisher")
+  finalAssessmentsAsCreatedBy        FinalAssessment[]       @relation("FinalAssessmentCreator")
+
+  @@unique([workspaceId, email])
+}
+
+model User {
+  userId                 String         @id // login ID, e.g. "BS23001", shown as "User ID" in the UI
+  workspaceId            String
+  email                  String // DB: an email must not exist in both Pm and User (login looks up both)
+  name                   String
+  mustChangePassword     Boolean        @default(false) // true while the temporary password is in use
+  emailVerified          Boolean        @default(false)
+  photoPath              String? // storage path only; storage provider not decided yet
+  bio                    String?        @db.Text
+  resource               UserResource // TRAINEE / CENTRAL_RND / INDUSTRIAL_ATTACHMENT / SBU
+  pmId                   String // the PM who manages this user
+  position               Position
+  customPosition         String?        @db.VarChar(100)
+  attendanceMode         AttendanceMode
+  onboardDate            DateTime       @db.Date
+  departureDate          DateTime?      @db.Date // empty only for a reactivated user; DB: must be after onboardDate
+  skillAssessmentMinutes Int? // set by the PM, 1-180 (DB: CHECK)
+  skillAssessmentMarks   Int? // set by the PM, 1-1000 (DB: CHECK)
+  archivedAt             DateTime? // set when departureDate passes; cleared when the PM reactivates
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm        @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+
+  // login, notification (shared with Pm: each row has pmId or userId)
+  credential              Credential?
+  authTokens              AuthToken[]
+  sessions                Session[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+
+  kudosSent     Kudos[] @relation("KudosSent")
+  kudosReceived Kudos[] @relation("KudosReceived")
+
+  // DS sheet: the user's own rows, and edits made by the user
+  dssheetCells              DsSheetCell[]        @relation("dsSheetCellRow")
+  dssheetCellsAuthored      DsSheetCell[]        @relation("dsSheetCellAuthorUser")
+  dssheetCellsUpdated       DsSheetCell[]        @relation("dsSheetCellUpdaterUser")
+  dssheetCellVersionsEdited DsSheetCellVersion[] @relation("dsSheetCellVersionEditorUser")
+
+  // back-relations (generated)
+  userSkills             UserSkill[]
+  memberships            Membership[]
+  feedbackVersions       FeedbackVersion[]
+  expertiseVersions      ExpertiseVersion[]
+  attempts               Attempt[]
+  appeals                Appeal[]
+  recommendations        Recommendation[]
+  retakeRequests         RetakeRequest[]
+  courseAssignments      CourseAssignment[]
+  courseRequests         CourseRequest[]
+  learnerTopicStates     LearnerTopicState[]
+  lessonProgresses       LessonProgress[]
+  completionEvents       CompletionEvent[]
+  lessonQuizAttempts     LessonQuizAttempt[]
+  sprintTasks            SprintTask[]
+  sprintSubmissions      SprintSubmission[]
+  identityMappings       IdentityMapping[]
+  attendances            Attendance[]
+  meetingAttendances     MeetingAttendance[]
+  leaveRequests          LeaveRequest[]
+  reconciliationRequests ReconciliationRequest[]
+  reports                Report[]
+  xpEvents               XpEvent[]
+  streak                 Streak?
+  streakFreezes          StreakFreeze[]
+  badgeAwards            BadgeAward[]
+  questProgresses        QuestProgress[]
+  leaderboardPreference  LeaderboardPreference?
+  finalAssessments       FinalAssessment[]
+  finalAssessmentEvents  FinalAssessmentEvent[]
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId, resource])
+  @@index([workspaceId, archivedAt])
+  @@index([pmId])
+}
+
+model Credential {
+  id                String    @id @default(uuid())
+  workspaceId       String
+  pmId              String?   @unique // set for a PM
+  userId            String?   @unique // set for a user
+  passwordHash      String // salted slow hash (never the plain password)
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm?       @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+  user      User?     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  // DB: CHECK exactly one of pmId / userId is set
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET // expires in 30 minutes in the UI
+}
+
+model AuthToken {
+  id          String        @id @default(uuid())
+  workspaceId String
+  pmId        String?
+  userId      String?
+  type        AuthTokenType
+  tokenHash   String        @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm?       @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+  user      User?     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  // DB: CHECK exactly one of pmId / userId is set
+
+  @@index([pmId, type])
+  @@index([userId, type])
+}
+
+model Session {
+  id          String    @id @default(uuid())
+  workspaceId String
+  pmId        String?
+  userId      String?
+  tokenHash   String    @unique 
+  device      String
+  remembered  Boolean   @default(false)
+  expiresAt   DateTime 
+  lastSeenAt  DateTime  @default(now())
+  endedAt     DateTime? 
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm?       @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+  user      User?     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  // DB: CHECK exactly one of pmId / userId is set
+
+  @@index([pmId, endedAt])
+  @@index([userId, endedAt])
+}
+
+model Notification {
+  id              String    @id @default(uuid())
+  workspaceId     String
+  pmId            String? 
+  userId          String? 
+  category        String 
+  title           String
+  message         String    @db.Text
+  link            String? 
+  retakeRequestId String? 
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm            Pm?            @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+  user          User?          @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  retakeRequest RetakeRequest? @relation(fields: [retakeRequestId], references: [id], onDelete: Restrict)
+  // DB: CHECK exactly one of pmId / userId is set
+
+  @@index([pmId, readAt])
+  @@index([userId, readAt])
+  @@index([workspaceId, createdAt])
+}
+
+model NotificationPreference {
+  id           String   @id @default(uuid())
+  workspaceId  String
+  pmId         String?
+  userId       String?
+  category     String
+  enabled      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm?       @relation(fields: [pmId], references: [pmId], onDelete: Restrict)
+  user      User?     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  // DB: CHECK exactly one of pmId / userId is set
+
+  @@unique([pmId, category])
+  @@unique([userId, category])
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid())
+  workspaceId String
+  type        String 
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  lastError   String?
+  availableAt DateTime     @default(now())
+  processedAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([status, availableAt])
+}
+
+enum IntegrationKey {
+  ERP
+  TEAMS
+  YOUTUBE
+  AI
+  EMAIL
+  ROADMAP
+}
+
+enum IntegrationStatus {
+  DISCONNECTED
+  AUTHORIZATION_REQUIRED
+  FAILED_RETRY_AVAILABLE
+  STALE_CACHED_DATA
+  CONNECTED
+}
+
+model Integration {
+  id          String            @id @default(uuid())
+  workspaceId String
+  key         IntegrationKey
+  name        String
+  status      IntegrationStatus @default(DISCONNECTED)
+  lastSyncAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, key])
+}
+
+// ============================================================================
+// ===== E02 · directory · Trainee directory, team, RND ======================
+// ============================================================================
+
+enum Position {
+  FRONTEND
+  BACKEND
+  FULLSTACK
+  QA
+  OTHER
+}
+
+enum AttendanceMode {
+  PHYSICAL
+  ONLINE
+}
+
+enum UserResource {
+  TRAINEE
+  CENTRAL_RND
+  INDUSTRIAL_ATTACHMENT
+  SBU
+}
+
+model UserSkill {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  skillId     String // → Skill (E03)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  skill     Skill     @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+}
+
+model Team {
+  id          String    @id @default(uuid())
+  workspaceId String
+  name        String
+  pmId        String
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  pm        Pm        @relation("TeamPm", fields: [pmId], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  memberships Membership[]
+  sprintWeeks SprintWeek[]
+  dsMeetings  DsMeeting[]
+
+  @@unique([workspaceId, name])
+}
+
+model Membership {
+  id          String    @id @default(uuid())
+  workspaceId String
+  teamId      String
+  userId      String
+  leftAt      DateTime? 
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+
+model FeedbackVersion {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  authorId    String
+  version     Int
+  text        String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  author    Pm        @relation("FeedbackAuthor", fields: [authorId], references: [pmId], onDelete: Restrict)
+
+  @@unique([userId, version])
+}
+
+// ============================================================================
+// ===== E03 · assessment · Expertise, assessment, AI evaluation =============
+// ============================================================================
+
+enum SkillStatus {
+  STRONG
+  DEVELOPING
+  NEEDS_REVISION
+  NOT_ASSESSED
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum QuestionLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum QuestionType {
+  MCQ
+  SHORT
+}
+
+enum QuestionSetType {
+  SUBTOPIC
+  FULL_TOPIC
+  COURSE_FINAL
+}
+
+enum QuestionSetSource {
+  AI_DRAFT
+  APPROVED_POOL
+}
+
+enum AttemptStatus {
+  PROVISIONAL
+  FINAL
+  PENDING_OFFLINE
+}
+
+enum SubmitReason {
+  SUBMITTED
+  TIME_UP
+  TAB_HIDDEN
+  OFFLINE
+}
+
+enum IntegrityEventType {
+  TAB_HIDDEN
+  COPY_BLOCKED
+  CONTEXT_MENU_BLOCKED
+  OFFLINE
+}
+
+enum ProctorRule {
+  AWAY
+  QUESTION_COPY
+  ANSWER_PASTE
+  TAB_HIDDEN
+  FULLSCREEN_EXIT
+  COPY_PASTE
+  RIGHT_CLICK
+  PAGE_RELOAD
+  WINDOW_BLUR
+  COPY
+  CUT
+  PASTE
+}
+
+enum QuizEndReason {
+  SUBMITTED
+  TIME_UP
+  VIOLATIONS
+}
+
+enum AppealStatus {
+  OPEN
+  RESOLVED
+}
+
+enum RecommendationStatus {
+  SUGGESTED
+  APPROVED
+}
+
+enum RetakeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  USED
+}
+
+enum Sector {
+  FRONTEND
+  BACKEND
+  FULLSTACK
+  SQA
+}
+
+
+model Skill {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  userSkills                 UserSkill[]
+  questions                  Question[]
+  expertiseTechnologyResults ExpertiseTechnologyResult[]
+  expertiseAnswers           ExpertiseAnswer[]
+
+  @@unique([workspaceId, name])
+}
+
+
+model QuestionSet {
+  id             String            @id @default(uuid())
+  workspaceId    String
+  courseId       String
+  moduleId       String?
+  type           QuestionSetType
+  title          String
+  durationMin    Int
+  attemptLimit   Int // DB: CHECK >= 1
+  source         QuestionSetSource @default(AI_DRAFT)
+  contentVersion String
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  course     Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  module     CourseModule? @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  approvedBy Pm?           @relation("QuestionSetApprover", fields: [approvedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  rubrics   Rubric[]
+  questions Question[]
+  attempts  Attempt[]
+
+  @@index([courseId])
+  @@index([moduleId])
+}
+
+
+model Rubric {
+  id            String   @id @default(uuid())
+  workspaceId   String
+  questionSetId String
+  version       String
+  text          String   @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  questionSet QuestionSet @relation(fields: [questionSetId], references: [id], onDelete: Restrict)
+
+  @@unique([questionSetId, version])
+}
+
+
+model Question {
+  id            String         @id @default(uuid())
+  workspaceId   String
+  questionSetId String?
+  skillId       String?
+  level         QuestionLevel? // skill bank questions only
+  type          QuestionType
+  text          String         @db.Text
+  order         Int?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  questionSet QuestionSet? @relation(fields: [questionSetId], references: [id], onDelete: Restrict)
+  skill       Skill?       @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  questionOptions  QuestionOption[]
+  expertiseAllocation ExpertiseQuestion?
+  proctoringViolations ProctoringViolation[]
+  expertiseAnswers ExpertiseAnswer[]
+  responses        Response[]
+
+  @@index([questionSetId])
+  @@index([skillId, level])
+}
+
+model QuestionOption {
+  id          String   @id @default(uuid())
+  workspaceId String
+  questionId  String
+  order       Int
+  text        String
+  isCorrect   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  question  Question  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  expertiseAnswers ExpertiseAnswer[]
+  responses        Response[]
+
+  @@unique([questionId, order])
+}
+
+enum ExpertiseStatus {
+  IN_PROGRESS // PRD v1: a reload resumes with the remaining time (FR-RTK-06, US-53)
+  SUBMITTED
+  PENDING_CONFIGURATION
+  READY_TO_START
+}
+
+
+model ExpertiseVersion {
+  id               String          @id @default(uuid())
+  workspaceId      String
+  userId           String
+  version          Int
+  retakeRequestId  String?         @unique // set when this was a retake
+  joiningRole      String
+  experience       String // Beginner / Intermediate / Advanced
+  confidence       String // Not confident ... Very confident
+  improvements     String[]
+  goals            String          @db.Text
+  intake           Json? // the 10-question intake answers (Q1-Q10, Q5-Q7 repeat per skill)
+  questionsGeneratedAt DateTime?
+  status           ExpertiseStatus @default(IN_PROGRESS) // PRD v1
+  startedAt        DateTime? // Set when the user starts the exam.
+  submittedAt      DateTime? // PRD v1
+  level            String? // Beginner / Intermediate / Advanced. PRD v1: empty until submitted
+  score            Int? // PRD v1: empty until submitted
+  total            Int? // PRD v1: empty until submitted
+  analysis         Json? // PRD v1: strengths, gaps, required skills per role from the skill-analysis service (US-54)
+  analysedAt       DateTime? // PRD v1: when the service returned the analysis
+  recommendationsGeneratedAt DateTime?
+  // proctored quiz
+  durationMin      Int?
+  totalMarks       Int? // set by the PM, shared equally over the questions
+  marksObtained    Decimal?        @db.Decimal(8, 2)
+  endReason        QuizEndReason?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user          User           @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  retakeRequest RetakeRequest? @relation(fields: [retakeRequestId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  proctoringViolations       ProctoringViolation[]
+  expertiseTechnologyResults ExpertiseTechnologyResult[]
+  expertiseAnswers           ExpertiseAnswer[]
+  allocatedQuestions         ExpertiseQuestion[]
+  recommendations            Recommendation[]
+
+  @@unique([userId, version])
+}
+
+enum ExpertiseQuestionCategory {
+  THEORY
+  ANALYSIS
+  PROBLEM_SOLVING
+  PSEUDOCODE
+}
+
+model ExpertiseQuestion {
+  expertiseVersionId String
+  questionId         String                    @unique
+  position           Int
+  category           ExpertiseQuestionCategory
+  topic              String
+  marks              Int
+  estimatedMinutes   Int
+  rubric             Json?
+
+  expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  question         Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([expertiseVersionId, position])
+}
+
+model ProctoringViolation {
+  id                 String      @id @default(uuid())
+  workspaceId        String
+  expertiseVersionId String
+  eventId            String?
+  questionId         String?
+  rule               ProctorRule
+  occurredAt         DateTime
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  question Question? @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@index([expertiseVersionId])
+  @@unique([expertiseVersionId, eventId])
+}
+
+
+model ExpertiseTechnologyResult {
+  id                 String      @id @default(uuid())
+  workspaceId        String
+  expertiseVersionId String
+  skillId            String
+  correct            Int
+  total              Int
+  skipped            Int
+  status             SkillStatus
+  priority           Priority
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  skill            Skill            @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([expertiseVersionId, skillId])
+  @@index([skillId])
+}
+
+model ExpertiseAnswer {
+  id                 String   @id @default(uuid())
+  workspaceId        String
+  expertiseVersionId String
+  skillId            String? // Generated questions may use topics outside the skill catalog.
+  questionId         String
+  selectedOptionId   String? // empty when skipped
+  answerText         String?  @db.Text
+  correct            Boolean? // Null until graded.
+  marksAwarded       Decimal? @db.Decimal(8, 2)
+  criterionGrades    Json?
+  skipped            Boolean
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  expertiseVersion ExpertiseVersion @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  skill            Skill?           @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  question         Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption   QuestionOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([expertiseVersionId, questionId])
+  @@index([questionId])
+}
+
+
+model Attempt {
+  id             String        @id @default(uuid())
+  workspaceId    String
+  userId         String
+  questionSetId  String
+  attemptNo      Int // DB: must not pass QuestionSet.attemptLimit
+  objectiveScore Int
+  objectiveTotal Int
+  finalScore     Int? // percentage 0-100 after PM review (DB: CHECK)
+  status         AttemptStatus
+  submitReason   SubmitReason
+  mastered       Boolean       @default(false)
+  finalisedById  String?
+  finalisedAt    DateTime?
+  startedAt      DateTime
+  submittedAt    DateTime
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user        User        @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  questionSet QuestionSet @relation(fields: [questionSetId], references: [id], onDelete: Restrict)
+  finalisedBy Pm?         @relation("AttemptFinaliser", fields: [finalisedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  integrityEvents  IntegrityEvent[]
+  responses        Response[]
+  appeals          Appeal[]
+  completionEvents CompletionEvent[]
+  xpEvents         XpEvent[]
+  badgeAwards      BadgeAward[]
+
+  @@unique([userId, questionSetId, attemptNo])
+  @@index([questionSetId])
+}
+
+model IntegrityEvent {
+  id          String             @id @default(uuid())
+  workspaceId String
+  attemptId   String
+  type        IntegrityEventType
+  occurredAt  DateTime
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  attempt   Attempt   @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@index([attemptId])
+}
+
+model Response {
+  id               String   @id @default(uuid())
+  workspaceId      String
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  answerText       String?  @db.Text // SHORT
+  isCorrect        Boolean?
+  aiScore          Decimal? @db.Decimal(6, 2)
+  aiRationale      String?  @db.Text
+  pmScore          Decimal? @db.Decimal(6, 2)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  attempt        Attempt         @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question       Question        @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+}
+
+
+model Appeal {
+  id           String       @id @default(uuid())
+  workspaceId  String
+  attemptId    String
+  userId       String
+  reason       String       @db.Text
+  status       AppealStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  attempt    Attempt   @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  resolvedBy Pm?       @relation("AppealResolver", fields: [resolvedById], references: [pmId], onDelete: Restrict)
+
+  @@index([attemptId, status])
+  @@index([userId])
+}
+
+
+model Recommendation {
+  id                 String               @id @default(uuid())
+  workspaceId        String
+  userId             String
+  courseId           String? // → Course (E04), when matched
+  expertiseVersionId String?
+  proposedTitle      String?
+  proposedSkill      String?
+  reason             String // e.g. "React: Needs revision (High priority)"
+  priority           Priority
+  status             RecommendationStatus @default(SUGGESTED)
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user             User              @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  course           Course?           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  expertiseVersion ExpertiseVersion? @relation(fields: [expertiseVersionId], references: [id], onDelete: Restrict)
+  approvedBy       Pm?               @relation("RecommendationApprover", fields: [approvedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([expertiseVersionId, courseId])
+  @@unique([expertiseVersionId, proposedTitle])
+  // Unlinked legacy recommendations keep a partial unique index on (userId, courseId).
+  @@index([courseId])
+}
+
+model RetakeRequest {
+  id          String       @id @default(uuid())
+  workspaceId String
+  userId      String
+  status      RetakeStatus @default(PENDING)
+  decidedById String?
+  decidedAt   DateTime?
+  minutes     Int?
+  totalMarks  Int?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  decidedBy Pm?       @relation("RetakeDecider", fields: [decidedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  notifications    Notification[]
+  expertiseVersion ExpertiseVersion?
+  // DB: partial unique index, only one PENDING or APPROVED request per trainee
+
+  @@index([userId, status])
+}
+
+
+model SectorSnapshot {
+  id          String   @id @default(uuid())
+  workspaceId String
+  month       String // YYYY-MM
+  sector      Sector
+  avgScore    Decimal  @db.Decimal(5, 2) // 0-100
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, month, sector])
+}
+
+// ============================================================================
+// ===== E04 · catalog · Course, assignment, request =========================
+// ============================================================================
+
+enum AssignmentSource {
+  DIRECT
+  TEAM
+  REQUEST
+}
+
+enum CourseRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+
+model Course {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  title        String
+  slug         String
+  track        String? 
+  description  String    @db.Text
+  targetSkills String[] 
+  isApproved   Boolean   @default(false) 
+  approvedById String? // PM user
+  approvedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  approvedBy Pm?       @relation("CourseApprover", fields: [approvedById], references: [pmId], onDelete: Restrict)
+  createdBy  Pm?       @relation("CourseCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  modules           CourseModule[]
+  questionSets      QuestionSet[]
+  recommendations   Recommendation[]
+  courseAssignments CourseAssignment[]
+  courseRequests    CourseRequest[]
+
+  @@unique([workspaceId, title]) 
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model CourseModule {
+  id          String   @id @default(uuid())
+  workspaceId String
+  courseId    String 
+  title       String 
+  description String?  @db.Text
+  order       Int // 1, 2, 3 ...
+  videos      Json @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  requires   ModulePrerequisite[] @relation("ModuleRequires")
+  requiredBy ModulePrerequisite[] @relation("ModuleRequiredBy")
+
+  // back-relations (generated)
+  questionSets       QuestionSet[]
+  lessons            LessonContent[]
+  learnerTopicStates LearnerTopicState[]
+  completionEvents   CompletionEvent[]
+
+  @@unique([courseId, order])
+  @@index([workspaceId])
+  @@index([courseId])
+}
+
+model ModulePrerequisite {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  moduleId       String
+  prerequisiteId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  module       CourseModule @relation("ModuleRequires", fields: [moduleId], references: [id], onDelete: Restrict)
+  prerequisite CourseModule @relation("ModuleRequiredBy", fields: [prerequisiteId], references: [id], onDelete: Restrict)
+
+  @@unique([moduleId, prerequisiteId])
+  @@index([prerequisiteId])
+}
+
+
+model LessonContent {
+  id           String   @id @default(uuid())
+  workspaceId  String
+  moduleId     String
+  title        String 
+  order        Int
+  videoUrl     String? 
+  filePath     String 
+  codeExamples Json? 
+  references   Json 
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  lessonProgresses LessonProgress[]
+  completionEvents CompletionEvent[]
+  // E05's lesson quiz: the one quiz of this lesson, if it has one.
+  lessonQuizzes LessonQuiz[]
+
+  @@unique([moduleId, order])
+  @@index([workspaceId])
+  @@index([moduleId])
+}
+
+model CourseAssignment {
+  id           String @id @default(uuid())
+  workspaceId  String
+  courseId     String
+  userId       String
+  assignedById String
+
+  source     AssignmentSource @default(DIRECT) 
+  dueDate    DateTime?        @db.Date // DB: not in the past when created
+  assignedAt DateTime         @default(now())
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  user       User @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  assignedBy Pm   @relation("AssignmentAssigner", fields: [assignedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([userId, courseId]) 
+  @@index([courseId])
+}
+
+model CourseRequest {
+  id           String              @id @default(uuid())
+  workspaceId  String
+  userId       String
+  courseId     String
+  reason       String              @db.Text
+  status       CourseRequestStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  reviewedBy Pm?       @relation("CourseRequestReviewer", fields: [reviewedById], references: [pmId], onDelete: Restrict)
+  // DB: partial unique index, one PENDING or APPROVED request per trainee and course
+
+  @@index([userId, courseId, status])
+  @@index([courseId])
+}
+
+// ============================================================================
+// ===== E05 · learning · Learning roadmap ===================================
+// ============================================================================
+
+enum TopicStateValue {
+  NOT_STARTED
+  SELF_DONE
+  SKIPPED
+  MASTERED 
+}
+
+enum CompletionEventType {
+  LESSON_COMPLETED
+  TOPIC_SELF_DONE
+  TOPIC_SKIPPED
+  TOPIC_MASTERED
+}
+
+model LearnerTopicState {
+  id          String          @id @default(uuid())
+  workspaceId String
+  userId      String
+  moduleId    String
+  state       TopicStateValue @default(NOT_STARTED)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User         @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, moduleId])
+  @@index([moduleId])
+}
+
+model LessonProgress {
+  id               String    @id @default(uuid())
+  workspaceId      String
+  userId           String
+  lessonId         String
+  completedAt      DateTime
+  videoCompletedAt DateTime? 
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User          @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  lesson    LessonContent @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+
+model CompletionEvent {
+  id          String              @id @default(uuid())
+  workspaceId String
+  userId      String
+  type        CompletionEventType
+  moduleId    String?
+  lessonId    String?
+  attemptId   String? 
+  occurredAt  DateTime            @default(now())
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User           @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  module    CourseModule?  @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  lesson    LessonContent? @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  attempt   Attempt?       @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt, moduleId])
+  @@index([moduleId])
+}
+
+// ---------------------------------------------------------------------------
+// E05 · learning · The lesson quiz
+//
+// The quiz of one lesson, its questions and their options, and the attempts a User
+// makes of it.
+//
+// ## What this is, and what it is not
+//
+// This is **not** E03's question set. `QuestionSet`, `Question`, `QuestionOption`,
+// `Attempt` and `Response` are E03's models, in E03's section of the schema, and nothing
+// here writes any of them. E05's topic quiz (see `learning/quiz/`) asks E03 for those
+// through a port, because E03 exports no service yet.
+//
+// The lesson quiz is a different thing with a different owner: it is generated from the
+// markdown of **one lesson**, it is graded **by E05**, and it is stored **by E05**. E05
+// writes its own rows because there is nothing to write to.
+//
+// ## One quiz per lesson
+//
+// `@@unique([workspaceId, lessonId])` is the rule "a lesson has exactly one quiz". It is
+// enforced by the database, so two requests that race to generate the quiz of the same
+// lesson cannot both succeed: the second one loses the insert and reads the winner.
+//
+// ## The attempt does not belong to the quiz
+//
+// `LessonQuizAttempt.quizId` is a **plain column, not a Prisma relation**. A quiz is never
+// deleted while it has attempts, so the database needs no referential rule there, and an
+// attempt stands on its own even when the quiz row is gone. The only relations the attempt
+// has are to the workspace, to the User who made it, and to its responses.
+// ---------------------------------------------------------------------------
+
+enum LessonQuizQuestionType {
+  THEORETICAL
+  ANALYTICAL
+}
+
+enum LessonQuizAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+model LessonQuiz {
+  id               String   @id @default(uuid())
+  workspaceId      String
+  lessonId         String
+  contentHash      String
+  totalQuestions   Int      @default(15)
+  theoreticalCount Int      @default(8)
+  analyticalCount  Int      @default(7)
+  generatedAt      DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  lesson    LessonContent @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  questions LessonQuizQuestion[]
+
+  @@unique([workspaceId, lessonId])
+  @@index([lessonId])
+  @@index([workspaceId])
+}
+
+model LessonQuizQuestion {
+  id          String                 @id @default(uuid())
+  workspaceId String
+  quizId      String
+  position    Int
+  type        LessonQuizQuestionType
+  text        String                 @db.Text
+  explanation String                 @db.Text
+  marks       Int                    @default(1)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  quiz      LessonQuiz @relation(fields: [quizId], references: [id], onDelete: Restrict)
+
+  options   LessonQuizOption[]
+  responses LessonQuizResponse[]
+
+  @@unique([quizId, position])
+  @@index([workspaceId])
+  @@index([quizId])
+}
+
+model LessonQuizOption {
+  id          String   @id @default(uuid())
+  workspaceId String
+  questionId  String
+  label       String
+  text        String   @db.Text
+  isCorrect   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  question  LessonQuizQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  responses LessonQuizResponse[]
+
+  @@unique([questionId, label])
+  @@index([workspaceId])
+  @@index([questionId])
+}
+
+model LessonQuizAttempt {
+  id          String                  @id @default(uuid())
+  workspaceId String
+  // The quiz this attempt is of. A plain column, NOT a Prisma relation: a quiz is never
+  // deleted while it has attempts, so the database does not need the relation, and the
+  // attempt stands on its own even when the quiz row is gone.
+  quizId      String
+  userId      String
+  attemptNo   Int
+  status      LessonQuizAttemptStatus @default(IN_PROGRESS)
+  score       Int?
+  totalMarks  Int
+  startedAt   DateTime                @default(now())
+  submittedAt DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  responses LessonQuizResponse[]
+
+  @@unique([quizId, userId, attemptNo])
+  @@index([workspaceId])
+  @@index([userId, status])
+  @@index([quizId])
+}
+
+model LessonQuizResponse {
+  id               String   @id @default(uuid())
+  workspaceId      String
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  isCorrect        Boolean?
+  marksAwarded     Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  attempt        LessonQuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question       LessonQuizQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption LessonQuizOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([workspaceId])
+  @@index([questionId])
+  @@index([selectedOptionId])
+}
+
+// ============================================================================
+// ===== E06 · sprint · Daily sprint, sheet, DS meeting ======================
+// ============================================================================
+
+enum TaskCategory {
+  SBU 
+  LND 
+}
+
+enum TaskVerification {
+  PENDING
+  VERIFIED
+  NOT_CONFIRMED
+}
+
+enum SheetColumn {
+  YESTERDAY
+  HOURS
+  TODAY
+  BLOCKERS
+  PLAN
+}
+
+
+model TaskOwner {
+  id          String       @id @default(uuid())
+  workspaceId String
+  name        String
+  kind        TaskCategory
+  email       String
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  sprintTasks SprintTask[]
+
+  @@unique([workspaceId, email])
+}
+
+model SprintTask {
+  id                 String            @id @default(uuid())
+  workspaceId        String
+  userId             String
+  date               DateTime          @db.Date
+  title              String
+  description        String            @db.Text
+  category           TaskCategory? // DB: CHECK (category IS NULL) = (ownerId IS NULL)
+  plannedHours       Decimal           @db.Decimal(4, 1) // DB: CHECK >= 0
+  actualHours        Decimal           @default(0) @db.Decimal(4, 1) // DB: CHECK >= 0
+  blocker            String            @default("")
+  done               Boolean           @default(false)
+  carriedFromId      String? // DB: partial unique index where carriedFromId IS NOT NULL
+  ownerId            String? 
+  verification       TaskVerification?
+  ownerRequestedAt   DateTime? 
+  ownerRepliedAt     DateTime? 
+  ownerReplyById     String? 
+  pendingAlertSentAt DateTime? 
+  deletedAt          DateTime? 
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user         User        @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  carriedFrom  SprintTask? @relation("SprintTaskCarry", fields: [carriedFromId], references: [id], onDelete: Restrict)
+  owner        TaskOwner?  @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerReplyBy Pm?         @relation("SprintTaskOwnerReply", fields: [ownerReplyById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  sprintTasksAsCarriedFrom SprintTask[]   @relation("SprintTaskCarry")
+  mailDeliveries           MailDelivery[]
+
+  @@index([userId, date])
+  @@index([verification, ownerRequestedAt])
+  @@index([ownerId])
+  // DB: CHECK chk_task_reply_state (verification/ownerRepliedAt/ownerReplyById consistency)
+}
+
+model SprintSubmission {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  date        DateTime @db.Date
+  submittedAt DateTime
+  onTime      Boolean 
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@unique([userId, date])
+  @@index([workspaceId, date])
+}
+
+model SprintWeek {
+  id          String   @id @default(uuid())
+  workspaceId String
+  teamId      String
+  weekStart   DateTime @db.Date // a Monday
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  team      Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  dssheetCells DsSheetCell[]
+
+  @@unique([teamId, weekStart])
+  // DB: CHECK EXTRACT(ISODOW FROM weekStart) = 1
+}
+
+
+model DsSheetCell {
+  id              String      @id @default(uuid())
+  workspaceId     String
+  weekId          String
+  userId          String 
+  date            DateTime    @db.Date
+  column          SheetColumn
+  value           String      @db.Text
+  version         Int         @default(1)
+  authorPmId      String? 
+  authorUserId    String? 
+  updatedByPmId   String? 
+  updatedByUserId String? 
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  week          SprintWeek @relation(fields: [weekId], references: [id], onDelete: Restrict)
+  user          User       @relation("dsSheetCellRow", fields: [userId], references: [userId], onDelete: Restrict)
+  authorPm      Pm?        @relation("dsSheetCellAuthorPm", fields: [authorPmId], references: [pmId], onDelete: Restrict)
+  authorUser    User?      @relation("dsSheetCellAuthorUser", fields: [authorUserId], references: [userId], onDelete: Restrict)
+  updatedByPm   Pm?        @relation("dsSheetCellUpdaterPm", fields: [updatedByPmId], references: [pmId], onDelete: Restrict)
+  updatedByUser User?      @relation("dsSheetCellUpdaterUser", fields: [updatedByUserId], references: [userId], onDelete: Restrict)
+
+  
+  dssheetCellVersions DsSheetCellVersion[]
+  // DB: CHECK exactly one of authorPmId / authorUserId, and exactly one of updatedByPmId / updatedByUserId
+
+  @@unique([weekId, userId, date, column])
+  @@index([userId])
+}
+
+
+model DsSheetCellVersion {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  cellId         String
+  version        Int
+  value          String   @db.Text
+  editedByPmId   String? // edited by a PM ...
+  editedByUserId String? // ... or by a user
+  editedAt       DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  cell         DsSheetCell @relation(fields: [cellId], references: [id], onDelete: Restrict)
+  editedByPm   Pm?         @relation("dsSheetCellVersionEditorPm", fields: [editedByPmId], references: [pmId], onDelete: Restrict)
+  editedByUser User?       @relation("dsSheetCellVersionEditorUser", fields: [editedByUserId], references: [userId], onDelete: Restrict)
+  // DB: CHECK exactly one of editedByPmId / editedByUserId
+
+  @@unique([cellId, version])
+}
+
+
+model DsMeeting {
+  id          String   @id @default(uuid())
+  workspaceId String
+  title       String
+  teamId      String?
+  scheduledAt DateTime
+  teamsLink   String? // DB: CHECK teamsLink IS NULL OR teamsLink ~* '^https://'
+  createdById String?
+  source      String?
+  externalId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  team      Team?     @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  createdBy Pm?       @relation("DsMeetingCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+
+  @@unique([workspaceId, source, externalId])
+  @@index([scheduledAt])
+}
+
+// ============================================================================
+// ===== E07 · attendance · Attendance, ERP/Teams, leave =====================
+// ============================================================================
+
+enum AttendanceSource {
+  ERP
+  PM_ENTERED
+}
+
+enum IdentityKind {
+  TEAMS
+  ERP
+}
+
+enum MeetingAttendanceStatus {
+  ATTENDED
+  REPORT_PENDING
+  UNMAPPED // Teams name not mapped to a user yet
+}
+
+enum LeaveType {
+  PERSONAL
+  ANNUAL
+  OTHER_APPROVED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum ReconciliationStatus {
+  OPEN
+  RESOLVED
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+
+model IdentityMapping {
+  id          String       @id @default(uuid())
+  workspaceId String
+  userId      String
+  kind        IdentityKind
+  externalId  String 
+  mappedById  String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  mappedBy  Pm        @relation("IdentityMapper", fields: [mappedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([workspaceId, kind, externalId])
+  @@index([userId])
+}
+
+model Attendance {
+  id          String    @id @default(uuid())
+  workspaceId String
+  userId      String
+  date        DateTime  @db.Date
+  entryTime   DateTime? @db.Time(0)
+  exitTime    DateTime? @db.Time(0) // DB: after entryTime
+
+  hours        Decimal?         @db.Decimal(4, 1)
+  lateMinutes  Int              @default(0) // FIX: "Late" (FR-ATT-03)
+  isOfficeTrip Boolean          @default(false) // FIX: "office trip" tile (FR-ATT-02)
+  source       AttendanceSource @default(ERP) // FIX: row marked "Manual (PM-entered)" (US-74)
+  enteredById  String? 
+
+  syncedAt  DateTime? 
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  enteredBy Pm?       @relation("AttendanceEnteredBy", fields: [enteredById], references: [pmId], onDelete: Restrict) 
+
+  @@unique([userId, date]) 
+  @@index([workspaceId, date])
+}
+
+model MeetingAttendance {
+  id            String  @id @default(uuid())
+  workspaceId   String
+  userId        String? 
+  teamsIdentity String
+  meeting       String 
+
+  scheduledStart  DateTime
+  firstJoinAt     DateTime?
+  durationMinutes Int?
+  lateMinutes     Int?
+  status          MeetingAttendanceStatus @default(REPORT_PENDING) 
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User?     @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  // back-relations (generated)
+  meetingIntervals MeetingInterval[]
+
+  @@index([userId, scheduledStart])
+}
+
+model MeetingInterval {
+  id                  String   @id @default(uuid())
+  workspaceId         String
+  meetingAttendanceId String
+  joinedAt            DateTime
+  leftAt              DateTime
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  meetingAttendance MeetingAttendance @relation(fields: [meetingAttendanceId], references: [id], onDelete: Restrict)
+
+  @@index([meetingAttendanceId])
+}
+
+
+model SyncRun {
+  id             String         @id @default(uuid())
+  workspaceId    String
+  integrationKey IntegrationKey
+  status         SyncStatus     @default(RUNNING)
+  startedAt      DateTime       @default(now())
+  finishedAt     DateTime?
+  recordsSynced  Int            @default(0)
+  error          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([integrationKey, startedAt])
+}
+
+
+model PublicHoliday {
+  id          String   @id @default(uuid())
+  workspaceId String
+  date        DateTime @db.Date
+  name        String 
+  syncedAt    DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, date])
+}
+
+model LeaveRequest {
+  id          String      @id @default(uuid())
+  workspaceId String
+  userId      String
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date // DB: not before startDate
+  type        LeaveType
+  reason      String      @db.Text
+  status      LeaveStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  // back-relations (generated)
+  leaveDecision LeaveDecision? 
+
+  @@index([userId, status])
+}
+
+model LeaveDecision {
+  id             String      @id @default(uuid())
+  workspaceId    String
+  leaveRequestId String
+  decidedById    String
+  outcome        LeaveStatus 
+  note           String      @db.Text
+  decidedAt      DateTime    @default(now()) 
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  leaveRequest LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+  decidedBy    Pm           @relation("LeaveDecider", fields: [decidedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([leaveRequestId]) 
+}
+
+
+model ReconciliationRequest {
+  id           String               @id @default(uuid())
+  workspaceId  String
+  userId       String
+  reason       String               @db.Text
+  status       ReconciliationStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime? // FIX
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  resolvedBy Pm?       @relation("ReconciliationResolver", fields: [resolvedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  reconciliationDates ReconciliationDate[]
+
+  @@index([userId, status])
+}
+
+model ReconciliationDate {
+  id          String   @id @default(uuid())
+  workspaceId String
+  requestId   String
+  date        DateTime @db.Date
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  request   ReconciliationRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, date])
+}
+
+// ============================================================================
+// ===== E08 · reports · Report, PDF, mail ===================================
+// ============================================================================
+
+enum ReportPeriodType {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  FULL // full training period
+}
+
+enum MailStatus {
+  QUEUED
+  ACCEPTED
+  FAILED
+}
+
+enum MailPurpose {
+  REPORT
+  TASK_OWNER_APPROVAL
+}
+
+
+model Report {
+  id          String           @id @default(uuid())
+  workspaceId String
+  userId      String
+  periodType  ReportPeriodType
+  periodStart DateTime         @db.Date
+  periodEnd   DateTime         @db.Date
+  sections    Json
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  // back-relations (generated)
+  reportVersions ReportVersion[]
+  mailDeliveries MailDelivery[]
+
+  @@unique([userId, periodType, periodStart, periodEnd])
+}
+
+
+model ReportVersion {
+  id            String    @id @default(uuid())
+  workspaceId   String
+  reportId      String
+  version       String 
+  sections      Json 
+  note          String?   @db.Text
+  savedById     String
+  savedAt       DateTime  @default(now())
+  publishedById String?
+  publishedAt   DateTime? 
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  report      Report    @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  savedBy     Pm        @relation("ReportVersionSaver", fields: [savedById], references: [pmId], onDelete: Restrict)
+  publishedBy Pm?       @relation("ReportVersionPublisher", fields: [publishedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  reportFiles    ReportFile[]
+  mailDeliveries MailDelivery[]
+
+  @@unique([reportId, version])
+  @@index([reportId, publishedAt])
+}
+
+
+model ReportFile {
+  id            String   @id @default(uuid())
+  workspaceId   String
+  versionId     String 
+  filePath      String
+  generatedById String
+  generatedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  version     ReportVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  generatedBy Pm            @relation("ReportFileGenerator", fields: [generatedById], references: [pmId], onDelete: Restrict)
+
+  @@index([versionId])
+}
+
+
+model MailDelivery {
+  id              String      @id @default(uuid())
+  workspaceId     String
+  purpose         MailPurpose
+  reportId        String? 
+  reportVersionId String? 
+  sprintTaskId    String? 
+  recipient       String
+  subject         String
+  status          MailStatus  @default(QUEUED)
+  attempts        Int         @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  report        Report?        @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  reportVersion ReportVersion? @relation(fields: [reportVersionId], references: [id], onDelete: Restrict)
+  sprintTask    SprintTask?    @relation(fields: [sprintTaskId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  mailAttempts MailAttempt[]
+
+  @@index([reportId])
+  @@index([sprintTaskId])
+  @@index([status])
+}
+
+model MailAttempt {
+  id          String     @id @default(uuid())
+  workspaceId String
+  deliveryId  String
+  attemptNo   Int
+  status      MailStatus
+  error       String?
+  attemptedAt DateTime   @default(now())
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  delivery  MailDelivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+
+  @@unique([deliveryId, attemptNo])
+}
+
+// ============================================================================
+// ===== E09 · growth-core · XP, level, streak, badge ========================
+// ============================================================================
+
+enum XpSource {
+  ON_TIME_SPRINT
+  VERIFIED_MODULE
+  FINAL_ASSESSMENT
+  KUDOS
+  QUEST
+  MANUAL_ADJUSTMENT
+ 
+}
+
+enum XpStatus {
+  PENDING
+  AWARDED
+  HELD
+  REJECTED
+  REVERSED
+}
+
+enum FreezeSource {
+  LEAVE
+  HOLIDAY
+}
+
+enum BadgeKind {
+  BEHAVIORAL
+  SPECIAL
+}
+
+enum BadgeRuleType {
+  ON_TIME_SPRINT_STREAK 
+  SPRINT_STREAK 
+  KUDOS_DISTINCT_SENDERS 
+  MANUAL
+}
+
+enum BadgeAwardSource {
+  AUTOMATIC
+  MANUAL
+}
+
+
+model XpRule {
+  id                      String   @id @default(uuid())
+  workspaceId             String   @unique
+  verifiedModule          Int      @default(10)
+  verifiedModuleDailyCap  Int      @default(30)
+  onTimeSprint            Int      @default(20)
+  finalAssessment         Int      @default(40)
+  kudos                   Int      @default(5)
+  kudosSendLimitPerWeek   Int      @default(3)
+  kudosCooldownDays       Int      @default(7)
+  kudosReceivedCapPerWeek Int      @default(15)
+  streakMilestone         Int      @default(25)
+  streakMilestoneDays     Int      @default(5)
+  pmReviewMultiplier      Decimal  @default(1) @db.Decimal(4, 2)
+  engagementDropAlertPct  Int      @default(30)
+  sprintCutoff            String   @default("10:00") 
+  updatedById             String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  updatedBy Pm?       @relation("XpRuleUpdater", fields: [updatedById], references: [pmId], onDelete: Restrict)
+  // DB: CHECK all numbers >= 0
+}
+
+
+model Level {
+  id          String    @id @default(uuid())
+  workspaceId String
+  name        String
+  minXp       Int
+  retiredAt   DateTime? 
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, retiredAt])
+}
+
+
+model XpEvent {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String
+  source      XpSource
+  amount      Int
+  status      XpStatus @default(PENDING)
+  key         String
+  evidence    String
+  reason      String? 
+  flag        String? 
+  occurredOn  DateTime @db.Date
+  kudosId     String?
+  questId     String?
+  attemptId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  kudos     Kudos?    @relation(fields: [kudosId], references: [id], onDelete: Restrict)
+  quest     Quest?    @relation(fields: [questId], references: [id], onDelete: Restrict)
+  attempt   Attempt?  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  // back-relations (generated)
+  xpReviews XpReview[]
+  // DB: a trainee's AWARDED total must not go below 0 after a manual adjustment
+
+  @@unique([workspaceId, key])
+  @@index([userId, status, occurredOn])
+}
+
+
+model XpReview {
+  id          String   @id @default(uuid())
+  workspaceId String
+  xpEventId   String
+  reviewerId  String
+  fromStatus  XpStatus
+  toStatus    XpStatus
+  reason      String   @db.Text // required
+  reviewedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  xpEvent   XpEvent   @relation(fields: [xpEventId], references: [id], onDelete: Restrict)
+  reviewer  Pm        @relation("XpReviewer", fields: [reviewerId], references: [pmId], onDelete: Restrict)
+
+  @@index([xpEventId])
+}
+
+
+model Streak {
+  id                 String    @id @default(uuid())
+  workspaceId        String
+  userId             String    @unique
+  current            Int       @default(0)
+  longest            Int       @default(0)
+  lastSubmissionDate DateTime? @db.Date
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+}
+
+model StreakFreeze {
+  id          String       @id @default(uuid())
+  workspaceId String
+  userId      String
+  date        DateTime     @db.Date
+  source      FreezeSource
+  reason      String
+  grantedById String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  grantedBy Pm        @relation("StreakFreezeGrantor", fields: [grantedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([userId, date])
+}
+
+model Badge {
+  id          String        @id @default(uuid())
+  workspaceId String
+  name        String
+  icon        String // emoji
+  kind        BadgeKind
+  criteria    String        @db.Text
+  ruleType    BadgeRuleType @default(MANUAL)
+  threshold   Int?
+  createdById String
+  retiredAt   DateTime?
+  retiredById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  createdBy Pm  @relation("BadgeCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+  retiredBy Pm? @relation("BadgeRetirer", fields: [retiredById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  badgeAwards BadgeAward[]
+
+  @@unique([workspaceId, name])
+}
+
+model BadgeAward {
+  id              String           @id @default(uuid())
+  workspaceId     String
+  badgeId         String
+  userId          String
+  source          BadgeAwardSource
+  evidence        String           @db.Text // required
+  attemptId       String? 
+  projectUrl      String? 
+  projectReviewed Boolean          @default(false) 
+  awardedById     String
+  revokedById     String?
+  revokeReason    String?          @db.Text
+  awardedAt       DateTime         @default(now())
+  revokedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  badge     Badge     @relation(fields: [badgeId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  awardedBy Pm        @relation("BadgeAwarder", fields: [awardedById], references: [pmId], onDelete: Restrict)
+  revokedBy Pm?       @relation("BadgeRevoker", fields: [revokedById], references: [pmId], onDelete: Restrict)
+  attempt   Attempt?  @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@unique([badgeId, userId]) // a badge is earned once
+  @@index([userId, revokedAt])
+}
+
+// ============================================================================
+// ===== E10 · engagement · Quest, leaderboard, kudos ========================
+// ============================================================================
+
+enum KudosCategory {
+  HELPFUL
+  GREAT_EXPLANATION
+  TEAMWORK
+}
+
+model Quest {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  description String   @db.Text
+  target      Int // DB: CHECK >= 1
+  reward      Int // XP
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date // DB: not before startDate
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  createdBy Pm        @relation("QuestCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  xpEvents        XpEvent[]
+  questProgresses QuestProgress[]
+
+  @@index([workspaceId, startDate, endDate])
+}
+
+model QuestProgress {
+  id           String    @id @default(uuid())
+  workspaceId  String
+  questId      String
+  userId       String
+  count        Int       @default(0)
+  verifiedById String?
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  quest      Quest     @relation(fields: [questId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  verifiedBy Pm?       @relation("QuestVerifier", fields: [verifiedById], references: [pmId], onDelete: Restrict)
+
+  @@unique([questId, userId])
+  @@index([userId])
+}
+
+
+model LeaderboardPreference {
+  id          String   @id @default(uuid())
+  workspaceId String
+  userId      String   @unique
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+}
+
+model Kudos {
+  id          String        @id @default(uuid())
+  workspaceId String
+  fromUserId  String
+  toUserId    String
+  category    KudosCategory
+  message     String        @db.Text
+  sentOn      DateTime      @db.Date
+  suspicious  Boolean       @default(false) 
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  fromUser  User      @relation("KudosSent", fields: [fromUserId], references: [userId], onDelete: Restrict)
+  toUser    User      @relation("KudosReceived", fields: [toUserId], references: [userId], onDelete: Restrict)
+
+  // back-relations (generated)
+  xpEvents XpEvent[]
+  // DB: CHECK fromUserId <> toUserId
+
+  @@index([fromUserId, sentOn])
+  @@index([toUserId, sentOn])
+}
+
+// ============================================================================
+// ===== E11 · policy · Company policy (PDF in, structured sections out) =====
+// ============================================================================
+
+enum PolicyStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model PolicyVersion {
+  id               String       @id @default(uuid())
+  workspaceId      String
+  version          Int
+  title            String
+  status           PolicyStatus @default(DRAFT)
+  content          Json
+  originalFileName String
+  mimeType         String
+  sizeBytes        Int
+  pageCount        Int
+  uploadedById     String
+  publishedById    String?
+  publishedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  uploadedBy  Pm        @relation("PolicyVersionUploader", fields: [uploadedById], references: [pmId], onDelete: Restrict)
+  publishedBy Pm?       @relation("PolicyVersionPublisher", fields: [publishedById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  file PolicyFile?
+  // DB: partial unique index, only one ACTIVE version per workspace
+  // DB: CHECK a version that is ACTIVE or ARCHIVED has publishedAt and publishedById
+
+  @@unique([workspaceId, version])
+  @@index([workspaceId, status])
+}
+
+model PolicyFile {
+  id          String   @id @default(uuid())
+  workspaceId String
+  versionId   String   @unique
+  sha256      String
+  data        Bytes
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  version   PolicyVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+}
+
+
+// ===== E12 · ai-assessment · Final Assessment (PM assigns, the user takes it, the PM reads the report) ========
+// ============================================================================
+
+enum FinalAssessmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum FinalAssessmentSubmitReason {
+  MANUAL
+  TIME_UP
+}
+
+enum FinalAssessmentRule {
+  AWAY
+  QUESTION_COPY
+  ANSWER_PASTE
+}
+
+/// One assessment of one user on the work of a week or a month. The questions (with the right options) are kept on the
+/// server and never sent to the user. The report is written when the assessment is submitted.
+model FinalAssessment {
+  id             String                       @id @default(uuid())
+  workspaceId    String
+  userId         String
+  createdById    String
+  /// WEEKLY | MONTHLY (DB: CHECK)
+  period         String
+  periodStart    DateTime                     @db.Date
+  periodEnd      DateTime                     @db.Date
+  assessmentDate DateTime                     @db.Date
+  /// 5 to 240 minutes (DB: CHECK)
+  durationMin    Int
+  /// AiAssessmentSetup (candidate, topics, depth, types, what the questions come from)
+  setup          Json
+  /// AiAssessmentQuestion[]
+  questions      Json
+  /// The saved answers: { questionId, answer, selectedOption, secondsTaken }[]
+  answers        Json                         @default("[]")
+  status         FinalAssessmentStatus        @default(ASSIGNED)
+  startedAt      DateTime?
+  submittedAt    DateTime?
+  submitReason   FinalAssessmentSubmitReason?
+  /// AiAssessmentReport, null until graded (or when the AI failed and the PM retries)
+  report         Json?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  createdBy Pm        @relation("FinalAssessmentCreator", fields: [createdById], references: [pmId], onDelete: Restrict)
+
+  // back-relations (generated)
+  events FinalAssessmentEvent[]
+  // DB: CHECK durationMin between 5 and 240
+
+  @@index([workspaceId, status])
+  @@index([userId, status])
+}
+
+/// What the page saw while the user took the assessment: left the page, copied a question, pasted into an answer.
+model FinalAssessmentEvent {
+  id           String              @id @default(uuid())
+  workspaceId  String
+  assessmentId String
+  userId       String
+  /// Sent by the page; the same id twice is the same event.
+  eventId      String
+  rule         FinalAssessmentRule
+  /// The question the user was on, when known.
+  questionId   Int?
+  occurredAt   DateTime            @default(now())
+  createdAt    DateTime            @default(now())
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  assessment FinalAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User            @relation(fields: [userId], references: [userId], onDelete: Restrict)
+
+  @@unique([assessmentId, eventId])
+  @@index([assessmentId, occurredAt])
+}

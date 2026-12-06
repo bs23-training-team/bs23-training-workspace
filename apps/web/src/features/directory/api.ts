@@ -1,0 +1,195 @@
+"use client";
+
+// Real API client for this module. Connected so far: Add PM and Add user (E01's identity routes) and the teams of
+// the signed-in PM (GET and POST /directory/teams). Screens that are not connected yet still use ./mock-api.
+// See docs/web-api-integration.md.
+
+import type { ActivateUserRequest, ArchiveUserRequest, ArchivedUserListResponse, FeedbackVersionItem, MyDirectoryResponse, MyPmProfileResponse, SkillListResponse, TeamListItem, TeamListResponse, UpdateUserRequest, UserExportResponse, UserListQuery, UserListResponse, UserProfileResponse, UserSearchItem, UserSearchResponse } from "@bs23/contracts";
+import type { UserProgressSummaryResponse } from "@bs23/contracts";
+import { ApiError, request } from "@/lib/api-client";
+import { fail, ok, type Result } from "@/lib/mock/core";
+import type { TraineeInput } from "./mock-api";
+
+export type ApiTeam = TeamListItem;
+
+/** Shown once after an account is created (FR-AUTH-08). */
+export interface AccountCredentials {
+  name: string;
+  accountId: string;
+  email: string;
+  tempPassword: string;
+  /** True only when a mail provider really delivered the sign-in email. */
+  emailSent: boolean;
+}
+
+type CreatedAccount = { name: string; email: string; emailSent: boolean };
+
+async function run<T>(call: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return ok(await call());
+  } catch (e) {
+    return fail(e instanceof ApiError ? e.message : "Something went wrong. Try again.");
+  }
+}
+
+/** Add PM (FR-DIR-09). The API checks every rule; the web only shows what came back. */
+export function createPM(input: { name: string; email: string; pmCode: string; password: string }): Promise<Result<AccountCredentials>> {
+  return run(async () => {
+    const r = await request<CreatedAccount & { pmId: string }>("/auth/accounts/pms", {
+      method: "POST",
+      body: { pmId: input.pmCode.trim().toUpperCase(), name: input.name.trim(), email: input.email.trim(), password: input.password },
+    });
+    return { name: r.name, accountId: r.pmId, email: r.email, tempPassword: input.password, emailSent: r.emailSent };
+  });
+}
+
+/** Add user (FR-DIR-03). `input.teamIds` must be team IDs of the API (see `listMyTeams`). */
+export function createTrainee(input: TraineeInput & { customPosition?: string }): Promise<Result<AccountCredentials>> {
+  return run(async () => {
+    const tempPassword = input.tempPassword ?? "";
+    const r = await request<CreatedAccount & { userId: string }>("/auth/accounts/trainees", {
+      method: "POST",
+      body: {
+        userId: input.traineeId.trim().toUpperCase(),
+        name: input.name.trim(),
+        email: input.email.trim(),
+        temporaryPassword: tempPassword,
+        position: input.position,
+        ...(input.position === "OTHER" ? { customPosition: input.customPosition } : {}),
+        attendanceMode: input.attendanceMode,
+        resource: input.resource,
+        onboardDate: input.onboardDate,
+        departureDate: input.periodEnd,
+        teamIds: input.teamIds,
+      },
+    });
+    return { name: r.name, accountId: r.userId, email: r.email, tempPassword, emailSent: r.emailSent };
+  });
+}
+
+/** The teams the signed-in PM manages. A new user can only be added to one of these. */
+export function listMyTeams(): Promise<Result<ApiTeam[]>> {
+  return run(async () => {
+    const r = await request<TeamListResponse>("/directory/teams");
+    return r.items.filter((t) => t.managedByYou);
+  });
+}
+
+/** The signed-in PM becomes the PM of the new team. */
+export function createTeam(name: string): Promise<Result<ApiTeam>> {
+  return run(() => request<ApiTeam>("/directory/teams", { method: "POST", body: { name } }));
+}
+
+export function removeTeam(id: string): Promise<Result<void>> {
+  return run(() => request<void>(`/directory/teams/${encodeURIComponent(id)}`, { method: "DELETE" }));
+}
+
+export function renameTeam(id: string, name: string): Promise<Result<void>> {
+  return run(() => request<void>(`/directory/teams/${encodeURIComponent(id)}`, { method: "PATCH", body: { name } }));
+}
+
+/** Empty values are left out, so the API applies its own defaults. */
+function queryString(query: UserListQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** One page of the All Users list. The API filters, pages and says which users the signed-in PM manages. */
+export function listUsers(query: UserListQuery): Promise<Result<UserListResponse>> {
+  return run(() => request<UserListResponse>(`/directory/users${queryString(query)}`));
+}
+
+/** Names for the "All skills" filter. */
+export function listSkills(): Promise<Result<string[]>> {
+  return run(async () => (await request<SkillListResponse>("/directory/skills")).items);
+}
+
+/** Personal information and feedback history of one user. The API says `managedByYou` and hides feedback of other PMs' users. */
+export function getUserProfile(userId: string): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}`));
+}
+
+/** Saving always adds a new feedback version. Only the PM who manages the user may do it. */
+export function saveFeedback(userId: string, text: string): Promise<Result<FeedbackVersionItem>> {
+  return run(() => request<FeedbackVersionItem>(`/directory/users/${encodeURIComponent(userId)}/feedback`, { method: "POST", body: { text } }));
+}
+
+/** Edit user (FR-DIR-04). Only the PM who manages the user may do it. An archived user with a new departure date comes back. */
+export function updateUser(userId: string, input: UpdateUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}`, { method: "PUT", body: input }));
+}
+
+/** Archive a user by hand with a reason and a note. Only the PM who manages the user may do it. */
+export function archiveUser(userId: string, input: ArchiveUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}/archive`, { method: "POST", body: input }));
+}
+
+/** Bring an archived user back to All Users. A new departure date is needed when the old one has passed. */
+export function activateUser(userId: string, input: ActivateUserRequest): Promise<Result<UserProfileResponse>> {
+  return run(() => request<UserProfileResponse>(`/directory/users/${encodeURIComponent(userId)}/activate`, { method: "POST", body: input }));
+}
+
+/** The Archive: users whose departure date has passed. The API says `managedByYou` for each one. */
+export function listArchivedUsers(): Promise<Result<ArchivedUserListResponse["items"]>> {
+  return run(async () => (await request<ArchivedUserListResponse>("/directory/archive")).items);
+}
+
+/** The header search of a PM: users (active and archived) found by name or User ID, at most a few. The email is not searched. */
+export function searchUsers(text: string): Promise<Result<UserSearchItem[]>> {
+  return run(async () => (await request<UserSearchResponse>(`/directory/search?q=${encodeURIComponent(text)}`)).items);
+}
+
+/** The signed-in PM's own profile (Settings > Account). */
+export function getMyPmProfile(): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me"));
+}
+
+/** A PM changes only the display name and the bio. */
+export function saveMyPmProfile(name: string, bio: string): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me", { method: "PUT", body: { name, bio } }));
+}
+
+/** Replaces the PM's picture. `dataUrl` is a small JPG, PNG or WebP data URL (the API refuses more than 60 KB). */
+export function saveMyPmPhoto(dataUrl: string): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me/photo", { method: "PUT", body: { dataUrl } }));
+}
+
+export function removeMyPmPhoto(): Promise<Result<MyPmProfileResponse>> {
+  return run(() => request<MyPmProfileResponse>("/directory/pm-me/photo", { method: "DELETE" }));
+}
+
+/** The signed-in user's own Profile & settings page. */
+export function getMyProfile(): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me"));
+}
+
+/** A user changes only the display name and the bio. */
+export function saveMyProfile(name: string, bio: string): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me", { method: "PUT", body: { name, bio } }));
+}
+
+/** Replaces the user's picture. `dataUrl` is a small JPG, PNG or WebP data URL (the API refuses more than 60 KB). */
+export function saveMyPhoto(dataUrl: string): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me/photo", { method: "PUT", body: { dataUrl } }));
+}
+
+export function removeMyPhoto(): Promise<Result<MyDirectoryResponse>> {
+  return run(() => request<MyDirectoryResponse>("/directory/me/photo", { method: "DELETE" }));
+}
+
+/** Every user for "Export all user info". The page builds the XLSX file from these rows. */
+export function exportUsers(): Promise<Result<UserExportResponse["rows"]>> {
+  return run(async () => (await request<UserExportResponse>("/directory/export/users")).rows);
+}
+
+/**
+ * The course progress, attendance and sprint columns of the All Users table, for the users on the page. The figures
+ * belong to other modules, so they come from the dashboard API in one batched call (GET /dashboard/pm/user-summaries).
+ */
+export function listUserSummaries(userIds: string[]): Promise<Result<UserProgressSummaryResponse>> {
+  return run(() => request<UserProgressSummaryResponse>(`/dashboard/pm/user-summaries?ids=${userIds.map(encodeURIComponent).join(",")}`));
+}

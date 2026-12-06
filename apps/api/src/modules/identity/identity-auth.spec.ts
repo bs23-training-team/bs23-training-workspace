@@ -15,6 +15,7 @@ import {
     seedAccounts,
     type Harness,
 } from '../../../test/support/identity-harness.js';
+import { orgToday } from './account.js';
 import { normalizeEmail } from './email.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
@@ -178,13 +179,13 @@ describe('IdentityService.login: user (Trainee ID + password, User.userId)', () 
             userId: 'BS23003',
             workspaceId: workspace.id,
             email: 'departed@bs23.test',
-            departureDate: new Date(Date.now() - DAY_MS),
+            departureDate: new Date(orgToday().getTime() - DAY_MS),
         });
         h.db.addUser(h.passwordHash, {
             userId: 'BS23004',
             workspaceId: workspace.id,
             email: 'leaving@bs23.test',
-            departureDate: new Date(Date.now() + 30 * DAY_MS),
+            departureDate: new Date(orgToday().getTime() + 30 * DAY_MS),
         });
 
         for (const id of ['BS23002', 'BS23003']) {
@@ -588,13 +589,14 @@ describe('JwtAuthGuard (protected routes)', () => {
         const run = makeGuard(h);
         await run(login.accessToken);
 
-        // The departure date is today: still active (it has not PASSED yet).
-        h.db.rows('user')[0].departureDate = new Date(Date.now() - 1000);
+        // The departure date is today (Dhaka): still active (it has not PASSED yet).
+        // A stored departure date is a calendar date at 00:00 UTC, never a timestamp.
+        h.db.rows('user')[0].departureDate = orgToday();
         await run(login.accessToken);
 
         // Two days ago: it has passed. The next request is refused with the
         // PRD wording and the session is ended (US-06).
-        h.db.rows('user')[0].departureDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+        h.db.rows('user')[0].departureDate = new Date(orgToday().getTime() - 2 * DAY_MS);
 
         await expect(run(login.accessToken)).rejects.toThrow(
             'This account is inactive. Ask your PM to activate it.',
@@ -602,6 +604,38 @@ describe('JwtAuthGuard (protected routes)', () => {
         expect(h.db.rows('session').every((row) => row.endedAt)).toBe(true);
         await expect(run(login.accessToken)).rejects.toThrow('Invalid or expired access token.');
     });
+
+    describe.each(['2026-12-06T18:30:00Z', '2026-12-06T10:00:00Z'])(
+        'departure date is a Dhaka calendar date (clock frozen at %s)',
+        (frozenAt) => {
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(new Date(frozenAt));
+            });
+            afterEach(() => {
+                vi.useRealTimers();
+            });
+
+            it('keeps a user active on the Dhaka day of departure and refuses one the day after', async () => {
+                const h = await makeHarness();
+                await seedAccounts(h);
+                const login = await h.service.login({ identifier: 'BS23001', password: PASSWORD });
+                const run = makeGuard(h);
+
+                // 18:30 UTC is already the next calendar day in Dhaka (UTC+6); 10:00 UTC is not.
+                const expectedDhakaToday = frozenAt.startsWith('2026-12-06T18') ? '2026-12-07' : '2026-12-06';
+                expect(orgToday().toISOString().slice(0, 10)).toBe(expectedDhakaToday);
+
+                h.db.rows('user')[0].departureDate = orgToday();
+                await run(login.accessToken);
+
+                h.db.rows('user')[0].departureDate = new Date(orgToday().getTime() - DAY_MS);
+                await expect(run(login.accessToken)).rejects.toThrow(
+                    'This account is inactive. Ask your PM to activate it.',
+                );
+            });
+        },
+    );
 
     it('rejects a token whose subject does not match the session owner', async () => {
         const h = await makeHarness();

@@ -11,7 +11,7 @@ const PASSWORD = __ENV.SEED_PASSWORD || 'Password123!';
 
 // Refuse anything that is not this machine, so the test can never hit Render, Vercel or Neon.
 const LOCAL = /^https?:\/\/(host\.docker\.internal|localhost|127\.0\.0\.1)(:\d+)?$/;
-function assertLocal() {
+export function assertLocal() {
   if (!LOCAL.test(BASE_URL)) {
     throw new Error(`Refusing to run: BASE_URL "${BASE_URL}" is not local. Use http://host.docker.internal:4000.`);
   }
@@ -19,8 +19,8 @@ function assertLocal() {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-function login(identifier) {
-  const res = http.post(`${BASE_URL}/auth/login`, JSON.stringify({ identifier, password: PASSWORD, rememberMe: false }), {
+export function login(identifier, password = PASSWORD) {
+  const res = http.post(`${BASE_URL}/auth/login`, JSON.stringify({ identifier, password, rememberMe: false }), {
     headers: JSON_HEADERS,
     tags: { name: 'POST /auth/login (setup)' },
   });
@@ -28,7 +28,7 @@ function login(identifier) {
   return res.json('accessToken');
 }
 
-function authed(token, name) {
+export function authed(token, name) {
   return { headers: { Authorization: `Bearer ${token}` }, tags: { name } };
 }
 

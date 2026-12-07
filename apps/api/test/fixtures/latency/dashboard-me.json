@@ -1,0 +1,54 @@
+{
+  "today": "2026-12-07",
+  "courses": {
+    "total": 4,
+    "completed": 0,
+    "inProgress": 4,
+    "upcoming": 0,
+    "overall": 73
+  },
+  "current": {
+    "courseId": "d72ce4b7-3c84-4940-8820-57fa315066b9",
+    "title": "Perf Course 2",
+    "pct": 50,
+    "nextUp": {
+      "moduleId": "c3993ae2-dcc0-488b-8b6f-b689ac314d86",
+      "lessonId": "21e78255-ac7b-43e1-8dbf-d05cbf0c2dcc",
+      "title": "Lesson 3.1"
+    }
+  },
+  "assessments": {
+    "total": 8,
+    "completed": 1,
+    "upcoming": 7,
+    "attempts": 1,
+    "average": 65,
+    "next": {
+      "setId": "fb907659-ce49-4d55-8242-d5e8a12ab810",
+      "title": "Perf Course 2 Quiz 1"
+    }
+  },
+  "lessonQuizzes": {
+    "quizzesTaken": 0,
+    "attempts": 0,
+    "averageBestPct": null,
+    "items": []
+  },
+  "attendance": {
+    "present": 0,
+    "late": 0,
+    "wfh": 0,
+    "absent": 0,
+    "leave": 0,
+    "notSynced": 5,
+    "workdays": 5,
+    "rate": null,
+    "from": "2026-12-01",
+    "notSyncedDays": [
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-06"
+    ]
+  }
+}

@@ -18,6 +18,15 @@ Goal: p99 below 50 ms on `GET /dashboard/pm`, `/dashboard/me`, `/sprint/history`
   endpoint with fixtures in `apps/api/test/fixtures/latency/`, captured from the code before any change.
   It calls the services directly with the clock frozen at the seed date (the controllers only pass the caller on).
 
+Run it (placeholders, choose your own local-only values; they are never stored in the repository):
+
+```bash
+export PERF_PM_PASSWORD=<value> PERF_MEMBER_PASSWORD=<value>
+# seed (refuses any database but localhost:5433/bs23_perf; stops if a password variable is missing)
+DATABASE_URL=<local bs23_perf url> DIRECT_URL=<local bs23_perf url> pnpm --filter api db:seed:perf
+# k6: pass the same two values with  -e PERF_PM_PASSWORD=<value> -e PERF_MEMBER_PASSWORD=<value>  (see README.md)
+```
+
 Machine: Apple M2 (8 cores), 8 GB RAM, Node v26.13.0, Postgres 18 (Docker), k6 in Docker (arm64).
 k6, the API and Postgres share this one laptop.
 

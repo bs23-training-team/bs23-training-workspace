@@ -37,5 +37,5 @@ suite('queries per request', () => {
     console.log('QUERY COUNTS', JSON.stringify(counts));
     if (process.env['QUERY_COUNTS_OUT']) writeFileSync(process.env['QUERY_COUNTS_OUT'], `${JSON.stringify(counts, null, 2)}\n`);
     for (const count of Object.values(counts)) expect(count).toBeGreaterThan(0);
-  });
+  }, 60_000); // the baseline PM dashboard runs thousands of queries
 });

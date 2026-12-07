@@ -3,15 +3,15 @@
 //
 // Needs the perf database (apps/api/prisma/seed/seed-perf.ts) and the API started on it. Run:
 //   docker run --rm -i -v "$PWD/load-tests/k6:/scripts" -e BASE_URL=http://host.docker.internal:4100 \
-//     -e TRAINEE_ID=PERF0001 -e SEED_PASSWORD=<member password> ... see README.md
+//     -e PERF_MEMBER_PASSWORD=<value> -e PERF_PM_PASSWORD=<value> ... see README.md
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { BASE_URL, assertLocal, login, authed } from './lib.js';
 
 const MEMBER = __ENV.TRAINEE_ID || 'PERF0001';
 const PM = __ENV.PM_EMAIL || 'perfpm@perf.test';
-const MEMBER_PASSWORD = __ENV.MEMBER_PASSWORD;
-const PM_PASSWORD = __ENV.PM_PASSWORD;
+const MEMBER_PASSWORD = __ENV.PERF_MEMBER_PASSWORD;
+const PM_PASSWORD = __ENV.PERF_PM_PASSWORD;
 
 const NAMES = [
   'GET /dashboard/pm',
@@ -35,7 +35,7 @@ export const options = {
 
 export function setup() {
   assertLocal();
-  if (!MEMBER_PASSWORD || !PM_PASSWORD) throw new Error('Set MEMBER_PASSWORD and PM_PASSWORD (the local perf seed passwords).');
+  if (!MEMBER_PASSWORD || !PM_PASSWORD) throw new Error('Set PERF_MEMBER_PASSWORD and PERF_PM_PASSWORD (the values the perf seed was run with).');
   return {
     memberToken: login(MEMBER, MEMBER_PASSWORD),
     pmToken: login(PM, PM_PASSWORD),

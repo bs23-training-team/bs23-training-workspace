@@ -61,12 +61,13 @@ Outputs: an HTML report (`results/<run>.html`) and a summary JSON (`results/<run
 
 A light steady run (5 VUs, 60 s) of the six endpoints of the latency work. It needs the local `bs23_perf`
 database, seeded with `pnpm --filter api db:seed:perf` (refuses any other database), and the API started on it
-(port 4100, `ATTENDANCE_DUMMY_BOOT=false`). The seed passwords are in `apps/api/prisma/seed/seed-perf.ts`.
+(port 4100, `ATTENDANCE_DUMMY_BOOT=false`). The seed needs `PERF_PM_PASSWORD` and `PERF_MEMBER_PASSWORD` (any local-only
+values you choose; the seed stops without them). Use the same two values for k6.
 Numbers and method: `LATENCY.md`.
 
 ```bash
 docker run --rm -i -v "$PWD/load-tests/k6:/scripts" \
   -e BASE_URL=http://host.docker.internal:4100 -e TRAINEE_ID=PERF0001 -e PM_EMAIL=perfpm@perf.test \
-  -e MEMBER_PASSWORD=<member password from seed-perf.ts> -e PM_PASSWORD=<PM password from seed-perf.ts> \
+  -e PERF_MEMBER_PASSWORD=<your value> -e PERF_PM_PASSWORD=<your value> \
   grafana/k6 run --summary-export=/scripts/results/latency.json /scripts/latency.js
 ```

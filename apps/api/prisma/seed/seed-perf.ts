@@ -1,5 +1,6 @@
 // Deterministic, idempotent seed for the LOCAL performance database `bs23_perf`.
 //
+//   PERF_PM_PASSWORD=<value> PERF_MEMBER_PASSWORD=<value> \
 //   DATABASE_URL=postgresql://<user>:<pass>@localhost:5433/bs23_perf \
 //   DIRECT_URL=postgresql://<user>:<pass>@localhost:5433/bs23_perf \
 //   pnpm --filter api db:seed:perf
@@ -17,6 +18,7 @@ import { createHash, randomBytes, scryptSync } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import type { Position, UserResource } from '../../src/generated/prisma/client.js';
+import { sectorAverages } from '../../src/modules/dashboard/dashboard.rules.js';
 
 const connectionString = process.env['DIRECT_URL'] ?? process.env['DATABASE_URL'];
 if (!connectionString) throw new Error('DATABASE_URL / DIRECT_URL is not set.');
@@ -37,9 +39,18 @@ const ASSIGNED = Math.min(num('PERF_ASSIGNED', 4), COURSES);
 const SPRINT_DAYS = num('PERF_SPRINT_DAYS', 60);
 const BASE = process.env['PERF_BASE_DATE'] ?? '2026-12-07';
 
-// Local-only test passwords. They exist only in this file and only in bs23_perf.
-export const PERF_PM = { pmId: 'PERFPM', email: 'perfpm@perf.test', password: 'PerfLocalPm#2026' };
-export const PERF_MEMBER = { userId: 'PERF0001', email: 'perf0001@perf.test', password: 'PerfLocalUser#2026' };
+// The two logins of the perf database. The passwords are NOT in this file: set PERF_PM_PASSWORD and
+// PERF_MEMBER_PASSWORD (any local-only value, it exists only in bs23_perf). Missing = the seed stops
+// before it touches the database. The values are never printed.
+const requiredEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set. Set PERF_PM_PASSWORD and PERF_MEMBER_PASSWORD for the perf seed.`);
+  return value;
+};
+const PERF_PM_PASSWORD = requiredEnv('PERF_PM_PASSWORD');
+const PERF_MEMBER_PASSWORD = requiredEnv('PERF_MEMBER_PASSWORD');
+export const PERF_PM = { pmId: 'PERFPM', email: 'perfpm@perf.test' };
+export const PERF_MEMBER = { userId: 'PERF0001', email: 'perf0001@perf.test' };
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
@@ -76,7 +87,7 @@ async function main(): Promise<void> {
   await prisma.credential.upsert({
     where: { pmId: PERF_PM.pmId },
     update: {},
-    create: { workspaceId, pmId: PERF_PM.pmId, passwordHash: hash(PERF_PM.password) },
+    create: { workspaceId, pmId: PERF_PM.pmId, passwordHash: hash(PERF_PM_PASSWORD) },
   });
 
   await prisma.skill.createMany({
@@ -85,7 +96,7 @@ async function main(): Promise<void> {
   });
 
   // Users: one password hash each is too slow for 300 users, so the member hash is made once and shared.
-  const memberHash = hash(PERF_MEMBER.password);
+  const memberHash = hash(PERF_MEMBER_PASSWORD);
   const ids = Array.from({ length: USERS }, (_, k) => k + 1);
   await prisma.user.createMany({
     data: ids.map((i) => ({
@@ -235,7 +246,7 @@ async function main(): Promise<void> {
   });
   const totalLessons = MODULES * LESSONS;
   const progress = assignments.flatMap(({ i, c }) => {
-    const done = ((i * 7 + c * 3) % (totalLessons + 1)) | 0;
+    const done = Math.trunc((i * 7 + c * 3) % (totalLessons + 1));
     return Array.from({ length: done }, (_, n) => {
       const m = Math.floor(n / LESSONS);
       const l = n % LESSONS;
@@ -317,6 +328,25 @@ async function main(): Promise<void> {
     ),
     skipDuplicates: true,
   });
+
+  // The API writes the CURRENT month's snapshot itself when it starts. Seed it here with the same function, so
+  // the data (and the snapshot tests, which do not start the API) are the same whether or not the API ran.
+  const activeUsers = await prisma.user.findMany({
+    where: { workspaceId, archivedAt: null },
+    select: { userId: true, position: true },
+  });
+  const evaluations = await prisma.expertiseVersion.findMany({
+    where: { workspaceId, status: 'SUBMITTED', userId: { in: activeUsers.map((u) => u.userId) } },
+    orderBy: { version: 'desc' },
+    select: { userId: true, score: true, total: true, marksObtained: true, totalMarks: true },
+  });
+  for (const { sector, avgScore } of sectorAverages(activeUsers, evaluations)) {
+    await prisma.sectorSnapshot.upsert({
+      where: { workspaceId_month_sector: { workspaceId, month: BASE.slice(0, 7), sector } },
+      create: { id: id('snapshot', BASE.slice(0, 7), sector), workspaceId, month: BASE.slice(0, 7), sector, avgScore },
+      update: { avgScore },
+    });
+  }
 
   // Sprint: SPRINT_DAYS days of history per user, three tasks a day. Weekends are left out.
   const sprintDays = Array.from({ length: SPRINT_DAYS }, (_, d) => -d).filter((offset) => {

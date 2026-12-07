@@ -1,0 +1,332 @@
+{
+  "items": [
+    {
+      "userId": "PERF0001",
+      "name": "Perf User 0001",
+      "email": "perf0001@perf.test",
+      "photoPath": null,
+      "position": "BACKEND",
+      "resource": "CENTRAL_RND",
+      "skills": [
+        "JavaScript",
+        "Node.js"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0002",
+      "name": "Perf User 0002",
+      "email": "perf0002@perf.test",
+      "photoPath": null,
+      "position": "FULLSTACK",
+      "resource": "INDUSTRIAL_ATTACHMENT",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0003",
+      "name": "Perf User 0003",
+      "email": "perf0003@perf.test",
+      "photoPath": null,
+      "position": "QA",
+      "resource": "SBU",
+      "skills": [
+        "Node.js",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 3: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0004",
+      "name": "Perf User 0004",
+      "email": "perf0004@perf.test",
+      "photoPath": null,
+      "position": "OTHER",
+      "customPosition": "Designer",
+      "resource": "TRAINEE",
+      "skills": [
+        "HTML & CSS",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0005",
+      "name": "Perf User 0005",
+      "email": "perf0005@perf.test",
+      "photoPath": null,
+      "position": "FRONTEND",
+      "resource": "CENTRAL_RND",
+      "skills": [
+        "JavaScript",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0006",
+      "name": "Perf User 0006",
+      "email": "perf0006@perf.test",
+      "photoPath": null,
+      "position": "BACKEND",
+      "resource": "INDUSTRIAL_ATTACHMENT",
+      "skills": [
+        "HTML & CSS",
+        "React"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 6: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0007",
+      "name": "Perf User 0007",
+      "email": "perf0007@perf.test",
+      "photoPath": null,
+      "position": "FULLSTACK",
+      "resource": "SBU",
+      "skills": [
+        "JavaScript",
+        "Node.js"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0008",
+      "name": "Perf User 0008",
+      "email": "perf0008@perf.test",
+      "photoPath": null,
+      "position": "QA",
+      "resource": "TRAINEE",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0009",
+      "name": "Perf User 0009",
+      "email": "perf0009@perf.test",
+      "photoPath": null,
+      "position": "OTHER",
+      "customPosition": "Designer",
+      "resource": "CENTRAL_RND",
+      "skills": [
+        "Node.js",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 9: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0010",
+      "name": "Perf User 0010",
+      "email": "perf0010@perf.test",
+      "photoPath": null,
+      "position": "FRONTEND",
+      "resource": "INDUSTRIAL_ATTACHMENT",
+      "skills": [
+        "HTML & CSS",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0011",
+      "name": "Perf User 0011",
+      "email": "perf0011@perf.test",
+      "photoPath": null,
+      "position": "BACKEND",
+      "resource": "SBU",
+      "skills": [
+        "JavaScript",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0012",
+      "name": "Perf User 0012",
+      "email": "perf0012@perf.test",
+      "photoPath": null,
+      "position": "FULLSTACK",
+      "resource": "TRAINEE",
+      "skills": [
+        "HTML & CSS",
+        "React"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 12: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0013",
+      "name": "Perf User 0013",
+      "email": "perf0013@perf.test",
+      "photoPath": null,
+      "position": "QA",
+      "resource": "CENTRAL_RND",
+      "skills": [
+        "JavaScript",
+        "Node.js"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0014",
+      "name": "Perf User 0014",
+      "email": "perf0014@perf.test",
+      "photoPath": null,
+      "position": "OTHER",
+      "customPosition": "Designer",
+      "resource": "INDUSTRIAL_ATTACHMENT",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0015",
+      "name": "Perf User 0015",
+      "email": "perf0015@perf.test",
+      "photoPath": null,
+      "position": "FRONTEND",
+      "resource": "SBU",
+      "skills": [
+        "Node.js",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 15: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0016",
+      "name": "Perf User 0016",
+      "email": "perf0016@perf.test",
+      "photoPath": null,
+      "position": "BACKEND",
+      "resource": "TRAINEE",
+      "skills": [
+        "HTML & CSS",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0017",
+      "name": "Perf User 0017",
+      "email": "perf0017@perf.test",
+      "photoPath": null,
+      "position": "FULLSTACK",
+      "resource": "CENTRAL_RND",
+      "skills": [
+        "JavaScript",
+        "Testing"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0018",
+      "name": "Perf User 0018",
+      "email": "perf0018@perf.test",
+      "photoPath": null,
+      "position": "QA",
+      "resource": "INDUSTRIAL_ATTACHMENT",
+      "skills": [
+        "HTML & CSS",
+        "React"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": "Feedback for user 18: steady progress.",
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0019",
+      "name": "Perf User 0019",
+      "email": "perf0019@perf.test",
+      "photoPath": null,
+      "position": "OTHER",
+      "customPosition": "Designer",
+      "resource": "SBU",
+      "skills": [
+        "JavaScript",
+        "Node.js"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    },
+    {
+      "userId": "PERF0020",
+      "name": "Perf User 0020",
+      "email": "perf0020@perf.test",
+      "photoPath": null,
+      "position": "FRONTEND",
+      "resource": "TRAINEE",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "onboardDate": "2026-08-09",
+      "departureDate": "2027-02-05",
+      "latestFeedback": null,
+      "managedByYou": true
+    }
+  ],
+  "total": 288,
+  "page": 1,
+  "pageSize": 20,
+  "totalPages": 15
+}

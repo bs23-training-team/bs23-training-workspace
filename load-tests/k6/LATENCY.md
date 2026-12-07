@@ -1,0 +1,43 @@
+# Latency work: p99 < 50 ms on six endpoints (local)
+
+Goal: p99 below 50 ms on `GET /dashboard/pm`, `/dashboard/me`, `/sprint/history`, `/sprint/summary`,
+`/learning/roadmap` and `/directory/users`, with no change to any response body.
+
+## How it is measured
+
+- Database: `bs23_perf`, local Postgres 18 in Docker (`localhost:5433`). Seeded by
+  `apps/api/prisma/seed/seed-perf.ts` (deterministic, idempotent, base date 2026-12-07).
+- API: `node dist/main` (production build, Node 26.13.0) on port 4100, started with
+  `ATTENDANCE_DUMMY_BOOT=false` so the dev attendance bootstrap writes nothing.
+- k6: `load-tests/k6/latency.js`, 5 VUs, 60 s, 0.1 s pause between iterations, one request to each of
+  the six endpoints per iteration (the PM and the member tokens are created once in `setup()`).
+  Each number below is the **median of 3 runs** of each percentile.
+- Queries per request: Prisma `query` events counted in test code only
+  (`apps/api/test/latency-query-count.e2e-spec.ts`). A Prisma query event is one SQL statement sent by the client.
+- Response check: `apps/api/test/latency-characterization.e2e-spec.ts` compares the full JSON of each
+  endpoint with fixtures in `apps/api/test/fixtures/latency/`, captured from the code before any change.
+  It calls the services directly with the clock frozen at the seed date (the controllers only pass the caller on).
+
+Machine: Apple M2 (8 cores), 8 GB RAM, Node v26.13.0, Postgres 18 (Docker), k6 in Docker (arm64).
+k6, the API and Postgres share this one laptop.
+
+Dataset: 1 workspace, 1 PM, 300 users (288 active), 8 courses x 4 modules x 5 lessons, 1,200 course
+assignments (4 per user), 11,574 lesson-progress rows, 16 question sets, about 400 attempts, 11,454 sprint
+submissions, 37,800 sprint tasks (60 days), 150 submitted skill evaluations, 30 recommendations.
+Not seeded: attendance, leave, course requests (the dashboards read them and see none).
+
+## Baseline
+
+| Endpoint | p50 ms | p90 ms | p99 ms | queries/request | p99 < 50 ms |
+|---|---|---|---|---|---|
+| GET /dashboard/pm | 4933.8 | 6098.3 | 7979.1 | 7216 | FAIL |
+| GET /dashboard/me | 30.8 | 39.6 | 93.6 | 34 | FAIL |
+| GET /sprint/history | 7.1 | 12.1 | 15.3 | 3 | pass |
+| GET /sprint/summary | 5.6 | 9.8 | 12.2 | 3 | pass |
+| GET /learning/roadmap | 18.2 | 27.0 | 32.3 | 25 | pass |
+| GET /directory/users | 11.3 | 20.3 | 42.9 | 5 | pass |
+
+Reading: with 300 users, `/dashboard/pm` runs 7,216 queries (one `getRoadmap` per user, and each
+`getRoadmap` runs about 6 queries per course). The other four endpoints already pass on this dataset in a
+quiet run; `/dashboard/me` p99 is partly the PM dashboard taking the CPU at the same time. The earlier
+numbers in the task (54-70 ms) came from the stress run with a 4-user dataset under load.

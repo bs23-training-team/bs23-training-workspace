@@ -44,19 +44,41 @@ export class LearningService {
             orderBy: { assignedAt: 'asc' },
         });
 
+        // Every course and every topic of the learner is read at once (a fixed number of queries,
+        // however many courses are assigned), then split by course.
+        const courseRows = await this.prisma.course.findMany({
+            where: {
+                id: { in: assignments.map((assignment) => assignment.courseId) },
+                workspaceId: actor.workspaceId,
+            },
+        });
+        const courseById = new Map(courseRows.map((course) => [course.id, course]));
+
+        const modules = courseRows.length
+            ? await this.prisma.courseModule.findMany({
+                  where: { courseId: { in: courseRows.map((course) => course.id) }, workspaceId: actor.workspaceId },
+                  orderBy: { order: 'asc' },
+              })
+            : [];
+        const allTopics = await this.buildTopics(actor, modules);
+        const topicsByCourse = new Map<string, RoadmapTopic[]>();
+        modules.forEach((module, index) => {
+            const list = topicsByCourse.get(module.courseId) ?? [];
+            list.push(allTopics[index]!);
+            topicsByCourse.set(module.courseId, list);
+        });
+
         const courses: RoadmapCourse[] = [];
 
         for (const assignment of assignments) {
-            const course = await this.prisma.course.findFirst({
-                where: { id: assignment.courseId, workspaceId: actor.workspaceId },
-            });
+            const course = courseById.get(assignment.courseId);
 
             // An assignment whose course is gone (or is in another workspace) is not shown.
             if (!course) {
                 continue;
             }
 
-            const topics = await this.getCourseTopics(actor, course.id);
+            const topics = topicsByCourse.get(course.id) ?? [];
 
             courses.push({
                 id: course.id,
@@ -646,6 +668,17 @@ export class LearningService {
             orderBy: { order: 'asc' },
         });
 
+        return this.buildTopics(actor, modules);
+    }
+
+    /**
+     * The topics (with lessons, prerequisites, state and progress) of the given modules, in the order of
+     * `modules`. The modules may belong to several courses: the reads are the same few queries either way.
+     */
+    private async buildTopics(
+        actor: LearnerActor,
+        modules: { id: string; title: string; description: string | null; order: number }[],
+    ): Promise<RoadmapTopic[]> {
         if (modules.length === 0) {
             return [];
         }

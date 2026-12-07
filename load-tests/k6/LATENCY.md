@@ -13,8 +13,8 @@ Goal: p99 below 50 ms on `GET /dashboard/pm`, `/dashboard/me`, `/sprint/history`
   the six endpoints per iteration (the PM and the member tokens are created once in `setup()`).
   Each number below is the **median of 3 runs** of each percentile.
 - Queries per request: Prisma `query` events counted in test code only
-  (`apps/api/test/latency-query-count.e2e-spec.ts`). A Prisma query event is one SQL statement sent by the client.
-- Response check: `apps/api/test/latency-characterization.e2e-spec.ts` compares the full JSON of each
+  (`apps/api/test/latency.e2e-spec.ts`). A Prisma query event is one SQL statement sent by the client.
+- Response check: `apps/api/test/latency.e2e-spec.ts` compares the full JSON of each
   endpoint with fixtures in `apps/api/test/fixtures/latency/`, captured from the code before any change.
   It calls the services directly with the clock frozen at the seed date (the controllers only pass the caller on).
 
@@ -78,3 +78,24 @@ repeated on a quiet machine before they are compared across PRs.
 
 Not changed on purpose (they return their rows, so a limit would change the API): the all-months
 `SectorSnapshot` list. Recommendation: bound it to the months the chart shows.
+
+## After PR3 (`/dashboard/me`: parallel reads, bulk roadmap)
+
+Changes: `getRoadmap` reads all assigned courses, modules, lessons, prerequisites, topic states and
+progress in a fixed set of queries (it ran about 6 per course); `traineeDashboard` starts the user, roadmap,
+lesson-quiz, question-set and attempt reads together (`Promise.all`) instead of in two sequential rounds.
+`/learning/roadmap` gets the same speed-up because it uses `getRoadmap`. Response bodies unchanged (fixtures pass).
+The two perf e2e specs were merged into `apps/api/test/latency.e2e-spec.ts`: the query-count test creates
+temporary users, and two files running in parallel changed the directory list under the snapshot test.
+
+| Endpoint | p50 ms | p90 ms | p99 ms | queries/request | p99 < 50 ms |
+|---|---|---|---|---|---|
+| GET /dashboard/pm | 66.9 | 85.6 | 231.1 | 17 | FAIL |
+| GET /dashboard/me | 11.5 | 18.7 | 41.8 | 16 | pass |
+| GET /sprint/history | 5.1 | 7.7 | 16.2 | 3 | pass |
+| GET /sprint/summary | 4.9 | 7.4 | 16.1 | 3 | pass |
+| GET /learning/roadmap | 7.6 | 11.5 | 18.9 | 7 | pass |
+| GET /directory/users | 12.5 | 18.5 | 42.6 | 5 | pass |
+
+Host load average was still 14-16 on 8 cores during these runs (macOS background processes), so the margins
+are thin and the p99 values are noisy.

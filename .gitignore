@@ -159,3 +159,6 @@ Thumbs.db
 *.orig
 *.rej
 *.tmp
+
+# k6 load test results
+load-tests/k6/results/

@@ -7,7 +7,7 @@ Run on 2026-12-07 against the local API. Scripts: `smoke.js`, `load.js`, `stress
 - **Smoke (1 VU) and load (20 VUs): pass.** Every threshold held, 0 failed requests.
 - **Stress: 0 failed requests at every step, but the latency thresholds failed.** The API kept answering with 200s up to 1000 VUs. It never reached the 5% error abort, so the run completed.
 - **Highest step where all thresholds still held: 100 VUs.** At 250 VUs the overall p99 went over 500 ms (11 of 12 ten-second windows), and p90 went over 200 ms. 250 VUs is the first failing step.
-- **What failed first: API latency, with the API process using a full CPU core.** At 100 VUs the API process used about 40% of a core and Postgres about 110%. By 250 VUs the API process sat at 93-100% of a core (Node runs this code on one thread) and throughput stopped growing at about 900 requests per second. At 500 and 1000 VUs the host load average reached 10-11 on 8 cores, so the laptop itself was also saturated, and throughput fell to about 750-780 requests per second. No errors appeared at any step, only queueing.
+- **What failed first: API latency, not errors, and the laptop's CPU was already full at that point.** At 100 VUs the load average was about 7 on 8 cores, the API process about 54% of a core and Postgres about 90%. At 250 VUs, the first failing step, the load average reached 10.4 (more runnable work than cores), Postgres used about 140% of a core, and the Node process was at 70% median and up to 95% of one core. Throughput peaked at about 900 requests per second in that step and then fell to about 750-780 at 500 and 1000 VUs, while latency kept rising. Memory was never the limit. From 500 VUs on the API process sat at about one full core (it is single-threaded). Because k6, Docker, Postgres and the API share the same 8 cores, I cannot say how much of the 250 VU limit is the API itself and how much is the shared laptop. No request failed at any step.
 - This is a baseline for this laptop and this tiny dataset. It is not a statement about production capacity (see caveats).
 
 ## Environment
@@ -100,15 +100,15 @@ Per step (median over the 10-second windows of the step; from the HTML dashboard
 | 500 VUs | 752 | 368 ms | 1.16 s | 2.24 s | 4.38 s | 12 of 12 | no |
 | 1000 VUs | 782 | 842 ms | 2.22 s | 4.68 s | 8.15 s | 12 of 12 | no |
 
-Resource samples during the run (about once a minute):
+Resource samples during the run (every ~16 s, so 7 to 8 samples per step; the API figure is `ps` CPU for the Node process, where 100% is one core, and `ps` on macOS averages over a short past window so it lags):
 
-| Time into run | VUs | API process CPU | API memory | Postgres CPU | Host load average (8 cores) |
-|---|---|---|---|---|---|
-| 1 min | 50 | 30% | 179 MB | 43% | 5.5 |
-| 2 min | 100 | 40% | 166 MB | 112% | 3.8 |
-| 3 min | 250 | 93% | 440 MB | 79% | 6.8 |
-| 5 min | 500 | 95% | 368 MB | 138% | 8.9 |
-| 7 min | 1000 | 99-121% | 275-453 MB | 126-181% | 10.7-11.2 |
+| Step | API process CPU (median, max) | API memory (max) | Postgres container CPU (median, max) | Host load average (max, 8 cores) |
+|---|---|---|---|---|
+| 50 VUs | 38% (max 75%) | 297 MB | 44% (max 55%) | 5.5 |
+| 100 VUs | 54% (max 93%) | 440 MB | 89% (max 121%) | 6.8 |
+| 250 VUs | 70% (max 95%) | 434 MB | 138% (max 166%) | 10.4 |
+| 500 VUs | 99% (max 146%) | 591 MB | 141% (max 158%) | 10.8 |
+| 1000 VUs | 103% (max 126%) | 467 MB | 148% (max 181%) | 11.4 |
 
 Memory was never the limit (Postgres stayed near 100 MB; the API stayed under 460 MB).
 

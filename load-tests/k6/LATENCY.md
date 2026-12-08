@@ -99,3 +99,53 @@ temporary users, and two files running in parallel changed the directory list un
 
 Host load average was still 14-16 on 8 cores during these runs (macOS background processes), so the margins
 are thin and the p99 values are noisy.
+
+## After PR4 (plans for the other four endpoints: no index needed)
+
+Plans: `plans/before.txt` (the SQL of the four endpoints, as the API sends it) and `plans/after-analyze.txt`
+(same SQL after `ANALYZE`; no index was added, so this is the only "after"). Every statement runs in
+0.03-0.23 ms. The large tables (`SprintTask` 37,800 rows, `SprintSubmission` 11,454, `LessonProgress` 11,574)
+are all read through an existing index (`SprintTask_userId_date_idx`, `SprintSubmission_userId_date_key`,
+`LessonProgress_userId_lessonId_key`). The only sequential scans are on tiny tables (`User` 288 rows,
+`LessonContent` 160, `UserSkill`), where a scan is the cheaper plan. **So no migration is part of PR4**: an
+index would not make any of these four endpoints faster, and the rule was to add one only where a plan
+shows a scan or sort on a large table.
+
+One real finding: the bulk seed left the tables without planner statistics, so the PM-dashboard progress query
+(`plans/before-pm-progress.txt`) got a nested loop over `LessonProgress` (11 ms). After `ANALYZE` it uses one
+sequential scan (6 ms, `plans/after-analyze-pm-progress.txt`). A trial composite index
+`("workspaceId","userId","lessonId")` on `LessonProgress` was not chosen by the planner either way (tested inside
+a rolled-back transaction). The seed now runs `ANALYZE` at the end.
+
+| Endpoint | p50 ms | p90 ms | p99 ms | queries/request | p99 < 50 ms |
+|---|---|---|---|---|---|
+| GET /dashboard/pm | 62.4 | 77.6 | 144.9 | 17 | FAIL |
+| GET /dashboard/me | 10.7 | 15.6 | 36.1 | 16 | pass |
+| GET /sprint/history | 4.8 | 6.7 | 13.3 | 3 | pass |
+| GET /sprint/summary | 4.9 | 7.0 | 15.2 | 3 | pass |
+| GET /learning/roadmap | 7.1 | 9.6 | 17.4 | 7 | pass |
+| GET /directory/users | 11.7 | 17.6 | 30.4 | 5 | pass |
+
+(Same code as PR3; the difference is fresh statistics and a calmer machine, load average 7-12 instead of 14-16.)
+
+Recommendations, not done (they change the API or need an extension):
+- `/directory/users`: the name/ID search is `ILIKE '%text%'`, which no btree index serves. At far more than a few
+  thousand users it needs `pg_trgm`; and the list should be paged by cursor. Both are API/extension changes.
+- `SectorSnapshot` is read for all months; bound it to the months the chart shows.
+
+## Phase 5: what the guard costs (no change made)
+
+`/dashboard/pm` is the only endpoint still above 50 ms. `latency.js` runs it next to five other requests, so
+its p99 includes waiting for the single Node thread. `floor.js` (5 VUs, 20 s each, one after the other, alone):
+
+| Request | p50 | p90 | p99 |
+|---|---|---|---|
+| GET /health/live (no sign-in, no database) | 0.32 ms | 0.49 ms | 1.23 ms |
+| GET /notifications/unread-count (sign-in check + 1 count query) | 2.91 ms | 3.68 ms | 6.26 ms |
+| GET /dashboard/pm, alone | 59.98 ms | 70.48 ms | 92.24 ms |
+
+An authenticated request costs about 2.6 ms more than the bare HTTP floor. That includes the guard's session
+lookup and one count query, so the guard's share is at most 2.6 ms of any endpoint. It is not what keeps
+`/dashboard/pm` above 50 ms: even alone it takes 60 ms at p50. In process, `getContentProgress` is about 10-16 ms
+and the attendance days about 8 ms of a 39 ms call; the rest is Node work on about 1,200 assignments, 288 users
+and 150 evaluations. Whether to cache sessions is the team lead's decision.

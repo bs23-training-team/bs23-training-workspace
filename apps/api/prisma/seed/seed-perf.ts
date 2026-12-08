@@ -387,6 +387,9 @@ async function main(): Promise<void> {
     });
   }
 
+  // Fresh statistics: without them the planner guesses 1 row for joins and picks nested loops.
+  await prisma.$executeRawUnsafe('ANALYZE');
+
   console.log(
     `Perf seed done on bs23_perf: ${USERS} users, ${COURSES} courses, ${assignments.length} assignments, ` +
       `${progress.length} lesson-progress rows, ${submissions.length} submissions, ${tasks.length} tasks. Base date ${BASE}.`,

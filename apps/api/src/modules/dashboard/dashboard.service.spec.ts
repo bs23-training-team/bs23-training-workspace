@@ -32,12 +32,12 @@ const course = (id: string, contentPct: number, over: Partial<RoadmapCourse> = {
 function setup() {
   const many = () => vi.fn().mockResolvedValue([]);
   const prisma = {
-    user: { findMany: many(), findFirst: vi.fn().mockResolvedValue(person('BS0001')) },
+    user: { findMany: many(), groupBy: many(), findFirst: vi.fn().mockResolvedValue(person('BS0001')) },
     recommendation: { count: vi.fn().mockResolvedValue(0) },
     courseRequest: { count: vi.fn().mockResolvedValue(0) },
     sprintSubmission: { findMany: many() },
     courseAssignment: { findMany: many() },
-    attempt: { findMany: many() },
+    attempt: { findMany: many(), groupBy: many() },
     expertiseVersion: { findMany: many() },
     sectorSnapshot: { findMany: many() },
     questionSet: { findMany: many() },
@@ -47,7 +47,10 @@ function setup() {
     identityMapping: { findMany: many() },
     syncRun: { findFirst: vi.fn().mockResolvedValue(null) },
   };
-  const learning = { getRoadmap: vi.fn().mockResolvedValue({ courses: [], overall: { contentPct: 0, masteryPct: 0 } }) };
+  const learning = {
+    getRoadmap: vi.fn().mockResolvedValue({ courses: [], overall: { contentPct: 0, masteryPct: 0 } }),
+    getContentProgress: vi.fn().mockResolvedValue(new Map<string, number>()),
+  };
   const lessonQuizzes = {
     summaryOf: vi.fn().mockResolvedValue({ quizzesTaken: 0, attempts: 0, averageBestPct: null, items: [] }),
   };
@@ -131,8 +134,14 @@ describe('DashboardService.pmDashboard', () => {
       { id: 's2', courseId: 'c2' },
       { id: 's3', courseId: 'c3' },
     ]);
-    prisma.attempt.findMany.mockResolvedValue([{ userId: 'BS0001', questionSetId: 's1' }]);
-    learning.getRoadmap.mockResolvedValue({ courses: [course('c1', 100), course('c2', 0), course('c3', 40)] });
+    prisma.attempt.groupBy.mockResolvedValue([{ userId: 'BS0001', questionSetId: 's1' }]);
+    learning.getContentProgress.mockResolvedValue(
+      new Map([
+        ['BS0001:c1', 100],
+        ['BS0001:c2', 0],
+        ['BS0001:c3', 40],
+      ]),
+    );
 
     const result = await service.pmDashboard(PM);
 
@@ -173,9 +182,7 @@ describe('DashboardService.pmDashboard', () => {
   it('counts every user of the workspace in sector growth, but only the PM’s own elsewhere', async () => {
     const { service, prisma } = setup();
     // The PM manages nobody; another PM has one QA user.
-    prisma.user.findMany.mockImplementation(async ({ where }: { where: { pmId?: string } }) =>
-      where.pmId ? [] : [{ position: 'QA' }],
-    );
+    prisma.user.groupBy.mockResolvedValue([{ position: 'QA', _count: { _all: 1 } }]);
 
     const result = await service.pmDashboard(PM);
 

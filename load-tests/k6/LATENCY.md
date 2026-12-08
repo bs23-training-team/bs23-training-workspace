@@ -50,3 +50,31 @@ Reading: with 300 users, `/dashboard/pm` runs 7,216 queries (one `getRoadmap` pe
 `getRoadmap` runs about 6 queries per course). The other four endpoints already pass on this dataset in a
 quiet run; `/dashboard/me` p99 is partly the PM dashboard taking the CPU at the same time. The earlier
 numbers in the task (54-70 ms) came from the stress run with a 4-user dataset under load.
+
+## After PR2 (`/dashboard/pm`: no N+1)
+
+Change: the per-user `getRoadmap` loop is replaced by `LearningService.getContentProgress`, one SQL
+statement that counts lessons and completed lessons per assignment in the database. The attempt list and the
+workspace user list (only used for counts) became `groupBy`. Response bodies are unchanged (all fixtures pass).
+
+| Endpoint | p50 ms | p90 ms | p99 ms | queries/request | p99 < 50 ms |
+|---|---|---|---|---|---|
+| GET /dashboard/pm | 69.9 | 143.1 | 220.5 | 17 | FAIL |
+| GET /dashboard/me | 20.3 | 40.2 | 112.0 | 34 | FAIL |
+| GET /sprint/history | 5.3 | 10.7 | 40.0 | 3 | pass |
+| GET /sprint/summary | 4.3 | 8.7 | 44.7 | 3 | pass |
+| GET /learning/roadmap | 16.5 | 28.1 | 86.7 | 25 | FAIL |
+| GET /directory/users | 13.3 | 23.0 | 75.1 | 5 | FAIL |
+
+`/dashboard/pm`: 7,216 -> 17 queries, p99 7,979 -> 220 ms (p50 4,934 -> 70 ms). It does not reach 50 ms yet; it
+still reads about 1,200 assignments, 288 users and 150 evaluations per request. The query count no longer
+grows with the number of users (test: 10 users and 100 users run the same number of queries).
+
+Measurement caveat: during these runs the laptop's load average was 14-34 on 8 cores (macOS background
+processes: appinstalld, syspolicyd and VS Code were using CPU), so every p99 here is inflated and noisy. The
+other five endpoints did not change in this PR; their p99 moved only because of that noise and because the PM
+dashboard, the heaviest request, runs at the same time in the same single Node process. The numbers must be
+repeated on a quiet machine before they are compared across PRs.
+
+Not changed on purpose (they return their rows, so a limit would change the API): the all-months
+`SectorSnapshot` list. Recommendation: bound it to the months the chart shows.

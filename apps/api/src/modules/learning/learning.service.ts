@@ -80,6 +80,66 @@ export class LearningService {
         };
     }
 
+    /**
+     * The content progress (0-100) of many assigned courses, for the PM dashboard, in ONE query that
+     * counts in the database (not one roadmap per learner, and not every progress row sent to Node).
+     * The key is `<userId>:<courseId>`.
+     *
+     * Same rule as `getRoadmap`: the lessons of the course's topics in the workspace, and the share of them
+     * that the learner has completed, rounded. A course that is not in the workspace has no entry.
+     */
+    async getContentProgress(
+        workspaceId: string,
+        assignments: { userId: string; courseId: string }[],
+    ): Promise<Map<string, number>> {
+        const progress = new Map<string, number>();
+
+        if (assignments.length === 0) {
+            return progress;
+        }
+
+        const userIds = [...new Set(assignments.map((assignment) => assignment.userId))];
+
+        const rows = await this.prisma.$queryRaw<
+            { userId: string; courseId: string; total: bigint; done: bigint }[]
+        >`
+            WITH lessons AS (
+                SELECT m."courseId", l."id"
+                FROM "CourseModule" m
+                JOIN "LessonContent" l ON l."moduleId" = m."id" AND l."workspaceId" = ${workspaceId}
+                WHERE m."workspaceId" = ${workspaceId}
+            ),
+            totals AS (
+                SELECT "courseId", COUNT(*) AS n FROM lessons GROUP BY "courseId"
+            ),
+            done AS (
+                SELECT lp."userId", ls."courseId", COUNT(*) AS n
+                FROM "LessonProgress" lp
+                JOIN lessons ls ON ls."id" = lp."lessonId"
+                WHERE lp."workspaceId" = ${workspaceId} AND lp."userId" = ANY(${userIds})
+                GROUP BY lp."userId", ls."courseId"
+            )
+            SELECT a."userId", a."courseId",
+                   COALESCE(t.n, 0) AS total,
+                   COALESCE(d.n, 0) AS done
+            FROM "CourseAssignment" a
+            JOIN "Course" c ON c."id" = a."courseId" AND c."workspaceId" = ${workspaceId}
+            LEFT JOIN totals t ON t."courseId" = a."courseId"
+            LEFT JOIN done d ON d."userId" = a."userId" AND d."courseId" = a."courseId"
+            WHERE a."workspaceId" = ${workspaceId} AND a."userId" = ANY(${userIds})
+        `;
+
+        for (const row of rows) {
+            const total = Number(row.total);
+            progress.set(
+                `${row.userId}:${row.courseId}`,
+                total > 0 ? Math.round((Number(row.done) / total) * 100) : 0,
+            );
+        }
+
+        return progress;
+    }
+
     /** One assigned course of the learner, with its topics, lessons and progress. */
     async getCourse(actor: LearnerActor, courseId: string): Promise<RoadmapCourse> {
         await this.requireAssignedCourse(actor, courseId);

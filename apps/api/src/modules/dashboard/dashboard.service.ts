@@ -68,7 +68,7 @@ export class DashboardService {
         select: { userId: true },
       }),
       this.prisma.courseAssignment.findMany({ where: mine, select: { userId: true, courseId: true, dueDate: true } }),
-      this.prisma.attempt.findMany({ where: mine, select: { userId: true, questionSetId: true } }),
+      this.prisma.attempt.groupBy({ by: ['userId', 'questionSetId'], where: mine }),
       this.prisma.expertiseVersion.findMany({
         where: { ...mine, status: 'SUBMITTED' },
         orderBy: { version: 'desc' },
@@ -80,7 +80,7 @@ export class DashboardService {
       }),
       this.prisma.publicHoliday.findFirst({ where: { workspaceId, date: ymdToDate(today) }, select: { id: true } }),
       this.attendance.days(workspaceId, active, today, today),
-      this.prisma.user.findMany({ where: { workspaceId, archivedAt: null }, select: { position: true } }),
+      this.prisma.user.groupBy({ by: ['position'], where: { workspaceId, archivedAt: null }, _count: { _all: true } }),
     ]);
 
     const questionSets = await this.prisma.questionSet.findMany({
@@ -88,12 +88,8 @@ export class DashboardService {
       select: { id: true, courseId: true },
     });
 
-    // Course progress is the learning module's rule, which answers for one learner at a time.
-    const progress = new Map<string, number>();
-    for (const userId of new Set(assignments.map((a) => a.userId))) {
-      const roadmap = await this.learning.getRoadmap({ role: 'USER', userId, workspaceId });
-      for (const course of roadmap.courses) progress.set(`${userId}:${course.id}`, course.progress.contentPct);
-    }
+    // Course progress is the learning module's rule; it answers for all the assignments in a few queries.
+    const progress = await this.learning.getContentProgress(workspaceId, assignments);
 
     const attempted = new Set(attempts.map((a) => `${a.userId}:${a.questionSetId}`));
     const exams = { submitted: 0, inProgress: 0, overdue: 0 };
@@ -108,11 +104,14 @@ export class DashboardService {
       }
     }
 
-    const countBySector = (list: { position: string }[]) =>
+    const countBySector = (list: { position: string; count: number }[]) =>
       Object.fromEntries(
-        SECTORS.map((sector) => [sector, list.filter((u) => sectorOf(u.position) === sector).length]),
+        SECTORS.map((sector) => [
+          sector,
+          list.filter((u) => sectorOf(u.position) === sector).reduce((sum, u) => sum + u.count, 0),
+        ]),
       ) as Record<DashboardSector, number>;
-    const usersPerSector = countBySector(active);
+    const usersPerSector = countBySector(active.map((u) => ({ position: u.position, count: 1 })));
 
     const eligible = active.filter((u) => ymd(u.onboardDate) <= today);
     const submitted = new Set(submissions.map((s) => s.userId));
@@ -147,7 +146,7 @@ export class DashboardService {
       sprint: { done, notDone: eligible.length - done, eligible: eligible.length },
       growth: sectorGrowth(
         snapshots.map((s) => ({ month: s.month, sector: s.sector, avgScore: Number(s.avgScore) })),
-        countBySector(everyone),
+        countBySector(everyone.map((row) => ({ position: row.position, count: row._count._all }))),
       ),
     };
   }

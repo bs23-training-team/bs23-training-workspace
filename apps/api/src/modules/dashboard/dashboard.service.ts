@@ -156,22 +156,29 @@ export class DashboardService {
     const today = todayDhaka(this.now());
     const monthStart = `${today.slice(0, 7)}-01`;
 
-    const user = await this.prisma.user.findFirst({
-      where: { userId, workspaceId },
-      select: { userId: true, attendanceMode: true, onboardDate: true, departureDate: true },
-    });
-    if (!user) throw new NotFoundException('User not found.');
-
-    const [roadmap, attendanceDays, lessonQuizzes] = await Promise.all([
+    // Nothing below depends on another read except the attendance days, which need the user's dates:
+    // so the user, the roadmap, the lesson quizzes, the question sets and the attempts all start together.
+    const userRead = Promise.resolve(
+      this.prisma.user.findFirst({
+        where: { userId, workspaceId },
+        select: { userId: true, attendanceMode: true, onboardDate: true, departureDate: true },
+      }),
+    );
+    const attendanceRead = userRead.then((found) =>
+      found ? this.attendance.days(workspaceId, [found], monthStart, today) : null,
+    );
+    const [user, roadmap, attendanceDays, lessonQuizzes, assignedSets, attempts] = await Promise.all([
+      userRead,
       this.learning.getRoadmap({ role: 'USER', userId, workspaceId }),
-      this.attendance.days(workspaceId, [user], monthStart, today),
+      attendanceRead,
       this.lessonQuizzes.summaryOf({ role: 'USER', userId, workspaceId }),
-    ]);
-    const courses = roadmap.courses;
-
-    const [sets, attempts] = await Promise.all([
+      // The sets of the courses assigned to the caller; the roadmap below keeps only the ones it shows.
       this.prisma.questionSet.findMany({
-        where: { workspaceId, courseId: { in: courses.map((c) => c.id) }, approvedAt: { not: null } },
+        where: {
+          workspaceId,
+          approvedAt: { not: null },
+          course: { workspaceId, courseAssignments: { some: { userId, workspaceId } } },
+        },
         orderBy: { createdAt: 'asc' },
         select: { id: true, courseId: true, title: true },
       }),
@@ -180,6 +187,9 @@ export class DashboardService {
         select: { questionSetId: true, status: true, finalScore: true, objectiveScore: true, objectiveTotal: true },
       }),
     ]);
+    if (!user || !attendanceDays) throw new NotFoundException('User not found.');
+    const courses = roadmap.courses;
+    const sets = assignedSets;
 
     const inProgress = courses.filter((c) => c.progress.contentPct > 0 && c.progress.contentPct < 100);
     const currentCourse = [...inProgress].sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))[0];

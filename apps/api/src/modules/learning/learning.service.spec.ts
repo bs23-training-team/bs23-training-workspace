@@ -9,7 +9,7 @@ const LEARNER = { role: 'USER', userId: 'BS23001', workspaceId: 'ws1' } as const
 describe('LearningService', () => {
     const prisma = {
         courseAssignment: { findMany: vi.fn(), findFirst: vi.fn() },
-        course: { findFirst: vi.fn() },
+        course: { findFirst: vi.fn(), findMany: vi.fn() },
         courseModule: { findMany: vi.fn(), findFirst: vi.fn() },
         lessonContent: { findMany: vi.fn(), findFirst: vi.fn() },
         modulePrerequisite: { findMany: vi.fn() },
@@ -106,6 +106,7 @@ describe('LearningService', () => {
         prisma.courseAssignment.findMany.mockResolvedValue([assignment()]);
         prisma.courseAssignment.findFirst.mockResolvedValue(assignment());
         prisma.course.findFirst.mockResolvedValue(course());
+        prisma.course.findMany.mockResolvedValue([course()]);
         prisma.courseModule.findMany.mockResolvedValue([module()]);
         prisma.courseModule.findFirst.mockResolvedValue(module());
         prisma.lessonContent.findMany.mockResolvedValue([lesson()]);
@@ -231,8 +232,38 @@ describe('LearningService', () => {
             expect(roadmap.courses[0].topics[0].completed).toBe(true);
         });
 
+        it('reads many courses with the same number of queries as one', async () => {
+            prisma.courseAssignment.findMany.mockResolvedValue([
+                assignment(),
+                assignment({ id: 'a2', courseId: 'c2', assignedAt: new Date('2026-11-02T00:00:00Z') }),
+                assignment({ id: 'a3', courseId: 'c3', assignedAt: new Date('2026-11-03T00:00:00Z') }),
+            ]);
+            prisma.course.findMany.mockResolvedValue([
+                course(),
+                course({ id: 'c2', title: 'Two', slug: 'two' }),
+                course({ id: 'c3', title: 'Three', slug: 'three' }),
+            ]);
+            prisma.courseModule.findMany.mockResolvedValue([
+                module(),
+                module({ id: 'm2', courseId: 'c2', title: 'Second' }),
+            ]);
+            prisma.lessonContent.findMany.mockResolvedValue([lesson(), lesson({ id: 'l2', moduleId: 'm2' })]);
+
+            const roadmap = await service.getRoadmap(LEARNER);
+
+            expect(roadmap.courses.map((c) => [c.id, c.topics.map((t) => t.id)])).toEqual([
+                ['c1', ['m1']],
+                ['c2', ['m2']],
+                ['c3', []],
+            ]);
+            expect(prisma.course.findMany).toHaveBeenCalledTimes(1);
+            expect(prisma.courseModule.findMany).toHaveBeenCalledTimes(1);
+            expect(prisma.lessonContent.findMany).toHaveBeenCalledTimes(1);
+            expect(prisma.lessonProgress.findMany).toHaveBeenCalledTimes(1);
+        });
+
         it('leaves out an assignment whose course is not in the workspace', async () => {
-            prisma.course.findFirst.mockResolvedValue(null);
+            prisma.course.findMany.mockResolvedValue([]);
 
             const roadmap = await service.getRoadmap(LEARNER);
 

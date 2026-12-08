@@ -175,7 +175,7 @@ suite('content progress equals the roadmap content percentage (real PostgreSQL)'
     expect(await pct(a2)).toEqual([33]); // 1 of 3 rounds down
     expect(await pct(a3)).toEqual([100]);
     expect(await pct(a4)).toEqual([67]); // 2 of 3 rounds up; the foreign rows and lessons do not count
-    expect((await pct(a5)).sort()).toEqual([0, 0, 100]); // empty module, no modules, unapproved with 1 of 1 done
+    expect((await pct(a5)).sort((a, b) => a - b)).toEqual([0, 0, 100]); // empty module, no modules, unapproved with 1 of 1 done
     expect([...bulk.keys()].some((k) => k.startsWith(`${a5}:`) && k.endsWith(':nope'))).toBe(false);
     expect(bulk.size).toBe((await pairsOf(wsA, learnersA)).length - 1); // the course of workspace B has no entry
     const b = await service.getContentProgress(wsB, await pairsOf(wsB, [learnerB]));

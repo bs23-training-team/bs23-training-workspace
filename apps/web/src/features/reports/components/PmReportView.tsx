@@ -24,6 +24,12 @@ import { VisualSummaryCard } from './VisualSummaryCard';
 import { ReportSectionItem } from './ReportSectionItem';
 import { SectionNav } from './SectionNav';
 import { EmailHistoryModal } from './EmailHistoryModal';
+import {
+  canRequestReport,
+  pickSelectedUser,
+  pmReportScreen,
+  type UsersStatus,
+} from '../userSelection';
 
 const PERIOD_LABELS: Record<ReportPeriodType, string> = {
   WEEKLY: 'Weekly',
@@ -62,7 +68,8 @@ function daysAgoIso(days: number): string {
 
 export function PmReportView() {
   const [users, setUsers] = useState<UserListItem[]>([]);
-  const [userId, setUserId] = useState('BS23001');
+  const [userId, setUserId] = useState('');
+  const [usersStatus, setUsersStatus] = useState<UsersStatus>('loading');
   const [periodType, setPeriodType] = useState<ReportPeriodType>('WEEKLY');
   const [periodStart, setPeriodStart] = useState(() => daysAgoIso(6));
   const [periodEnd, setPeriodEnd] = useState(() => todayIso());
@@ -120,12 +127,13 @@ export function PmReportView() {
     let active = true;
     listManagedUsers()
       .then((managed) => {
-        if (!active || managed.length === 0) return;
+        if (!active) return;
         setUsers(managed);
-        setUserId((prev) => (managed.some((u) => u.userId === prev) ? prev : managed[0]!.userId));
+        setUserId((prev) => pickSelectedUser(managed, prev));
+        setUsersStatus('ready');
       })
       .catch(() => {
-        // Fallback to default userId input if directory fetch fails.
+        if (active) setUsersStatus('error');
       });
     return () => {
       active = false;
@@ -133,7 +141,7 @@ export function PmReportView() {
   }, []);
 
   const fetchCurrentReport = useCallback(async () => {
-    if (!userId.trim()) return;
+    if (!canRequestReport(userId)) return;
     setManualLoading(true);
     setStatusMessage(null);
     try {
@@ -158,7 +166,7 @@ export function PmReportView() {
   }, [userId, periodType, periodStart, periodEnd, queryKey]);
 
   useEffect(() => {
-    if (!userId.trim()) return;
+    if (!canRequestReport(userId)) return;
     let active = true;
 
     getPmReport({
@@ -238,6 +246,7 @@ export function PmReportView() {
   };
 
   const getOrCreateReportId = async (): Promise<string> => {
+    if (!canRequestReport(userId)) throw new Error('Select a user first.');
     if (reportData?.report?.id) {
       return reportData.report.id;
     }
@@ -348,6 +357,8 @@ export function PmReportView() {
   };
 
   const isReadOnly = selectedVersionId !== null;
+  const screen = pmReportScreen(usersStatus, users);
+  const hasUser = canRequestReport(userId);
 
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6 print:max-w-none print:p-0">
@@ -371,8 +382,27 @@ export function PmReportView() {
         outsidePeriodReason={reportData?.period.outsidePeriodReason}
         isPmView={true}
         loading={loading || versionLoading}
+        disabled={!hasUser}
       />
 
+      {screen !== 'report' ? (
+        <div
+          role="status"
+          className="no-print bg-white border border-gray-200 rounded-lg p-8 shadow-sm text-center text-sm text-gray-600"
+        >
+          {screen === 'loading' && 'Loading users...'}
+          {screen === 'empty' && (
+            <>
+              <p className="font-semibold text-gray-900">No users yet</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Users you manage will appear here, and you can then build their report.
+              </p>
+            </>
+          )}
+          {screen === 'error' && 'Could not load the user list. Reload the page to try again.'}
+        </div>
+      ) : (
+      <>
       {/* Status banner */}
       {statusMessage && (
         <div
@@ -431,7 +461,8 @@ export function PmReportView() {
             <button
               type="button"
               onClick={() => setIsEmailModalOpen(true)}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors"
+              disabled={!hasUser}
+              className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
             >
               Email Report ({reportData?.mailDeliveries.length ?? 0})
             </button>
@@ -439,7 +470,7 @@ export function PmReportView() {
             <button
               type="button"
               onClick={handleMakePdf}
-              disabled={pdfGenerating}
+              disabled={pdfGenerating || !hasUser}
               className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
             >
               {pdfGenerating ? 'Generating PDF...' : 'Make PDF'}
@@ -450,7 +481,7 @@ export function PmReportView() {
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  disabled={saving}
+                  disabled={saving || !hasUser}
                   className="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-4 py-2 rounded transition-colors disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Draft'}
@@ -459,7 +490,7 @@ export function PmReportView() {
                 <button
                   type="button"
                   onClick={handlePublish}
-                  disabled={publishing}
+                  disabled={publishing || !hasUser}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-5 py-2 rounded transition-colors disabled:opacity-50"
                 >
                   {publishing ? 'Publishing...' : 'Publish Report'}
@@ -490,6 +521,9 @@ export function PmReportView() {
         {/* Section Navigation Index on the Right */}
         <SectionNav />
       </div>
+
+      </>
+      )}
 
       {/* Email History & Composer Modal */}
       {isEmailModalOpen && (

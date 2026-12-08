@@ -21,6 +21,8 @@ interface ReportHeaderProps {
   outsidePeriodReason?: string | null;
   isPmView?: boolean;
   loading?: boolean;
+  /** True when no user is selected: the Fetch button is disabled. */
+  disabled?: boolean;
 }
 
 export function ReportHeader({
@@ -42,6 +44,7 @@ export function ReportHeader({
   outsidePeriodReason,
   isPmView = true,
   loading = false,
+  disabled = false,
 }: ReportHeaderProps) {
   const isFullPeriod = periodType === 'FULL';
 
@@ -55,7 +58,7 @@ export function ReportHeader({
             {isPmView ? 'Training Report Management' : 'My Training Reports'}
           </h1>
           <p className="text-sm text-gray-500">
-            {userName ? `User: ${userName} (${userId})` : `Viewing report for ${userId}`}
+            {userName ? `User: ${userName} (${userId})` : userId ? `Viewing report for ${userId}` : 'No user selected'}
           </p>
           <p className="hidden print:block text-xs text-gray-600 mt-1">
             Period: {periodType} ({periodStart} – {periodEnd}) ·{' '}
@@ -101,7 +104,7 @@ export function ReportHeader({
               onChange={(e) => onUserIdChange(e.target.value)}
             >
               {users.length === 0 ? (
-                <option value={userId}>{userId}</option>
+                <option value={userId}>{userId || "No users"}</option>
               ) : (
                 users.map((u) => (
                   <option key={u.userId} value={u.userId}>
@@ -160,7 +163,7 @@ export function ReportHeader({
             <button
               type="button"
               onClick={onLoadReport}
-              disabled={loading}
+              disabled={loading || disabled}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 text-sm font-medium rounded transition-colors disabled:opacity-50"
             >
               {loading ? 'Loading...' : 'Fetch'}

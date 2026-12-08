@@ -23,6 +23,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "dev": "nest start --watch",
     "db:generate": "prisma generate --no-hints",
+    "db:seed:perf": "tsx prisma/seed/seed-perf.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

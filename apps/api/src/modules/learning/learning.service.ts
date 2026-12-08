@@ -44,19 +44,41 @@ export class LearningService {
             orderBy: { assignedAt: 'asc' },
         });
 
+        // Every course and every topic of the learner is read at once (a fixed number of queries,
+        // however many courses are assigned), then split by course.
+        const courseRows = await this.prisma.course.findMany({
+            where: {
+                id: { in: assignments.map((assignment) => assignment.courseId) },
+                workspaceId: actor.workspaceId,
+            },
+        });
+        const courseById = new Map(courseRows.map((course) => [course.id, course]));
+
+        const modules = courseRows.length
+            ? await this.prisma.courseModule.findMany({
+                  where: { courseId: { in: courseRows.map((course) => course.id) }, workspaceId: actor.workspaceId },
+                  orderBy: { order: 'asc' },
+              })
+            : [];
+        const allTopics = await this.buildTopics(actor, modules);
+        const topicsByCourse = new Map<string, RoadmapTopic[]>();
+        modules.forEach((module, index) => {
+            const list = topicsByCourse.get(module.courseId) ?? [];
+            list.push(allTopics[index]!);
+            topicsByCourse.set(module.courseId, list);
+        });
+
         const courses: RoadmapCourse[] = [];
 
         for (const assignment of assignments) {
-            const course = await this.prisma.course.findFirst({
-                where: { id: assignment.courseId, workspaceId: actor.workspaceId },
-            });
+            const course = courseById.get(assignment.courseId);
 
             // An assignment whose course is gone (or is in another workspace) is not shown.
             if (!course) {
                 continue;
             }
 
-            const topics = await this.getCourseTopics(actor, course.id);
+            const topics = topicsByCourse.get(course.id) ?? [];
 
             courses.push({
                 id: course.id,
@@ -78,6 +100,66 @@ export class LearningService {
                 masteryPct: this.average(courses.map((course) => course.progress.masteryPct)),
             },
         };
+    }
+
+    /**
+     * The content progress (0-100) of many assigned courses, for the PM dashboard, in ONE query that
+     * counts in the database (not one roadmap per learner, and not every progress row sent to Node).
+     * The key is `<userId>:<courseId>`.
+     *
+     * Same rule as `getRoadmap`: the lessons of the course's topics in the workspace, and the share of them
+     * that the learner has completed, rounded. A course that is not in the workspace has no entry.
+     */
+    async getContentProgress(
+        workspaceId: string,
+        assignments: { userId: string; courseId: string }[],
+    ): Promise<Map<string, number>> {
+        const progress = new Map<string, number>();
+
+        if (assignments.length === 0) {
+            return progress;
+        }
+
+        const userIds = [...new Set(assignments.map((assignment) => assignment.userId))];
+
+        const rows = await this.prisma.$queryRaw<
+            { userId: string; courseId: string; total: bigint; done: bigint }[]
+        >`
+            WITH lessons AS (
+                SELECT m."courseId", l."id"
+                FROM "CourseModule" m
+                JOIN "LessonContent" l ON l."moduleId" = m."id" AND l."workspaceId" = ${workspaceId}
+                WHERE m."workspaceId" = ${workspaceId}
+            ),
+            totals AS (
+                SELECT "courseId", COUNT(*) AS n FROM lessons GROUP BY "courseId"
+            ),
+            done AS (
+                SELECT lp."userId", ls."courseId", COUNT(*) AS n
+                FROM "LessonProgress" lp
+                JOIN lessons ls ON ls."id" = lp."lessonId"
+                WHERE lp."workspaceId" = ${workspaceId} AND lp."userId" = ANY(${userIds})
+                GROUP BY lp."userId", ls."courseId"
+            )
+            SELECT a."userId", a."courseId",
+                   COALESCE(t.n, 0) AS total,
+                   COALESCE(d.n, 0) AS done
+            FROM "CourseAssignment" a
+            JOIN "Course" c ON c."id" = a."courseId" AND c."workspaceId" = ${workspaceId}
+            LEFT JOIN totals t ON t."courseId" = a."courseId"
+            LEFT JOIN done d ON d."userId" = a."userId" AND d."courseId" = a."courseId"
+            WHERE a."workspaceId" = ${workspaceId} AND a."userId" = ANY(${userIds})
+        `;
+
+        for (const row of rows) {
+            const total = Number(row.total);
+            progress.set(
+                `${row.userId}:${row.courseId}`,
+                total > 0 ? Math.round((Number(row.done) / total) * 100) : 0,
+            );
+        }
+
+        return progress;
     }
 
     /** One assigned course of the learner, with its topics, lessons and progress. */
@@ -586,6 +668,17 @@ export class LearningService {
             orderBy: { order: 'asc' },
         });
 
+        return this.buildTopics(actor, modules);
+    }
+
+    /**
+     * The topics (with lessons, prerequisites, state and progress) of the given modules, in the order of
+     * `modules`. The modules may belong to several courses: the reads are the same few queries either way.
+     */
+    private async buildTopics(
+        actor: LearnerActor,
+        modules: { id: string; title: string; description: string | null; order: number }[],
+    ): Promise<RoadmapTopic[]> {
         if (modules.length === 0) {
             return [];
         }

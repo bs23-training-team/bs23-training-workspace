@@ -1,0 +1,1140 @@
+{
+  "courses": [
+    {
+      "id": "d72ce4b7-3c84-4940-8820-57fa315066b9",
+      "title": "Perf Course 2",
+      "slug": "perf-course-2",
+      "track": "BACKEND",
+      "description": "Course 2 of the performance seed.",
+      "assignedAt": "2026-10-08T09:00:00.000Z",
+      "dueDate": "2026-12-17",
+      "topics": [
+        {
+          "id": "509de34b-1fc8-4c21-86c2-bf7ad8e63a22",
+          "title": "Module 1",
+          "description": null,
+          "order": 1,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "41c2770c-34c1-4103-852f-a2ad0a4fda70",
+              "title": "Lesson 1.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c1/m0/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-07T10:00:00.000Z"
+            },
+            {
+              "id": "0071d8f5-9c01-4fe0-8c56-c1284858b21a",
+              "title": "Lesson 1.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c1/m0/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-08T10:00:00.000Z"
+            },
+            {
+              "id": "61504a5d-1745-4bd6-8a78-dcb6790418b6",
+              "title": "Lesson 1.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c1/m0/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-09T10:00:00.000Z"
+            },
+            {
+              "id": "09ab8ae5-20c2-4ec4-8a38-381c782d58b2",
+              "title": "Lesson 1.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c1/m0/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-10T10:00:00.000Z"
+            },
+            {
+              "id": "1688e200-e644-41c5-8492-6d38cf00cbee",
+              "title": "Lesson 1.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c1/m0/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-11T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "3176448d-6fb5-4e63-8a18-660ea732d48f",
+          "title": "Module 2",
+          "description": null,
+          "order": 2,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "427d4ba9-14a3-402b-8d05-80ef7eaa7a5b",
+              "title": "Lesson 2.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c1/m1/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-12T10:00:00.000Z"
+            },
+            {
+              "id": "502786b3-46c9-4027-892c-4135c8939e6a",
+              "title": "Lesson 2.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c1/m1/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-13T10:00:00.000Z"
+            },
+            {
+              "id": "a2758ecf-79e8-4a3b-87bb-a7f73e70c40b",
+              "title": "Lesson 2.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c1/m1/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-14T10:00:00.000Z"
+            },
+            {
+              "id": "3e1f8ea8-0f43-44fb-801e-1499070cd00e",
+              "title": "Lesson 2.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c1/m1/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-15T10:00:00.000Z"
+            },
+            {
+              "id": "3ff91048-4b81-470a-8194-eadceedc39db",
+              "title": "Lesson 2.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c1/m1/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-16T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "c3993ae2-dcc0-488b-8b6f-b689ac314d86",
+          "title": "Module 3",
+          "description": null,
+          "order": 3,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "21e78255-ac7b-43e1-8dbf-d05cbf0c2dcc",
+              "title": "Lesson 3.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c1/m2/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "22c451f1-4d40-43e2-8cd9-ba1252c83b9c",
+              "title": "Lesson 3.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c1/m2/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "970882ba-a3fa-40a1-8582-cefe0bbaaa8c",
+              "title": "Lesson 3.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c1/m2/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "7eaa246e-024e-4d25-8b88-76406388ace7",
+              "title": "Lesson 3.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c1/m2/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "f144eefc-c5b6-470d-869b-f06ec3327ad3",
+              "title": "Lesson 3.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c1/m2/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        },
+        {
+          "id": "204df71a-8eea-4efe-8717-a027d586bddd",
+          "title": "Module 4",
+          "description": null,
+          "order": 4,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "5a230825-0c71-46da-80fa-bf94c7330fdd",
+              "title": "Lesson 4.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c1/m3/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "cc279e38-3326-473a-82ec-dfe403fad421",
+              "title": "Lesson 4.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c1/m3/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "9c46fd40-b20c-465e-8325-d3c3e36ec8de",
+              "title": "Lesson 4.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c1/m3/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "c7bf0fbf-c234-4c7e-8474-aee3d0e429b6",
+              "title": "Lesson 4.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c1/m3/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "0518a57c-06ec-45b3-8fba-cd7535516fa1",
+              "title": "Lesson 4.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c1/m3/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        }
+      ],
+      "progress": {
+        "contentPct": 50,
+        "masteryPct": 0,
+        "done": 10,
+        "total": 20,
+        "mastered": 0,
+        "topics": 4
+      }
+    },
+    {
+      "id": "20a9d987-a163-44e8-826f-65feeefe313c",
+      "title": "Perf Course 3",
+      "slug": "perf-course-3",
+      "track": "FULLSTACK",
+      "description": "Course 3 of the performance seed.",
+      "assignedAt": "2026-10-09T09:00:00.000Z",
+      "dueDate": "2026-12-24",
+      "topics": [
+        {
+          "id": "0061dbe8-7955-41a9-8d44-c5737edcb2c5",
+          "title": "Module 1",
+          "description": null,
+          "order": 1,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "35fd4ac0-82f5-4c16-8809-1c3b8d442692",
+              "title": "Lesson 1.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c2/m0/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-07T10:00:00.000Z"
+            },
+            {
+              "id": "9632109a-38fe-4fbe-878f-955126a83423",
+              "title": "Lesson 1.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c2/m0/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-08T10:00:00.000Z"
+            },
+            {
+              "id": "c4cc70e6-5497-44f2-85bc-46266aa0c17c",
+              "title": "Lesson 1.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c2/m0/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-09T10:00:00.000Z"
+            },
+            {
+              "id": "5e514c81-8e54-42b8-826c-9f8918f63282",
+              "title": "Lesson 1.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c2/m0/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-10T10:00:00.000Z"
+            },
+            {
+              "id": "b69ef87a-776d-41a8-80db-e194d2413abc",
+              "title": "Lesson 1.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c2/m0/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-11T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "d84a770a-3480-4b98-8a4c-96f894c3c032",
+          "title": "Module 2",
+          "description": null,
+          "order": 2,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "d5dd42ac-b661-499a-8c23-b45de2980e3e",
+              "title": "Lesson 2.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c2/m1/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-12T10:00:00.000Z"
+            },
+            {
+              "id": "ee685c45-29f5-4aa1-8f97-ef9de78aadb1",
+              "title": "Lesson 2.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c2/m1/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-13T10:00:00.000Z"
+            },
+            {
+              "id": "a6c3f03b-913f-4b60-856f-c914986d2eec",
+              "title": "Lesson 2.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c2/m1/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-14T10:00:00.000Z"
+            },
+            {
+              "id": "af12769e-8eb7-4c1f-823c-d10bdfd8b8f4",
+              "title": "Lesson 2.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c2/m1/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-15T10:00:00.000Z"
+            },
+            {
+              "id": "ffc9a5a3-d3b7-4120-88db-d73e392a3bc9",
+              "title": "Lesson 2.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c2/m1/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-16T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "d34af592-2201-4890-8148-78d066cd8ef9",
+          "title": "Module 3",
+          "description": null,
+          "order": 3,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "86f3a436-e3c7-4920-8a1c-e4b95540527d",
+              "title": "Lesson 3.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c2/m2/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-17T10:00:00.000Z"
+            },
+            {
+              "id": "afb8e487-27ee-488e-8bf7-60fa329c9d40",
+              "title": "Lesson 3.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c2/m2/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-18T10:00:00.000Z"
+            },
+            {
+              "id": "ad0b601c-d154-4a24-8958-5c35535a354e",
+              "title": "Lesson 3.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c2/m2/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-19T10:00:00.000Z"
+            },
+            {
+              "id": "5ab71b9d-d2bd-478a-84c4-3186262b664b",
+              "title": "Lesson 3.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c2/m2/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "d0b79be8-d467-41a1-81e5-44aa4b19a89e",
+              "title": "Lesson 3.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c2/m2/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        },
+        {
+          "id": "f618e11b-b18b-4d52-8628-b4babf7b460c",
+          "title": "Module 4",
+          "description": null,
+          "order": 4,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "a85ff7c9-4026-4096-81a8-387dad7e2655",
+              "title": "Lesson 4.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c2/m3/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "347a9e23-ea42-438f-86c7-298fe07f9c3d",
+              "title": "Lesson 4.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c2/m3/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "84177234-38fd-4454-811a-5380032fec28",
+              "title": "Lesson 4.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c2/m3/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "d7448e57-d6b8-4539-80a1-171d0c92c9c0",
+              "title": "Lesson 4.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c2/m3/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "3fc51c2f-7ce8-4ba5-8184-a8144838d222",
+              "title": "Lesson 4.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c2/m3/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        }
+      ],
+      "progress": {
+        "contentPct": 65,
+        "masteryPct": 0,
+        "done": 13,
+        "total": 20,
+        "mastered": 0,
+        "topics": 4
+      }
+    },
+    {
+      "id": "1af641dd-32d5-4e8a-8b6c-e0915fb952ef",
+      "title": "Perf Course 4",
+      "slug": "perf-course-4",
+      "track": "QA",
+      "description": "Course 4 of the performance seed.",
+      "assignedAt": "2026-10-10T09:00:00.000Z",
+      "dueDate": "2026-12-31",
+      "topics": [
+        {
+          "id": "07dab781-3ada-4c3e-8d78-e3a7e11ae9f9",
+          "title": "Module 1",
+          "description": null,
+          "order": 1,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "980ba811-c9a7-48f7-8cd8-7afebec6f88b",
+              "title": "Lesson 1.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c3/m0/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-07T10:00:00.000Z"
+            },
+            {
+              "id": "d8335f51-67eb-456e-8c3a-515b31df8512",
+              "title": "Lesson 1.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c3/m0/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-08T10:00:00.000Z"
+            },
+            {
+              "id": "aa85cddf-d830-433c-8022-ae7c1d51e570",
+              "title": "Lesson 1.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c3/m0/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-09T10:00:00.000Z"
+            },
+            {
+              "id": "9080f0a0-1512-4965-8690-78b20a7abbf3",
+              "title": "Lesson 1.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c3/m0/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-10T10:00:00.000Z"
+            },
+            {
+              "id": "df9df1b5-3a23-40c5-81a5-ac428886d855",
+              "title": "Lesson 1.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c3/m0/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-11T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "9e2cec5c-0025-4bba-8971-ba4f46efc2ed",
+          "title": "Module 2",
+          "description": null,
+          "order": 2,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "165c1d4a-a095-4023-8e40-c81235d8551a",
+              "title": "Lesson 2.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c3/m1/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-12T10:00:00.000Z"
+            },
+            {
+              "id": "3d133209-f522-43fa-8265-c40ae4b06ce9",
+              "title": "Lesson 2.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c3/m1/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-13T10:00:00.000Z"
+            },
+            {
+              "id": "88b2f23b-5102-4766-8321-1a69a244207c",
+              "title": "Lesson 2.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c3/m1/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-14T10:00:00.000Z"
+            },
+            {
+              "id": "de77ed9a-b5a2-4919-8c7f-eacab90e1510",
+              "title": "Lesson 2.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c3/m1/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-15T10:00:00.000Z"
+            },
+            {
+              "id": "038400a0-333c-4588-8eca-e81da4bd55a9",
+              "title": "Lesson 2.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c3/m1/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-16T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "8828c3fd-f0f4-46cc-86f6-ddc4a4c8f532",
+          "title": "Module 3",
+          "description": null,
+          "order": 3,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "8db224e0-b8f8-46be-80a2-090d1e536b7d",
+              "title": "Lesson 3.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c3/m2/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-17T10:00:00.000Z"
+            },
+            {
+              "id": "3186e0e2-cd34-4028-86e2-0984a1fa7ded",
+              "title": "Lesson 3.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c3/m2/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-18T10:00:00.000Z"
+            },
+            {
+              "id": "8cde8843-6dcd-4c4b-8eb0-9b3166484a70",
+              "title": "Lesson 3.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c3/m2/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-19T10:00:00.000Z"
+            },
+            {
+              "id": "2934b712-89bc-4093-8e86-4aa359e923b6",
+              "title": "Lesson 3.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c3/m2/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-20T10:00:00.000Z"
+            },
+            {
+              "id": "a93d0cff-b349-4694-86f8-26cf88375cb6",
+              "title": "Lesson 3.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c3/m2/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-21T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "0f73d7c3-483b-4de4-89d0-a59ce5b957b7",
+          "title": "Module 4",
+          "description": null,
+          "order": 4,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "a6d7b73b-69b4-4231-8931-6c8d985d1fc3",
+              "title": "Lesson 4.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c3/m3/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-22T10:00:00.000Z"
+            },
+            {
+              "id": "b9e0702a-3cca-4d12-8144-44f75b5942ab",
+              "title": "Lesson 4.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c3/m3/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "b8d89f27-bd53-4abb-80e2-78dabb53f228",
+              "title": "Lesson 4.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c3/m3/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "4f77376f-3d49-47e9-8799-e28a9ffb4a43",
+              "title": "Lesson 4.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c3/m3/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            },
+            {
+              "id": "43332bfb-f46b-46e4-89b8-31ec7532186c",
+              "title": "Lesson 4.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c3/m3/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        }
+      ],
+      "progress": {
+        "contentPct": 80,
+        "masteryPct": 0,
+        "done": 16,
+        "total": 20,
+        "mastered": 0,
+        "topics": 4
+      }
+    },
+    {
+      "id": "882b42c4-ebb3-4792-8b2f-808d27035e47",
+      "title": "Perf Course 5",
+      "slug": "perf-course-5",
+      "track": "OTHER",
+      "description": "Course 5 of the performance seed.",
+      "assignedAt": "2026-10-11T09:00:00.000Z",
+      "dueDate": "2027-01-07",
+      "topics": [
+        {
+          "id": "3aa767c7-ffd4-4f5b-894f-f2cfe8a0439b",
+          "title": "Module 1",
+          "description": null,
+          "order": 1,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "328e3447-5166-4277-8c66-5a6b867e2559",
+              "title": "Lesson 1.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c4/m0/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-07T10:00:00.000Z"
+            },
+            {
+              "id": "426e7371-b676-4415-8361-13a458ea0cc4",
+              "title": "Lesson 1.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c4/m0/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-08T10:00:00.000Z"
+            },
+            {
+              "id": "37175c9b-ad75-40cd-87b6-0172073852e6",
+              "title": "Lesson 1.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c4/m0/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-09T10:00:00.000Z"
+            },
+            {
+              "id": "8851f12c-cb2b-4d3b-88b2-e6f79a500dea",
+              "title": "Lesson 1.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c4/m0/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-10T10:00:00.000Z"
+            },
+            {
+              "id": "48c00367-f40c-40f9-8d59-becfbe1f4ac2",
+              "title": "Lesson 1.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c4/m0/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-11T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "37b3ca75-000c-40c6-8ae2-fb2a887d45c3",
+          "title": "Module 2",
+          "description": null,
+          "order": 2,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "762c9216-921e-48b6-8186-f1af2be62189",
+              "title": "Lesson 2.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c4/m1/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-12T10:00:00.000Z"
+            },
+            {
+              "id": "39f74b49-9ea4-4d97-8364-f9b797e51940",
+              "title": "Lesson 2.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c4/m1/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-13T10:00:00.000Z"
+            },
+            {
+              "id": "463add6f-3fd1-455b-808a-2278c9e384ee",
+              "title": "Lesson 2.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c4/m1/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-14T10:00:00.000Z"
+            },
+            {
+              "id": "26e63197-ec7a-4287-8fc1-5f5a375f2c2d",
+              "title": "Lesson 2.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c4/m1/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-15T10:00:00.000Z"
+            },
+            {
+              "id": "a489a73e-add7-4042-870c-5f78a785465e",
+              "title": "Lesson 2.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c4/m1/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-16T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "7d1df358-1396-47c2-898a-73d1c6c73098",
+          "title": "Module 3",
+          "description": null,
+          "order": 3,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "20ee5ea0-0168-4bee-8f36-bd73483e642c",
+              "title": "Lesson 3.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c4/m2/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-17T10:00:00.000Z"
+            },
+            {
+              "id": "687a064c-134e-414d-8b0e-9982bd4c131d",
+              "title": "Lesson 3.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c4/m2/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-18T10:00:00.000Z"
+            },
+            {
+              "id": "ac1118ba-2552-4dca-8ced-49f98193d2ee",
+              "title": "Lesson 3.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c4/m2/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-19T10:00:00.000Z"
+            },
+            {
+              "id": "fa1d2df1-b530-4346-80d0-313e0a3e7bfb",
+              "title": "Lesson 3.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c4/m2/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-20T10:00:00.000Z"
+            },
+            {
+              "id": "d8e01e94-7092-4a91-8ec0-c6794f786194",
+              "title": "Lesson 3.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c4/m2/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-21T10:00:00.000Z"
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": true
+        },
+        {
+          "id": "d6ee579b-95ae-4ff5-8869-c46183993f8e",
+          "title": "Module 4",
+          "description": null,
+          "order": 4,
+          "state": "NOT_STARTED",
+          "lessons": [
+            {
+              "id": "3f250967-d755-4e36-8a92-1d695d5b6c60",
+              "title": "Lesson 4.1",
+              "order": 1,
+              "videoUrl": null,
+              "filePath": "perf/c4/m3/l0.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-22T10:00:00.000Z"
+            },
+            {
+              "id": "f288405e-05d4-4112-8269-7a16d16a4fdf",
+              "title": "Lesson 4.2",
+              "order": 2,
+              "videoUrl": null,
+              "filePath": "perf/c4/m3/l1.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-23T10:00:00.000Z"
+            },
+            {
+              "id": "afea662b-5224-47d1-8668-3a62a4e50846",
+              "title": "Lesson 4.3",
+              "order": 3,
+              "videoUrl": null,
+              "filePath": "perf/c4/m3/l2.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-24T10:00:00.000Z"
+            },
+            {
+              "id": "38f952ad-5a6b-43a8-8963-62c3c483f820",
+              "title": "Lesson 4.4",
+              "order": 4,
+              "videoUrl": null,
+              "filePath": "perf/c4/m3/l3.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": true,
+              "completedAt": "2026-11-25T10:00:00.000Z"
+            },
+            {
+              "id": "3f1a470a-5e9b-4927-8001-1483ce0481ac",
+              "title": "Lesson 4.5",
+              "order": 5,
+              "videoUrl": null,
+              "filePath": "perf/c4/m3/l4.md",
+              "codeExamples": null,
+              "references": [],
+              "completed": false,
+              "completedAt": null
+            }
+          ],
+          "prerequisiteIds": [],
+          "completed": false
+        }
+      ],
+      "progress": {
+        "contentPct": 95,
+        "masteryPct": 0,
+        "done": 19,
+        "total": 20,
+        "mastered": 0,
+        "topics": 4
+      }
+    }
+  ],
+  "overall": {
+    "contentPct": 73,
+    "masteryPct": 0
+  }
+}

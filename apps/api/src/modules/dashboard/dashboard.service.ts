@@ -68,7 +68,7 @@ export class DashboardService {
         select: { userId: true },
       }),
       this.prisma.courseAssignment.findMany({ where: mine, select: { userId: true, courseId: true, dueDate: true } }),
-      this.prisma.attempt.findMany({ where: mine, select: { userId: true, questionSetId: true } }),
+      this.prisma.attempt.groupBy({ by: ['userId', 'questionSetId'], where: mine }),
       this.prisma.expertiseVersion.findMany({
         where: { ...mine, status: 'SUBMITTED' },
         orderBy: { version: 'desc' },
@@ -80,7 +80,7 @@ export class DashboardService {
       }),
       this.prisma.publicHoliday.findFirst({ where: { workspaceId, date: ymdToDate(today) }, select: { id: true } }),
       this.attendance.days(workspaceId, active, today, today),
-      this.prisma.user.findMany({ where: { workspaceId, archivedAt: null }, select: { position: true } }),
+      this.prisma.user.groupBy({ by: ['position'], where: { workspaceId, archivedAt: null }, _count: { _all: true } }),
     ]);
 
     const questionSets = await this.prisma.questionSet.findMany({
@@ -88,12 +88,8 @@ export class DashboardService {
       select: { id: true, courseId: true },
     });
 
-    // Course progress is the learning module's rule, which answers for one learner at a time.
-    const progress = new Map<string, number>();
-    for (const userId of new Set(assignments.map((a) => a.userId))) {
-      const roadmap = await this.learning.getRoadmap({ role: 'USER', userId, workspaceId });
-      for (const course of roadmap.courses) progress.set(`${userId}:${course.id}`, course.progress.contentPct);
-    }
+    // Course progress is the learning module's rule; it answers for all the assignments in a few queries.
+    const progress = await this.learning.getContentProgress(workspaceId, assignments);
 
     const attempted = new Set(attempts.map((a) => `${a.userId}:${a.questionSetId}`));
     const exams = { submitted: 0, inProgress: 0, overdue: 0 };
@@ -108,11 +104,14 @@ export class DashboardService {
       }
     }
 
-    const countBySector = (list: { position: string }[]) =>
+    const countBySector = (list: { position: string; count: number }[]) =>
       Object.fromEntries(
-        SECTORS.map((sector) => [sector, list.filter((u) => sectorOf(u.position) === sector).length]),
+        SECTORS.map((sector) => [
+          sector,
+          list.filter((u) => sectorOf(u.position) === sector).reduce((sum, u) => sum + u.count, 0),
+        ]),
       ) as Record<DashboardSector, number>;
-    const usersPerSector = countBySector(active);
+    const usersPerSector = countBySector(active.map((u) => ({ position: u.position, count: 1 })));
 
     const eligible = active.filter((u) => ymd(u.onboardDate) <= today);
     const submitted = new Set(submissions.map((s) => s.userId));
@@ -147,7 +146,7 @@ export class DashboardService {
       sprint: { done, notDone: eligible.length - done, eligible: eligible.length },
       growth: sectorGrowth(
         snapshots.map((s) => ({ month: s.month, sector: s.sector, avgScore: Number(s.avgScore) })),
-        countBySector(everyone),
+        countBySector(everyone.map((row) => ({ position: row.position, count: row._count._all }))),
       ),
     };
   }
@@ -157,22 +156,29 @@ export class DashboardService {
     const today = todayDhaka(this.now());
     const monthStart = `${today.slice(0, 7)}-01`;
 
-    const user = await this.prisma.user.findFirst({
-      where: { userId, workspaceId },
-      select: { userId: true, attendanceMode: true, onboardDate: true, departureDate: true },
-    });
-    if (!user) throw new NotFoundException('User not found.');
-
-    const [roadmap, attendanceDays, lessonQuizzes] = await Promise.all([
+    // Nothing below depends on another read except the attendance days, which need the user's dates:
+    // so the user, the roadmap, the lesson quizzes, the question sets and the attempts all start together.
+    const userRead = Promise.resolve(
+      this.prisma.user.findFirst({
+        where: { userId, workspaceId },
+        select: { userId: true, attendanceMode: true, onboardDate: true, departureDate: true },
+      }),
+    );
+    const attendanceRead = userRead.then((found) =>
+      found ? this.attendance.days(workspaceId, [found], monthStart, today) : null,
+    );
+    const [user, roadmap, attendanceDays, lessonQuizzes, assignedSets, attempts] = await Promise.all([
+      userRead,
       this.learning.getRoadmap({ role: 'USER', userId, workspaceId }),
-      this.attendance.days(workspaceId, [user], monthStart, today),
+      attendanceRead,
       this.lessonQuizzes.summaryOf({ role: 'USER', userId, workspaceId }),
-    ]);
-    const courses = roadmap.courses;
-
-    const [sets, attempts] = await Promise.all([
+      // The sets of the courses assigned to the caller; the roadmap below keeps only the ones it shows.
       this.prisma.questionSet.findMany({
-        where: { workspaceId, courseId: { in: courses.map((c) => c.id) }, approvedAt: { not: null } },
+        where: {
+          workspaceId,
+          approvedAt: { not: null },
+          course: { workspaceId, courseAssignments: { some: { userId, workspaceId } } },
+        },
         orderBy: { createdAt: 'asc' },
         select: { id: true, courseId: true, title: true },
       }),
@@ -181,6 +187,9 @@ export class DashboardService {
         select: { questionSetId: true, status: true, finalScore: true, objectiveScore: true, objectiveTotal: true },
       }),
     ]);
+    if (!user || !attendanceDays) throw new NotFoundException('User not found.');
+    const courses = roadmap.courses;
+    const sets = assignedSets;
 
     const inProgress = courses.filter((c) => c.progress.contentPct > 0 && c.progress.contentPct < 100);
     const currentCourse = [...inProgress].sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))[0];

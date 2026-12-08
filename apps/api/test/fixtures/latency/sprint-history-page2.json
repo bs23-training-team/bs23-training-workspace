@@ -1,0 +1,313 @@
+{
+  "data": [
+    {
+      "date": "2026-11-05",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-11-04",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-11-02",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-11-01",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": false
+    },
+    {
+      "date": "2026-10-29",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-28",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-27",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-26",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-25",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": false
+    },
+    {
+      "date": "2026-10-22",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-21",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-20",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-19",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-18",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": false
+    },
+    {
+      "date": "2026-10-15",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-14",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-13",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": true
+    },
+    {
+      "date": "2026-10-11",
+      "taskCount": {
+        "value": 3,
+        "source": "TASK"
+      },
+      "plannedHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "actualHours": {
+        "value": 9,
+        "source": "TASK"
+      },
+      "submitted": true,
+      "onTime": false
+    }
+  ],
+  "meta": {
+    "nextCursor": null
+  }
+}

@@ -2357,7 +2357,7 @@ model PolicyFile {
 }
 
 
-// ===== E12 · ai-assessment · Final Assessment (PM assigns, the user takes it, the PM reads the report) ========
+// ===== E12 · ai-assessment · Progress Check (PM assigns, the user takes it, the PM reads the report) ========
 // ============================================================================
 
 enum FinalAssessmentStatus {

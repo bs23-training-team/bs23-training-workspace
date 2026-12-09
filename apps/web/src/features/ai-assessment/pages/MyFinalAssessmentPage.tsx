@@ -19,7 +19,7 @@ const clock = (ms: number) => {
 };
 const newEventId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-/** The Final Assessment the PM gave. The clock starts on Start; leaving the page, copying a question and pasting are recorded. */
+/** The Progress Check the PM gave. The clock starts on Start; leaving the page, copying a question and pasting are recorded. */
 export function MyFinalAssessmentPage() {
   const [items, setItems] = useState<UserFinalAssessmentItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function MyFinalAssessmentPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My Assessment" description="An assessment your PM gave you on your sprint work and courses. The clock starts when you press Start." />
+      <PageHeader title="My Progress Check" description="An assessment your PM gave you on your sprint work and courses. The clock starts when you press Start." />
       {error && <ErrorState message={error} onRetry={() => void load()} />}
       {!items && !error && <Loading label="Loading…" />}
       {view && view.status === "SUBMITTED" && <Alert tone="green">Handed in. Your PM will read the report.</Alert>}

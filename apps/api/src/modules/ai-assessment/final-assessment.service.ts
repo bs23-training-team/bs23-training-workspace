@@ -38,7 +38,7 @@ const EVENTS_PER_USER_PER_MINUTE = 900;
 const EVENT_WINDOW_MS = 60_000;
 
 /**
- * Final Assessment, the whole life of one assessment (PM assigns, the user takes it, the PM reads the report).
+ * Progress Check, the whole life of one assessment (PM assigns, the user takes it, the PM reads the report).
  *
  * - The PM sends the questions the AI suggested and the PM kept. They are saved with the right options and the expected points;
  *   the user is never sent those.
@@ -79,7 +79,7 @@ export class FinalAssessmentService {
       where: { workspaceId: pm.workspaceId, userId: user.userId, status: { in: ['ASSIGNED', 'IN_PROGRESS'] } },
       select: { id: true },
     });
-    if (open) throw new ConflictException('This user already has a Final Assessment that is not finished.');
+    if (open) throw new ConflictException('This user already has a Progress Check that is not finished.');
 
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.finalAssessment.create({
@@ -100,8 +100,8 @@ export class FinalAssessmentService {
       await this.notifications.notifyUser(tx, {
         workspaceId: pm.workspaceId,
         userId: user.userId,
-        category: 'Final Assessment assigned',
-        title: 'Final Assessment',
+        category: 'Progress Check assigned',
+        title: 'Progress Check',
         message: `Your PM gave you a ${input.period.toLowerCase()} assessment: ${input.questions.length} questions, ${input.setup.durationMin} minutes. The time starts when you press Start.`,
         link: '/trainee/final-assessment',
       });
@@ -258,8 +258,8 @@ export class FinalAssessmentService {
     await this.notifications.notifyPm(this.prisma, {
       workspaceId: row.workspaceId,
       pmId: row.createdById,
-      category: 'Final Assessment submitted',
-      title: 'Final Assessment handed in',
+      category: 'Progress Check submitted',
+      title: 'Progress Check handed in',
       message: `${row.user.name} handed in the ${row.period.toLowerCase()} assessment${reason === 'TIME_UP' ? ' (the time was over)' : ''}. ${graded.report === null ? 'The report is pending: open it to write the report again.' : 'The report is ready.'}`,
       link: '/pm/final-assessment',
     });
@@ -294,7 +294,7 @@ export class FinalAssessmentService {
       );
       await this.prisma.finalAssessment.update({ where: { id: row.id }, data: { report: report as unknown as Prisma.InputJsonValue } });
     } catch (error) {
-      this.logger.warn(`Final Assessment ${row.id}: the report could not be written (${error instanceof Error ? error.message : 'unknown'}).`);
+      this.logger.warn(`Progress Check ${row.id}: the report could not be written (${error instanceof Error ? error.message : 'unknown'}).`);
     }
   }
 

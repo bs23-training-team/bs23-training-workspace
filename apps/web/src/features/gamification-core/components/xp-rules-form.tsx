@@ -14,7 +14,7 @@ const RULE_LABELS: [RuleName, string][] = [
   ["verifiedModule", "Verified module XP"],
   ["verifiedModuleDailyCap", "Verified module daily cap"],
   ["onTimeSprint", "On-time sprint XP"],
-  ["finalAssessment", "Final assessment XP"],
+  ["finalAssessment", "Progress Check XP"],
   ["kudos", "Kudos XP"],
   ["kudosSendLimitPerWeek", "Kudos send limit / week"],
   ["kudosCooldownDays", "Same-recipient cooldown (days)"],

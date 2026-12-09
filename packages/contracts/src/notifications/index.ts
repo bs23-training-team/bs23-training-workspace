@@ -48,9 +48,9 @@ export const NOTIFICATION_TYPES = [
   { category: 'XP decisions', audience: 'USER', group: 'XP decisions' },
   { category: 'New badge', audience: 'USER', group: 'New badge' },
   { category: 'Badge revoked', audience: 'USER', group: 'Badge revoked' },
-  // E12 Final Assessment: assigned to the user, handed in to the PM
-  { category: 'Final Assessment assigned', audience: 'USER', group: 'Final Assessment' },
-  { category: 'Final Assessment submitted', audience: 'PM', group: 'Final Assessment' },
+  // E12 Progress Check: assigned to the user, handed in to the PM
+  { category: 'Progress Check assigned', audience: 'USER', group: 'Progress Check' },
+  { category: 'Progress Check submitted', audience: 'PM', group: 'Progress Check' },
 ] as const satisfies readonly {
   category: string;
   audience: NotificationAudience;

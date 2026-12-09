@@ -2,7 +2,7 @@
 
 **Owner:** E11 (Isfak) · **Web:** [apps/web/src/features/ai-assessment](../../../../web/src/features/ai-assessment)
 
-The **Final Assessment**. The AI suggests questions on what a user did in the last week or month (sprint tasks
+The **Progress Check**. The AI suggests questions on what a user did in the last week or month (sprint tasks
 and assigned courses). The PM keeps the ones they want and **assigns** them. The user takes the assessment with a
 timer and proctoring, and **submits**. The AI writes a report, and the PM reads it.
 

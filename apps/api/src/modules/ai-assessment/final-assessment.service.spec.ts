@@ -87,7 +87,7 @@ describe('FinalAssessmentService', () => {
       prisma.finalAssessment.create.mockResolvedValue(row());
       const item = await service.assign(pm, input);
       expect(prisma.finalAssessment.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ workspaceId: 'ws-1', userId: 'BS23001', createdById: 'PM001', durationMin: 30 }) }));
-      expect(notifications.notifyUser).toHaveBeenCalledWith(prisma, expect.objectContaining({ userId: 'BS23001', category: 'Final Assessment assigned', link: '/trainee/final-assessment' }));
+      expect(notifications.notifyUser).toHaveBeenCalledWith(prisma, expect.objectContaining({ userId: 'BS23001', category: 'Progress Check assigned', link: '/trainee/final-assessment' }));
       expect(item).toMatchObject({ status: 'ASSIGNED', questionCount: 2, score: null });
     });
   });
@@ -144,7 +144,7 @@ describe('FinalAssessmentService', () => {
       ai.createReport.mockResolvedValue({ score: 50, verdict: 'NEED_IMPROVEMENT', aiUse: { likelihood: 'LOW' } });
       await expect(service.saveAnswers(user, 'fa-1', { answers: [] })).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.finalAssessment.updateMany).toHaveBeenCalledWith({ where: { id: 'fa-1', status: 'IN_PROGRESS' }, data: expect.objectContaining({ status: 'SUBMITTED', submitReason: 'TIME_UP' }) });
-      expect(notifications.notifyPm).toHaveBeenCalledWith(prisma, expect.objectContaining({ pmId: 'PM001', category: 'Final Assessment submitted' }));
+      expect(notifications.notifyPm).toHaveBeenCalledWith(prisma, expect.objectContaining({ pmId: 'PM001', category: 'Progress Check submitted' }));
     });
 
     it('records an event once and ignores one for an unknown question', async () => {

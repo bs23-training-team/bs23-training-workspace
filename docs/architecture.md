@@ -114,7 +114,7 @@ rejected because it would duplicate modules, the Prisma client and config.
 | E09 | `growth-core` (XP ledger, rules, levels, streaks, badges) | `gamification-core` | `E09: growth-core` |
 | E10 | `engagement` (quests, leaderboard, kudos) | `engagement` + `packages/ui` | `E10: engagement` |
 | E11 | `src/health`, `src/config`, `src/prisma`, `policy` (company policy page) | `policy` | `base.prisma`, migrations, seed, `E11: policy` |
-| E11 (Isfak) | `ai-assessment` (Final Assessment: a PM assigns, the user takes it with a timer and proctoring, the PM reads the report) | `ai-assessment` | `E12: ai-assessment` |
+| E11 (Isfak) | `ai-assessment` (Progress Check: a PM assigns, the user takes it with a timer and proctoring, the PM reads the report) | `ai-assessment` | `E12: ai-assessment` |
 | E11 | Root config, `infra/`, `.github/`, `scripts/`, Dockerfiles, `turbo.json`, `docs/` | | |
 
 Every feature module already has an empty `<m>.module.ts`, registered in `src/app.module.ts`, and an

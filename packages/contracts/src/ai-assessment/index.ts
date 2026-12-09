@@ -1,4 +1,4 @@
-// PM "Final Assessment": every week or month the PM assesses a user on the work the user did in that time (the sprint tasks
+// PM "Progress Check": every week or month the PM assesses a user on the work the user did in that time (the sprint tasks
 // and the courses). AI writes the questions; the PM gets a result, the questions with the answers, a gap analysis, a lesson
 // plan and a note on the probable use of AI. Nothing is saved: the page keeps the session and sends it back for the report.
 
@@ -174,7 +174,7 @@ export interface AiAssessmentReport {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Final Assessment: the PM assigns the reviewed questions to a user, the user takes it with a timer and proctoring, and the
+// Progress Check: the PM assigns the reviewed questions to a user, the user takes it with a timer and proctoring, and the
 // report (result, questions with answers, gaps, lesson plan, what the user did to cheat) goes to the PM.
 // ---------------------------------------------------------------------------------------------------------------------
 

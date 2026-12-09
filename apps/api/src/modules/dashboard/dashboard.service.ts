@@ -50,7 +50,6 @@ export class DashboardService {
     const mine = { workspaceId, userId: { in: ids } };
 
     const [
-      suggestedCourses,
       pendingCourseRequests,
       submissions,
       assignments,
@@ -61,7 +60,6 @@ export class DashboardService {
       attendanceDays,
       everyone,
     ] = await Promise.all([
-      this.prisma.recommendation.count({ where: { ...mine, status: 'SUGGESTED' } }),
       this.prisma.courseRequest.count({ where: { ...mine, status: 'PENDING' } }),
       this.prisma.sprintSubmission.findMany({
         where: { ...mine, date: ymdToDate(today) },
@@ -137,7 +135,6 @@ export class DashboardService {
       sectors: SECTORS.map((sector) => ({ sector, count: usersPerSector[sector] })).filter(
         (s) => s.sector !== 'other' || s.count > 0,
       ),
-      suggestedCourses,
       pendingCourseRequests,
       attendance: tallyDays([...attendanceDays.values()].flat()),
       topPerformers,

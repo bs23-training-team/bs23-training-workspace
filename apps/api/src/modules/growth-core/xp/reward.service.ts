@@ -26,7 +26,7 @@ export interface RewardOutcome {
  * The reward core: other modules report a FACT (a sprint, a mastered topic, a passed final
  * assessment) and this service decides the day, the amount and the key. The caller never
  * sends an amount, a day or an "on time" flag. An on-time sprint is AWARDED at once (the server
- * has already checked the one condition, the cutoff); a mastered topic and a final assessment
+ * has already checked the one condition, the cutoff); a mastered topic and a Progress Check
  * are PENDING events that a PM reviews later.
  *
  * It does not write sprint data: the sprint module (E06) records the submission itself and
@@ -122,7 +122,7 @@ export class RewardService {
     );
   }
 
-  /** A final assessment was finalised. Creates XP only when the PM ticked "mastered". */
+  /** A Progress Check was finalised. Creates XP only when the PM ticked "mastered". */
   async recordFinalAssessment(
     input: {
       workspaceId: string;
@@ -148,7 +148,7 @@ export class RewardService {
         source: 'FINAL_ASSESSMENT',
         amount: rule.finalAssessment,
         key: finalAssessmentKey(input.userId, input.questionSetId),
-        evidence: `Final assessment passed (set ${input.questionSetId})`,
+        evidence: `Progress Check passed (set ${input.questionSetId})`,
         occurredOn: parseDay(orgToday(input.occurredAt)),
         attemptId: input.attemptId ?? null,
       },

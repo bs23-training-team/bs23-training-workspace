@@ -461,7 +461,7 @@ export function buildSeed(): DB {
     xpEvents.push({ id: `xp${++xi}`, traineeUserId, source, amount, status, key: `${source}:${traineeUserId}:${date}:${xi}`, evidence, date, flag });
   for (const s of sprintSubmissions) if (s.onTime) xp(s.traineeUserId, "On-time sprint", 20, s.date >= addDays(today, -2) ? "PENDING" : "AWARDED", s.date, `Sprint submitted ${s.time.slice(11, 16)}`);
   xp("u1", "Verified module", 10, "AWARDED", addDays(today, -12), "Values & types — topic assessment 88%");
-  xp("u1", "Final assessment", 40, "AWARDED", addDays(today, -8), "Git & Team Workflow final 92%");
+  xp("u1", "Progress Check", 40, "AWARDED", addDays(today, -8), "Git & Team Workflow final 92%");
   xp("u3", "Kudos", 5, "HELD", addDays(today, -2), "Kudos from Brishty Das", "Suspicious exchange");
   xp("u1", "Kudos", 5, "HELD", addDays(today, -2), "Kudos from Nusrat Jahan", "Suspicious exchange");
 
@@ -470,7 +470,7 @@ export function buildSeed(): DB {
       const c = COURSES[ci];
       xp(t.userId, "Verified module", 10, "AWARDED", addDays(t.onboardDate, 20 + k * 11), `${c.versions[0].topics[0].name} — topic assessment`);
     });
-    xp(t.userId, "Final assessment", 40, "AWARDED", addDays(t.periodEnd, -10), `${COURSES[archivedCfg[t.userId].courses[0]].title} final`);
+    xp(t.userId, "Progress Check", 40, "AWARDED", addDays(t.periodEnd, -10), `${COURSES[archivedCfg[t.userId].courses[0]].title} final`);
   });
   const archivedFeedback = archived.flatMap((t, ti) => [
     { id: `f-${t.userId}-1`, traineeUserId: t.userId, authorId: "pm1", text: "Good start. Keep the daily sprint notes specific and ask for help early when blocked.", version: 1, createdAt: addDays(t.onboardDate, 30) },

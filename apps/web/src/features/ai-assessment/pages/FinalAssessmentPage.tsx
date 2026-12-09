@@ -40,7 +40,7 @@ const STATUS: Record<string, { label: string; tone: "gray" | "blue" | "green" }>
 };
 
 /**
- * Final Assessment (PM). Pick a user and a period (weekly or monthly); the AI suggests questions on the sprint tasks and the
+ * Progress Check (PM). Pick a user and a period (weekly or monthly); the AI suggests questions on the sprint tasks and the
  * courses of that period (MCQ, theory, pseudocode); the PM removes the ones not wanted and gives the rest to the user. The user
  * takes it in their own login, with a timer and proctoring; when it is handed in the report comes back here.
  */
@@ -211,10 +211,10 @@ export function FinalAssessmentPage() {
               >
                 <ChevronLeft className="h-8 w-8" aria-hidden="true" />
               </button>
-              Final Assessment
+              Progress Check
             </span>
           ) : (
-            "Final Assessment"
+            "Progress Check"
           )
         }
         description="Give a user a weekly or monthly assessment on their sprint work and courses. The user takes it with a timer and proctoring; the report comes back here."

@@ -81,8 +81,8 @@ export type CreateTraineeInput = {
     /** YYYY-MM-DD, after the onboarding date and in the future. */
     departureDate: string;
     resource?: string;
-    /** One or more teams owned by the acting PM. */
-    teamIds: string[];
+    /** Zero or more teams owned by the acting PM. */
+    teamIds?: string[];
     /** 1-180 */
     skillAssessmentMinutes?: number;
     /** 1-1000 */
@@ -388,15 +388,17 @@ export class AccountProvisioningService {
             ? [...new Set(input.teamIds.filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()))]
             : [];
 
-        if (teamIds.length === 0 || teamIds.length > 50) {
-            throw new BadRequestException('Choose at least one team.');
+        if (teamIds.length > 50) {
+            throw new BadRequestException('Choose at most 50 teams.');
         }
 
         // PM scope (PRD FR-ROLE-02 / FR-DIR): only the acting PM's own teams.
-        const teams = await this.prisma.team.findMany({
-            where: { id: { in: teamIds }, workspaceId, pmId: actorPm.pmId, archivedAt: null },
-            select: { id: true, name: true },
-        });
+        const teams = teamIds.length
+            ? await this.prisma.team.findMany({
+                where: { id: { in: teamIds }, workspaceId, pmId: actorPm.pmId, archivedAt: null },
+                select: { id: true, name: true },
+            })
+            : [];
 
         if (teams.length !== teamIds.length) {
             throw new BadRequestException('One or more teams were not found.');
@@ -476,7 +478,7 @@ export class AccountProvisioningService {
             createdByPmId: actorPm.pmId,
             temporaryPassword: input.temporaryPassword,
             details: [
-                ['Team', teams.map((team) => team.name).sort().join(', ')],
+                ['Team', teams.length ? teams.map((team) => team.name).sort().join(', ') : 'Not assigned yet'],
                 ['Position', customPosition ?? POSITION_LABEL[input.position as Position]],
                 ['Resource', RESOURCE_LABEL[resource as UserResource]],
                 ['Attendance mode', input.attendanceMode === 'ONLINE' ? 'Online' : 'Physical'],

@@ -1,7 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
     ArrayMaxSize,
-    ArrayMinSize,
     IsArray,
     IsEmail,
     IsIn,
@@ -76,13 +75,13 @@ export class CreateTraineeDto {
     @IsIn(['TRAINEE', 'CENTRAL_RND', 'INDUSTRIAL_ATTACHMENT', 'SBU'])
     resource?: string;
 
-    /** One or more of the acting PM's own teams. */
+    /** Optional: any of the acting PM's own teams. A user can be added with no team and join one later. */
+    @IsOptional()
     @IsArray()
-    @ArrayMinSize(1)
     @ArrayMaxSize(50)
     @IsString({ each: true })
     @MaxLength(64, { each: true })
-    teamIds: string[];
+    teamIds?: string[];
 
     @ValidateIf((_object, value) => value !== undefined)
     @IsInt()

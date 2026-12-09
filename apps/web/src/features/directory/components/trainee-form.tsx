@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Position, AttendanceMode, Resource } from "@/lib/mock/types";
 import type { TraineeInput } from "../mock-api";
@@ -25,7 +26,6 @@ function newUserProblem(f: TraineeInput): string | null {
   if (!/^BS[0-9]{4}$/i.test(f.traineeId.trim())) return "User ID must be BS followed by four digits.";
   if (!isEmail(f.email.trim())) return "Enter a valid email address.";
   if (!f.tempPassword || f.tempPassword.length < 8) return "Temporary password must be at least 8 characters.";
-  if (!f.teamIds.length) return "Choose at least one team.";
   if (!f.periodEnd) return "Choose a departure date.";
   if (f.periodEnd <= f.onboardDate) return "The departure date must be after the onboarding date.";
   return null;
@@ -185,15 +185,16 @@ export function TraineeFormDialog({ open, onClose, onSaved }: { open: boolean; o
           </Field>
           <fieldset className="min-w-0">
             <legend className="mb-1.5 text-sm font-medium text-ink">
-              Teams <span className="text-red-600" aria-hidden>*</span>
-              <span className="sr-only">(required, choose one or more)</span>
+              Teams <span className="font-normal text-muted">(optional)</span>
             </legend>
             {teamError ? (
               <p role="alert" className="text-sm text-red-600">{teamError}</p>
             ) : !apiTeams ? (
               <p role="status" className="text-sm text-muted">Loading teams…</p>
             ) : apiTeams.length === 0 ? (
-              <p className="text-sm text-muted">Create a team on All Users → Teams first.</p>
+              <p className="text-sm text-muted">
+                No teams yet. You can add this user to a team later, or <Link href="/pm/users" className="font-medium text-brand-700 hover:underline">create a team</Link> first.
+              </p>
             ) : (
               <div className="flex max-h-32 flex-col gap-1.5 overflow-y-auto rounded-lg border border-line px-3 py-2">
                 {apiTeams.map((tm) => (

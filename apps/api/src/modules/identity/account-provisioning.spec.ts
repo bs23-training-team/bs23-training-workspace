@@ -490,11 +490,25 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             const crossed = h.db.addTeam({ workspaceId: other.id, pmId: 'PM001', name: 'Crossed' });
             const archived = h.db.addTeam({ workspaceId: workspace.id, pmId: 'PM001', name: 'Old', archivedAt: new Date() });
 
-            for (const teamIds of [[foreign.id], [crossed.id], [archived.id], ['nope'], [] as string[]]) {
+            for (const teamIds of [[foreign.id], [crossed.id], [archived.id], ['nope']]) {
                 await expect(h.provisioning.createTrainee(actor, input({ teamIds }))).rejects.toThrow(BadRequestException);
             }
             expect(h.db.rows('user')).toHaveLength(1);
         });
+    });
+
+    it('creates a user with no team; they can join one later', async () => {
+        const { h, actor, input } = await withTeam();
+
+        const result = await h.provisioning.createTrainee(actor, input({ teamIds: [] }));
+        const withoutField = await h.provisioning.createTrainee(
+            actor,
+            input({ userId: 'BS2303', email: 'noteam2@example.com', teamIds: undefined }),
+        );
+
+        expect(result.teamIds).toEqual([]);
+        expect(withoutField.teamIds).toEqual([]);
+        expect(h.db.rows('membership')).toHaveLength(0);
     });
 
     it('requires account fields while assessment settings are optional', async () => {
@@ -502,7 +516,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
 
         for (const field of [
             'userId', 'name', 'email', 'temporaryPassword', 'position', 'attendanceMode',
-            'onboardDate', 'departureDate', 'teamIds',
+            'onboardDate', 'departureDate',
         ]) {
             await expect(
                 h.provisioning.createTrainee(actor, input({ [field]: undefined }) as never),

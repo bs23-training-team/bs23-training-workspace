@@ -45,7 +45,7 @@ describe('NotificationPreferenceService', () => {
       'Leave requested',
       'Sprint awaiting review',
       'Suspicious kudos',
-      'Final Assessment',
+      'Progress Check',
     ]);
     expect(items.every((i) => i.enabled)).toBe(true);
     expect(items.find((i) => i.group === 'Account security')!.locked).toBe(true);

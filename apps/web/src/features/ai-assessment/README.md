@@ -2,7 +2,7 @@
 
 **Owner:** E11 (Isfak) · **API:** [apps/api/src/modules/ai-assessment/README.md](../../../../api/src/modules/ai-assessment/README.md)
 
-The screens of the Final Assessment. A PM asks the AI for questions on a user's work, keeps the ones they want,
+The screens of the Progress Check. A PM asks the AI for questions on a user's work, keeps the ones they want,
 assigns them, and later reads the report. The user takes the assessment with a timer.
 
 ## Pages

@@ -45,7 +45,6 @@ export interface PmDashboardResponse {
   users: { total: number; active: number; inactive: number };
   /** Active users per sector. `other` is listed only when it has users. */
   sectors: { sector: DashboardSector; count: number }[];
-  suggestedCourses: number;
   pendingCourseRequests: number;
   attendance: DashboardAttendanceTally;
   topPerformers: { userId: string; name: string; sector: DashboardSector; marks: number; total: number }[];

@@ -293,7 +293,6 @@ describe('auth routes through the real controller and guards', () => {
             expect((await send('post', '/auth/accounts/trainees', { token: caller.accessToken, body: { ...body, userId: 'BS8011', email: 'b@example.test', ...patch } })).status).toBe(status);
         await bad({ position: 'DESIGNER' }, 400);
         await bad({ attendanceMode: 'HYBRID' }, 400);
-        await bad({ teamIds: [] }, 400);
         await bad({ onboardDate: '2026-13-01' }, 400);
         await bad({ departureDate: undefined }, 400);
         await bad({ skillAssessmentMinutes: 500 }, 400);

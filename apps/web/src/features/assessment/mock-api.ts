@@ -323,7 +323,7 @@ export function finaliseAttempt(pmId: string, attemptId: string, finalScore: num
           if (s) s.state = "MASTERED";
           else d.topicStates.push({ traineeUserId: a.traineeUserId, topicId: tp.id, state: "MASTERED" });
         });
-        addXp(d, { traineeUserId: a.traineeUserId, source: "Final assessment", amount: d.xpRules.finalAssessment, status: "PENDING", key: `final:${a.traineeUserId}:${set.id}`, evidence: `${set.title} ${finalScore}%`, date: todayISO() });
+        addXp(d, { traineeUserId: a.traineeUserId, source: "Progress Check", amount: d.xpRules.finalAssessment, status: "PENDING", key: `final:${a.traineeUserId}:${set.id}`, evidence: `${set.title} ${finalScore}%`, date: todayISO() });
       }
     }
     notify(d, a.traineeUserId, "Assessment result", "Assessment result finalised", `${set.title}: ${finalScore}%.`, "/trainee/roadmap");

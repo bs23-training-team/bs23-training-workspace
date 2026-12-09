@@ -33,7 +33,6 @@ function setup() {
   const many = () => vi.fn().mockResolvedValue([]);
   const prisma = {
     user: { findMany: many(), groupBy: many(), findFirst: vi.fn().mockResolvedValue(person('BS0001')) },
-    recommendation: { count: vi.fn().mockResolvedValue(0) },
     courseRequest: { count: vi.fn().mockResolvedValue(0) },
     sprintSubmission: { findMany: many() },
     courseAssignment: { findMany: many() },
@@ -86,7 +85,6 @@ describe('DashboardService.pmDashboard', () => {
 
     expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ workspaceId: 'ws1', pmId: 'PM001' });
     const mine = { workspaceId: 'ws1', userId: { in: ['BS0001', 'BS0002'] } };
-    expect(prisma.recommendation.count).toHaveBeenCalledWith({ where: { ...mine, status: 'SUGGESTED' } });
     expect(prisma.courseRequest.count).toHaveBeenCalledWith({ where: { ...mine, status: 'PENDING' } });
     expect(prisma.sprintSubmission.findMany.mock.calls[0][0].where).toMatchObject(mine);
     expect(result.users).toEqual({ total: 3, active: 2, inactive: 1 });

@@ -13,7 +13,7 @@ import type { Result } from "@/lib/mock/core";
 export const SOURCE_LABEL: Record<XpSource, string> = {
   ON_TIME_SPRINT: "On-time sprint",
   VERIFIED_MODULE: "Verified module",
-  FINAL_ASSESSMENT: "Final assessment",
+  FINAL_ASSESSMENT: "Progress Check",
   KUDOS: "Kudos",
   QUEST: "Quest",
   MANUAL_ADJUSTMENT: "Manual adjustment",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Activity, Lightbulb, Clock, UserCheck, UserCog, UserPlus, UserX, Users } from "lucide-react";
+import { Clock, UserCheck, UserCog, UserPlus, UserX, Users } from "lucide-react";
 import { useMe } from "@/features/shell";
 import type { PmDashboardResponse } from "@bs23/contracts";
 import { fetchPmDashboard } from "../api";
@@ -112,26 +112,55 @@ function Figures({ d }: { d: PmDashboardResponse }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Users" value={d.users.total} hint={`${d.users.active} active · ${d.users.inactive} inactive`} icon={<Users className="h-5 w-5" />} href="/pm/users" />
         <StatCard label="Active Users" value={d.users.active} hint="Currently in training" icon={<UserCheck className="h-5 w-5" />} href="/pm/users" />
         <StatCard label="Inactive Users" value={d.users.inactive} hint="Period ended · archived" icon={<UserX className="h-5 w-5" />} href="/pm/archive" />
-        <StatCard
-          label="Attendance Rate"
-          value={a.rate == null ? "No data" : `${a.rate}%`}
-          hint={d.isHoliday ? "Weekend / holiday today" : `Today · ${a.present + a.late + a.wfh} present or working from home`}
-          icon={<Activity className="h-5 w-5" />}
-          href="/pm/attendance"
-        />
-        <StatCard label="Suggested Courses" value={d.suggestedCourses} hint="Awaiting your approval" icon={<Lightbulb className="h-5 w-5" />} href="/pm/courses" />
         <StatCard label="Pending Requested Courses" value={d.pendingCourseRequests} hint="Requested by users" icon={<Clock className="h-5 w-5" />} href="/pm/courses" />
+      </div>
+
+      <div className="mt-6">
+        <Card title="Operations Summary" description={`Today's attendance · ${parseISODate(d.today).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}>
+          <Section title="Today's attendance">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
+              <div>
+                <div className="mb-3 flex items-baseline justify-between text-sm">
+                  <span>Attendance rate</span>
+                  <b className="text-lg tabular-nums">{a.rate == null ? "No data" : `${a.rate}%`}</b>
+                </div>
+                <Split
+                  parts={[
+                    { label: "Present", value: a.present, color: "#10b981" },
+                    { label: "Work from home", value: a.wfh, color: "#0ea5e9" },
+                    { label: "Late", value: a.late, color: "#f59e0b" },
+                    { label: "Absent", value: a.absent, color: "#ef4444" },
+                    { label: "On leave", value: a.leave, color: "#8b5cf6" },
+                  ]}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <Tile label="Present" value={a.present} tone="green" />
+                <Tile label="Work from home" value={a.wfh} tone="blue" hint="Online users" />
+                <Tile label="Late" value={a.late} tone="amber" />
+                <Tile label="Absent" value={a.absent} tone="red" hint="No record and no leave" />
+                <Tile label="On leave" value={a.leave} tone="purple" hint="Approved leave" />
+                <Tile label="Not synced yet" value={a.notSynced} tone="slate" hint="Not counted" />
+              </div>
+            </div>
+            {d.isHoliday ? (
+              <p className="mt-3 text-xs text-muted">Weekend / holiday: no attendance is expected today.</p>
+            ) : (
+              a.notSynced > 0 && <p className="mt-3 text-xs text-muted">{a.notSynced} user(s) are not synced yet. Those days are not counted until the ERP data is in.</p>
+            )}
+          </Section>
+        </Card>
       </div>
 
       <div className="mt-6">
         <SectorGrowth months={d.growth.months} rows={growthRows} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Skill Analysis Summary" description={`${active} active users across ${sectors.length} sectors`}>
           <Section title="Sector distribution">
             <ul className="space-y-3">
@@ -216,39 +245,6 @@ function Figures({ d }: { d: PmDashboardResponse }) {
               />
               {d.isHoliday && <p className="mt-2 text-xs text-muted">Weekend / holiday: no sprint is expected today.</p>}
             </div>
-          </Section>
-        </Card>
-
-        <Card title="Operations Summary" description={`Today's attendance · ${parseISODate(d.today).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}>
-          <Section title="Today's attendance">
-            <div className="mb-3 flex items-baseline justify-between text-sm">
-              <span>Attendance rate</span>
-              <b className="text-lg tabular-nums">{a.rate == null ? "No data" : `${a.rate}%`}</b>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Tile label="Present" value={a.present} tone="green" />
-              <Tile label="Work from home" value={a.wfh} tone="blue" hint="Online users" />
-              <Tile label="Late" value={a.late} tone="amber" />
-              <Tile label="Absent" value={a.absent} tone="red" hint="No record and no leave" />
-              <Tile label="On leave" value={a.leave} tone="purple" hint="Approved leave" />
-              <Tile label="Not synced yet" value={a.notSynced} tone="slate" hint="Not counted" />
-            </div>
-            <div className="mt-3">
-              <Split
-                parts={[
-                  { label: "Present", value: a.present, color: "#10b981" },
-                  { label: "Work from home", value: a.wfh, color: "#0ea5e9" },
-                  { label: "Late", value: a.late, color: "#f59e0b" },
-                  { label: "Absent", value: a.absent, color: "#ef4444" },
-                  { label: "On leave", value: a.leave, color: "#8b5cf6" },
-                ]}
-              />
-            </div>
-            {d.isHoliday ? (
-              <p className="mt-3 text-xs text-muted">Weekend / holiday: no attendance is expected today.</p>
-            ) : (
-              a.notSynced > 0 && <p className="mt-3 text-xs text-muted">{a.notSynced} user(s) are not synced yet. Those days are not counted until the ERP data is in.</p>
-            )}
           </Section>
         </Card>
       </div>

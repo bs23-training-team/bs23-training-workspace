@@ -83,9 +83,9 @@ export class PmSheetService {
   /**
    * The sprint weeks of one of the PM's own teams (P1).
    *
-   * The team is looked up first and its PM is compared with the signed-in PM. A team of
-   * another PM is 403 `FORBIDDEN_SCOPE` — the same answer whether the team exists at all or
-   * not, so the caller cannot probe for the teams of other PMs.
+   * The team is looked up inside the signed-in PM's workspace. A team of another workspace is
+   * 403 `FORBIDDEN_SCOPE` — the same answer whether the team exists at all or not, so the
+   * caller cannot probe for the teams of other workspaces.
    */
   async listWeeks(actor: SprintActor, teamId: string): Promise<SprintWeekView[]> {
     requirePm(actor);
@@ -439,9 +439,9 @@ export class PmSheetService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Checks that the team is the PM's own, and answers 403 `FORBIDDEN_SCOPE` when it is not.
+   * Checks that the team belongs to the PM's workspace, and answers 403 `FORBIDDEN_SCOPE` when it is not.
    *
-   * A team of another workspace and a team of another PM answer the same way, so the caller
+   * A team of another workspace and a team that does not exist answer the same way, so the caller
    * cannot tell them apart.
    */
   

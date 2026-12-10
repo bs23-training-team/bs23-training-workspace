@@ -11,7 +11,7 @@ The attendance screens in `apps/web/src/features/attendance/` run on this API th
 | Trainee `/trainee/erp`, Leave request | `POST /leave`, `GET /leave/mine` |
 | Trainee, ERP attendance | `GET /attendance/erp` (no `traineeId`) |
 | Trainee, Reconciliation request | `POST /reconciliation`, `GET /reconciliation/mine` |
-| PM `/pm/attendance`, user pickers | `GET /directory/users` (the users with `managedByYou`) |
+| PM `/pm/attendance`, user pickers | `GET /directory/users` (every user of the workspace; `managedByYou` is always true) |
 | PM, ERP attendance | `GET /attendance/erp?traineeId=` |
 | PM, "Add PM-entered record" | `POST /attendance/manual` |
 | PM, Teams meetings | `GET /attendance/meetings?from=&to=` (`traineeId` optional: without it, all of the PM's users; default range: the previous 30 days up to today) |

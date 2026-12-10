@@ -23,7 +23,7 @@ import { addDays, formatDate, isWeekend, todayISO, weekStartOf } from "@/lib/uti
  *
  * The rules live in the API: a sprint week starts on a Monday (422 otherwise), a cell that
  * somebody else changed is refused with 409 `CELL_CONFLICT` (the dialog below shows it), and a
- * team of another PM answers 403. The screen only asks and shows.
+ * team of another workspace answers 403. The screen only asks and shows.
  */
 
 type Key = string; // `${userId}|${date}|${column}`

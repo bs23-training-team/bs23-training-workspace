@@ -75,18 +75,6 @@ export function listWorkspaceTeams(): Promise<Result<ApiTeam[]>> {
   });
 }
 
-/**
- * Teams filtered by `managedByYou`. The directory screens use `listWorkspaceTeams`. Still used by the sprint screens: since
- * `managedByYou` is always true now, it lists every team of the workspace, while the sprint API limits a PM to own teams until
- * its own PR (a team of another PM answers 403 there).
- */
-export function listMyTeams(): Promise<Result<ApiTeam[]>> {
-  return run(async () => {
-    const r = await request<TeamListResponse>("/directory/teams");
-    return r.items.filter((t) => t.managedByYou);
-  });
-}
-
 /** The signed-in PM becomes the PM of the new team. */
 export function createTeam(name: string): Promise<Result<ApiTeam>> {
   return run(() => request<ApiTeam>("/directory/teams", { method: "POST", body: { name } }));

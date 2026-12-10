@@ -9,7 +9,7 @@ import { UserProfileService } from './user-profile.service.js';
 /**
  * Bring an archived user back to All Users (the "Active" button on the Archive page).
  *
- *  - only the PM who manages the user may do it; a user of another workspace is "not found"
+ *  - any PM of the workspace may do it; a user of another workspace is "not found"
  *  - a user archived by hand before the departure date keeps that date
  *  - a user whose departure date has passed (or is not set) needs a new departure date after today, and after the
  *    onboarding date; otherwise the departure-date job would archive the user again

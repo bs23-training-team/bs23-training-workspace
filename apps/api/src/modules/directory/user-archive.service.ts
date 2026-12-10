@@ -16,7 +16,7 @@ const REASON_TEXT: Record<ArchiveUserRequest['reason'], string> = {
 /**
  * Archive a user by hand, before the departure date (the departure-date job still archives the rest).
  *
- *  - only the PM who manages the user may do it; a user of another workspace is "not found"
+ *  - any PM of the workspace may do it; a user of another workspace is "not found"
  *  - the reason and a note are required: the note says why
  *  - the user can no longer sign in and every request of the user is refused: E01's rule (identity/account.ts `isUserInactive`)
  *    treats an archived user as inactive. This service writes only the `User` row, never the identity tables.

@@ -541,9 +541,8 @@ export class AssignmentService {
      * grade**: `aiScore` and `pmScore` are separate fields in the contract for exactly this
      * reason, and the trainee's mark is the PM's mark.
      *
-     * Only the PM who **manages** the trainee who submitted may do this. The check is made before
-     * the AI is asked anything, so a PM who may not touch the submission causes no work and no
-     * row.
+     * Any PM of the trainee's workspace may do this. The check is made before the AI is asked
+     * anything, so a PM of another workspace causes no work and no row.
      */
     async evaluateSubmission(
         actor: AssignmentActor,
@@ -605,9 +604,9 @@ export class AssignmentService {
      * The PM's mark is the one that counts: the evaluation is written with `isFinal` true and
      * every other evaluation of that submission loses its final flag.
      *
-     * Only the PM who **manages** the trainee who submitted may do this, and the check is made
-     * before any row is written: a PM who may not touch the submission leaves the grade, the
-     * feedback and the submission's own status exactly as they were.
+     * Any PM of the trainee's workspace may do this, and the check is made before any row is
+     * written: a PM of another workspace leaves the grade, the feedback and the submission's own
+     * status exactly as they were.
      */
     async gradeSubmission(
         actor: AssignmentActor,

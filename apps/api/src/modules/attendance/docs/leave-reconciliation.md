@@ -70,7 +70,7 @@ An earlier version had limits that the PRD and the web do not have. They were **
 
 ## Judgment calls
 
-- A PM asking for a request of a trainee of another PM (or another workspace) gets **404**, the same as an unknown id, so ids cannot be probed. A wrong role gets 403 from `@Roles`.
+- A PM asking for a request of a user of another workspace gets **404**, the same as an unknown id, so ids cannot be probed. A wrong role gets 403 from `@Roles`.
 - The schema has no note field on a reconciliation, so resolve takes no body. If a PM note is wanted, the schema needs a column (needs the team).
 - The schema has no cancel status for leave, so a trainee cannot withdraw a request.
 - The response types are in `packages/contracts/src/attendance` (the DTO files re-export them).

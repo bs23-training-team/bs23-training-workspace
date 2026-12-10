@@ -12,7 +12,7 @@ All routes need login (`JwtAuthGuard` + `RolesGuard`). Identity comes only from 
 |---|---|---|
 | `POST /leave` `{start,end,type,reason}` | USER (a trainee) | 201 `LeaveItem` |
 | `GET /leave/mine` | USER (a trainee) | `{items}` newest first |
-| `GET /leave?status=PENDING\|APPROVED\|DECLINED` | PM | `{items}` of own trainees, newest first |
+| `GET /leave?status=PENDING\|APPROVED\|DECLINED` | PM | `{items}` of every user of the workspace, newest first |
 | `PATCH /leave/:id/decision` `{approve,note}` | PM | 200 `LeaveItem` |
 
 `LeaveItem`:
@@ -39,7 +39,7 @@ An approved request counts as Leave in `GET /attendance/erp` (the one day calcul
 |---|---|---|
 | `POST /reconciliation` `{dates,reason}` | USER (a trainee) | 201 `ReconItem` |
 | `GET /reconciliation/mine` | USER (a trainee) | `{items}` newest first |
-| `GET /reconciliation?status=OPEN\|RESOLVED` | PM | `{items}` of own trainees |
+| `GET /reconciliation?status=OPEN\|RESOLVED` | PM | `{items}` of every user of the workspace |
 | `PATCH /reconciliation/:id/resolve` | PM | 200 `ReconItem` |
 
 `ReconItem`:

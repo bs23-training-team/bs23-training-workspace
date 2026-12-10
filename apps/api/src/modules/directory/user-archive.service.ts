@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ARCHIVE_NOTE_MAX, ARCHIVE_REASONS, SYSTEM_FEEDBACK_PREFIX, type ArchiveUserRequest, type UserProfileResponse } from '@bs23/contracts';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { forbiddenScope, type PmActor } from './directory.actor.js';
+import type { PmActor } from './directory.actor.js';
 import { UserProfileService } from './user-profile.service.js';
 
 /** The words written into the history, one per reason. */
@@ -38,10 +38,9 @@ export class UserArchiveService {
 
     const user = await this.prisma.user.findFirst({
       where: { userId, workspaceId: actor.workspaceId },
-      select: { pmId: true, archivedAt: true },
+      select: { archivedAt: true },
     });
     if (!user) throw new NotFoundException('User not found.');
-    if (user.pmId !== actor.pmId) throw forbiddenScope('user');
     if (user.archivedAt) throw new ConflictException('This user is already archived.');
 
     const now = new Date();

@@ -392,10 +392,10 @@ export class AccountProvisioningService {
             throw new BadRequestException('Choose at most 50 teams.');
         }
 
-        // PM scope (PRD FR-ROLE-02 / FR-DIR): only the acting PM's own teams.
+        // Any active team of the acting PM's workspace (every PM manages every team in the workspace).
         const teams = teamIds.length
             ? await this.prisma.team.findMany({
-                where: { id: { in: teamIds }, workspaceId, pmId: actorPm.pmId, archivedAt: null },
+                where: { id: { in: teamIds }, workspaceId, archivedAt: null },
                 select: { id: true, name: true },
             })
             : [];

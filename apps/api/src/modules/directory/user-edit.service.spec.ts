@@ -101,9 +101,9 @@ describe('UserEditService.updateUser', () => {
       [{ onboardDate: '' }, 'Fill in every required field.'],
       [{ email: 'not-an-email' }, 'Enter a valid email address.'],
       [{ teamIds: [] }, 'Choose a team.'],
-      [{ skillAssessmentMinutes: 0 }, 'Time allowed must be a whole number from 1 to 180 minutes.'],
-      [{ skillAssessmentMinutes: 181 }, 'Time allowed must be a whole number from 1 to 180 minutes.'],
-      [{ skillAssessmentMinutes: 20.5 }, 'Time allowed must be a whole number from 1 to 180 minutes.'],
+      [{ skillAssessmentMinutes: 0 }, 'Time allowed must be a positive whole number of minutes.'],
+      [{ skillAssessmentMinutes: 2_147_483_648 }, 'Time allowed must be a positive whole number of minutes.'],
+      [{ skillAssessmentMinutes: 20.5 }, 'Time allowed must be a positive whole number of minutes.'],
       [{ skillAssessmentMarks: 0 }, 'Total marks must be a whole number from 1 to 1000.'],
       [{ skillAssessmentMarks: 1001 }, 'Total marks must be a whole number from 1 to 1000.'],
       [{ onboardDate: '01/11/2026' }, 'Enter dates as YYYY-MM-DD.'],
@@ -114,8 +114,8 @@ describe('UserEditService.updateUser', () => {
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
-    it('accepts the limits 1/180 minutes and 1/1000 marks', async () => {
-      await run({ skillAssessmentMinutes: 180, skillAssessmentMarks: 1 });
+    it('accepts the durations of 1 and 240 minutes and 1/1000 marks', async () => {
+      await run({ skillAssessmentMinutes: 240, skillAssessmentMarks: 1 });
       await run({ skillAssessmentMinutes: 1, skillAssessmentMarks: 1000 });
       expect(prisma.user.update).toHaveBeenCalledTimes(2);
     });

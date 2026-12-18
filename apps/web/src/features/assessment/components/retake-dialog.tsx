@@ -82,7 +82,7 @@ export function RetakeDecisionDialog({ db, pmId, requestId, onClose, onDone }: {
               <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                 <Field label="Time allowed" htmlFor="rmin" required>
                   <div className="relative">
-                    <Input id="rmin" type="number" min={1} max={180} step={1} className="pr-14" value={Number.isNaN(minutes) ? "" : minutes} onChange={(e) => setMinutes(e.target.valueAsNumber)} />
+                    <Input id="rmin" type="number" min={1} max={2_147_483_647} step={1} className="pr-14" value={Number.isNaN(minutes) ? "" : minutes} onChange={(e) => setMinutes(e.target.valueAsNumber)} />
                     <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">min</span>
                   </div>
                 </Field>

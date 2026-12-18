@@ -176,7 +176,7 @@ model User {
   attendanceMode         AttendanceMode
   onboardDate            DateTime       @db.Date
   departureDate          DateTime?      @db.Date // empty only for a reactivated user; DB: must be after onboardDate
-  skillAssessmentMinutes Int? // set by the PM, 1-180 (DB: CHECK)
+  skillAssessmentMinutes Int? // set by the PM, positive whole minutes (DB: CHECK)
   skillAssessmentMarks   Int? // set by the PM, 1-1000 (DB: CHECK)
   archivedAt             DateTime? // set when departureDate passes; cleared when the PM reactivates
   createdAt              DateTime       @default(now())

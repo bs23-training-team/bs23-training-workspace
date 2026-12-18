@@ -16,7 +16,7 @@ export interface UpdateUserRequest {
   onboardDate: string;
   /** null = no departure date (only allowed if the user has none now). */
   departureDate: string | null;
-  /** 1-180. Left out = unchanged. */
+  /** positive whole minutes. Left out = unchanged. */
   skillAssessmentMinutes?: number;
   /** 1-1000. Left out = unchanged. */
   skillAssessmentMarks?: number;

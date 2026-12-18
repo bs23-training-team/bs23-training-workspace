@@ -179,10 +179,10 @@ export class AssessmentService {
       typeof durationMin !== 'number' ||
       !Number.isInteger(durationMin) ||
       durationMin < 1 ||
-      durationMin > 180
+      durationMin > 2_147_483_647
     ) {
       throw new BadRequestException(
-        'durationMin must be an integer from 1 to 180.',
+        'durationMin must be a positive 32-bit integer.',
       );
     }
     if (

@@ -48,8 +48,8 @@ export class UserEditService {
 
     const minutes = input.skillAssessmentMinutes;
     const marks = input.skillAssessmentMarks;
-    if (minutes !== undefined && (!Number.isInteger(minutes) || minutes < 1 || minutes > 180)) {
-      throw new BadRequestException('Time allowed must be a whole number from 1 to 180 minutes.');
+    if (minutes !== undefined && (!Number.isInteger(minutes) || minutes < 1 || minutes > 2_147_483_647)) {
+      throw new BadRequestException('Time allowed must be a positive whole number of minutes.');
     }
     if (marks !== undefined && (!Number.isInteger(marks) || marks < 1 || marks > 1000)) {
       throw new BadRequestException('Total marks must be a whole number from 1 to 1000.');

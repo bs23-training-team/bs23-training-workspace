@@ -71,7 +71,7 @@ function settings(form: FormData) {
 function SettingsFields({ prefix, assessment }: { prefix: string; assessment?: Assessment }) {
   return <div className="grid gap-3 sm:grid-cols-2">
     <Field label="Time in minutes" htmlFor={prefix + "-time"} required>
-      <Input id={prefix + "-time"} name="durationMin" type="number" min={1} max={180} required defaultValue={assessment?.durationMin ?? ""} />
+      <Input id={prefix + "-time"} name="durationMin" type="number" min={1} max={2_147_483_647} required defaultValue={assessment?.durationMin ?? ""} />
     </Field>
     <Field label="Total marks" htmlFor={prefix + "-marks"} required>
       <Input id={prefix + "-marks"} name="totalMarks" type="number" min={1} max={1000} required defaultValue={assessment?.totalMarks ?? ""} />

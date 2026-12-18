@@ -21,7 +21,7 @@ export interface TraineeInput {
 }
 
 export function assessmentSettingsError(input: { skillAssessmentMinutes: number; skillAssessmentMarks: number }): string | null {
-  if (!Number.isInteger(input.skillAssessmentMinutes) || input.skillAssessmentMinutes < 1 || input.skillAssessmentMinutes > 180) return "Skill assessment time must be a whole number of minutes (1–180).";
+  if (!Number.isInteger(input.skillAssessmentMinutes) || input.skillAssessmentMinutes < 1 || input.skillAssessmentMinutes > 2_147_483_647) return "Skill assessment time must be a positive whole number of minutes.";
   if (!Number.isInteger(input.skillAssessmentMarks) || input.skillAssessmentMarks < 1 || input.skillAssessmentMarks > 1000) return "Skill assessment marks must be a whole number (1–1000).";
   return null;
 }

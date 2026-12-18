@@ -83,7 +83,7 @@ export type CreateTraineeInput = {
     resource?: string;
     /** Zero or more teams owned by the acting PM. */
     teamIds?: string[];
-    /** 1-180 */
+    /** Positive whole minutes */
     skillAssessmentMinutes?: number;
     /** 1-1000 */
     skillAssessmentMarks?: number;
@@ -380,7 +380,7 @@ export class AccountProvisioningService {
             throw new BadRequestException('Departure date must be in the future.');
         }
 
-        const minutes = input.skillAssessmentMinutes === undefined ? null : this.requiredInt(input.skillAssessmentMinutes, 'Skill assessment time', 1, 180);
+        const minutes = input.skillAssessmentMinutes === undefined ? null : this.requiredInt(input.skillAssessmentMinutes, 'Skill assessment time', 1, 2_147_483_647);
         const marks = input.skillAssessmentMarks === undefined ? null : this.requiredInt(input.skillAssessmentMarks, 'Skill assessment marks', 1, 1000);
 
         const teamIds = Array.isArray(input.teamIds)

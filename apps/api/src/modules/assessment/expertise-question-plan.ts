@@ -35,20 +35,36 @@ const roleTopics: Record<string, string[]> = {
 };
 
 function assessmentTopics(intake: ReturnType<typeof parseIntake>): Topic[] {
-  const skills = intake.q4.filter(
-    (skill) => skill !== 'Other' && intake.skillAnswers[skill],
-  );
+  const skills = new Map<string, string>();
+  for (const key of intake.q4) {
+    if (!intake.skillAnswers[key]) continue;
+    const names = key === 'Other' ? (intake.q4Other ?? '').split(/[,;\n]+/) : [key];
+    for (const name of names) {
+      const topic = name.trim();
+      if (topic && (key !== 'Other' || !skills.has(topic))) skills.set(topic, key);
+    }
+  }
   const lowConfidence = intake.q10 === 'Not sure yet' ? [] : intake.q10.skills;
-  const weak = skills.filter(
-    (skill) =>
-      lowConfidence.includes(skill) ||
-      intake.skillAnswers[skill].q5 === abilities[0],
-  );
-  const familiar = skills.filter((skill) => !weak.includes(skill));
-  const selectedSkills = new Set(skills);
+  const weak: Topic[] = [];
+  const familiar: Topic[] = [];
+  for (const [topic, key] of skills) {
+    const ability = intake.skillAnswers[key].q5;
+    if (lowConfidence.includes(key) || ability === abilities[0]) {
+      weak.push({ topic, level: 'BEGINNER' });
+    } else {
+      familiar.push({ topic, level: ability === abilities[3] ? 'ADVANCED' : 'INTERMEDIATE' });
+    }
+  }
   const adjacent = [
-    ...new Set(intake.q3.flatMap((role) => roleTopics[role] ?? [])),
-  ].filter((topic) => !selectedSkills.has(topic));
+    ...new Set(intake.q3.flatMap((role) =>
+      role === 'Other' && intake.q3Other ? [intake.q3Other] : roleTopics[role] ?? [],
+    )),
+  ].filter((topic) => !skills.has(topic));
+  if (!skills.size && !adjacent.length) {
+    adjacent.push(...intake.q2.flatMap((interest) =>
+      interest === 'Other' ? (intake.q2Other ? [intake.q2Other] : []) : [interest],
+    ));
+  }
   const topics: Topic[] = [];
   for (
     let index = 0;
@@ -58,21 +74,17 @@ function assessmentTopics(intake: ReturnType<typeof parseIntake>): Topic[] {
     const weakSkill = weak[index];
     const familiarSkill = familiar[index];
     const adjacentTopic = adjacent[index];
-    if (weakSkill) topics.push({ topic: weakSkill, level: 'BEGINNER' });
-    if (familiarSkill) {
-      topics.push({
-        topic: familiarSkill,
-        level:
-          intake.skillAnswers[familiarSkill].q5 === abilities[3]
-            ? 'ADVANCED'
-            : 'INTERMEDIATE',
-      });
-    }
+    if (weakSkill) topics.push(weakSkill);
+    if (familiarSkill) topics.push(familiarSkill);
     if (adjacentTopic) topics.push({ topic: adjacentTopic, level: 'BEGINNER' });
   }
   return topics.length
     ? topics
     : [{ topic: 'Programming fundamentals', level: 'BEGINNER' }];
+}
+
+export function questionRequest(intake: ReturnType<typeof parseIntake>, minutes: number, marks: number) {
+  return { plan: planExpertiseQuestions(intake, minutes, marks), intake };
 }
 
 export function planExpertiseQuestions(
@@ -83,10 +95,10 @@ export function planExpertiseQuestions(
   const topics = assessmentTopics(intake);
   const slots: Section[] = [];
   let remainingMinutes = durationMin;
-  const maxQuestions = Math.min(12, totalMarks);
-  while (remainingMinutes > 0 && slots.length < maxQuestions) {
+  // Reserve at least one whole mark for each question.
+  while (remainingMinutes > 0 && slots.length < totalMarks) {
     for (const section of sections) {
-      if (slots.length === maxQuestions) break;
+      if (slots.length === totalMarks) break;
       if (section.estimatedMinutes <= remainingMinutes) {
         slots.push(section);
         remainingMinutes -= section.estimatedMinutes;

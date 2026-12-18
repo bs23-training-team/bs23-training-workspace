@@ -260,7 +260,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         resource: 'TRAINEE',
         onboardDate: '2026-02-01',
         departureDate: isoDay(365),
-        skillAssessmentMinutes: 60,
+        skillAssessmentMinutes: 240,
         skillAssessmentMarks: 100,
         teamIds: [] as string[],
         ...overrides,
@@ -286,7 +286,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             email: 'new.trainee@example.com',
             resource: 'TRAINEE',
             departureDate,
-            skillAssessmentMinutes: 60,
+            skillAssessmentMinutes: 240,
             skillAssessmentMarks: 100,
             teamIds: [team.id],
             active: true,
@@ -298,7 +298,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
             workspaceId: workspace.id,
             position: 'BACKEND',
             attendanceMode: 'ONLINE',
-            skillAssessmentMinutes: 60,
+            skillAssessmentMinutes: 240,
             skillAssessmentMarks: 100,
             mustChangePassword: true,
             emailVerified: true,
@@ -563,7 +563,7 @@ describe('AccountProvisioningService.createTrainee (Add Trainee, PRD FR-DIR-04, 
         await bad({ departureDate: 'soon' });
         await bad({ onboardDate: '2020-01-01', departureDate: '2021-01-01' }); // already past
         await bad({ skillAssessmentMinutes: 0 });
-        await bad({ skillAssessmentMinutes: 181 });
+        await bad({ skillAssessmentMinutes: 2_147_483_648 });
         await bad({ skillAssessmentMinutes: 60.5 });
         await bad({ skillAssessmentMarks: 0 });
         await bad({ skillAssessmentMarks: 1001 });
